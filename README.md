@@ -21,6 +21,14 @@ npm run preview    # 預覽 production build（http://127.0.0.1:4173）
 
 首次進入會看到標題畫面（`title-bg.jpg` 背景與 `emblem.jpg` 徽記）；按 **Enter** 或點「開始遊戲」進入**角色選擇**：三個存檔格（顯示職業、角色名、等級、金幣、最佳波次與任務）、建立新角色（職業／外觀名／難度）或載入既有角色。建立或載入後會先抵達**灰燼堡樞紐**：點選瑪拉、奧林、老佩爾、艾洛溫交談（委託／商店與淬煉／倉庫與圖鑑／治療、重置配點與傳送），再從底部傳送門或艾洛溫的傳送點前往**灰燼試煉場**戰鬥，或進入**第一章：泣松林 → 沉鐘禮拜堂 → 鳴鐘塔（鳴鐘守 Boss）→ 章節結算**；在任何戰鬥區按 **Esc** 開啟暫停（含音量分軌與「返回灰燼堡」），進出樞紐與章節結算都會自動存檔。
 
+## 開發與部署（GitHub Pages）
+
+- **自動部署**：push 到 `main`（或手動觸發 `Deploy to GitHub Pages` workflow）→ `.github/workflows/deploy.yml` 以 Node 22 執行 `npm ci` → `npm run build` → 上傳 `dist/` → 部署 GitHub Pages（約 45–60 秒）。試玩網址：<https://davidlee-jojo.github.io/duskhollow/>。
+- **推送前**：`npm run typecheck`、`npm test`（162 tests／12 檔）、`cmd /c "npm run build"` 全綠；CI 只跑 build，**不跑測試**。
+- **Repo 內容**：`.gitignore` 排除根目錄 3 個交付 zip（約 475 MB）、`art/incoming/*.png` 原始 31 張圖（約 165 MB）、`art/raw/*`、`node_modules/`、`dist/`；已入庫的是 `src/`、`docs/`、`scripts/`、`public/assets/`（後製美術＋65 音訊）與 `art/incoming/audio/`（音訊原檔，測試依賴它）。新 clone 要重跑 `scripts/process-incoming-art.ps1` 需自備原圖／zip。
+- **敏感資訊**：`art/incoming/audio/README.md` 的內部 ACE-Step 端點已改為「（內部端點位址已移除）」；**請勿**在 repo 任何檔案加入內部主機位址、MCP 端點、token 或密鑰。
+- **更新流程**：`git add -A && git commit -m "..." && git push` → `gh run list --repo davidlee-JoJo/duskhollow --limit 3` 確認 `success` → 開線上站確認。詳 `docs/HANDOFF.md` §3.4 與交接文件 [`docs/NEXT_SESSION_PROMPT.txt`](docs/NEXT_SESSION_PROMPT.txt)。
+
 ## 操作一覽
 
 | 動作 | 現代模式（預設） | 經典模式 |
@@ -96,9 +104,9 @@ art/incoming/  # 外部新圖／音訊收件夾：Missing Art Pack 31 張＋note
 
 | 文件 | 內容 |
 |---|---|
-| [`docs/HANDOFF.md`](docs/HANDOFF.md) | **交接文件**：P2D D-0–**D-6 全部完成**（含灰燼堡樞紐、第一章與鳴鐘守 Boss、65 音訊接入＋音量分軌）現況、架構與陷阱 1–33、已知限制、驗證結果（162 tests／Lighthouse 100／100／100；D-5／D-6 實測紀錄）、D-5／D-6 接入紀錄與 D-7 建議、接手規則 |
-| [`docs/NEXT_SESSION_PROMPT.txt`](docs/NEXT_SESSION_PROMPT.txt) | **下一階段對話的完整 PROMPT**：「D-5／D-6 完成 → 下一階段（第二章流程／VFX／待補）」版（162 tests 基線、D-5／D-6 實作位置與新機制、音訊系統、已知限制、第二章接入建議與注意事項），**整份複製給新對話即可** |
-| [`docs/ART_ASSETS.md`](docs/ART_ASSETS.md) | 原圖→後製輸出清單、裁切框、視覺 QA 結論、來源揭露；**§3 Missing Art Pack 後製方式／輸出清單／QA／偏差／D-4 接入紀錄；§5 音訊（5.1 收件、5.2 獨立驗證、5.3 D-6 待辦）** |
+| [`docs/HANDOFF.md`](docs/HANDOFF.md) | **交接文件（2026-12-24）**：P2D D-0–**D-6 全部完成＋GitHub Pages 發布＋HUD 底部 dock 改版**（含灰燼堡樞紐、第一章與鳴鐘守 Boss、65 音訊接入＋音量分軌）現況、架構與陷阱 1–33、**§3.4 Git／GitHub／部署規則**、已知限制、驗證結果（162 tests／Lighthouse 100／100／100／線上站實測）、D-5／D-6 接入紀錄與 D-7 建議、接手規則 |
+| [`docs/NEXT_SESSION_PROMPT.txt`](docs/NEXT_SESSION_PROMPT.txt) | **下一個新對話的完整 PROMPT（2026-12-24 交接版）**：「D-5／D-6 完成＋GitHub Pages 發布＋HUD dock 改版 → 人耳實聽／第二章流程／VFX／待補」版（162 tests 基線、repo／Pages 規則、D-5／D-6 實作位置與新機制、音訊系統、已知限制、發布流程與注意事項），**整份複製給新對話即可** |
+| [`docs/ART_ASSETS.md`](docs/ART_ASSETS.md) | 原圖→後製輸出清單、裁切框、視覺 QA 結論、來源揭露；**§3 Missing Art Pack 後製方式／輸出清單／QA／偏差／D-4 接入紀錄；§5 音訊（5.1 收件、5.2 獨立驗證、5.3 D-6 待辦已完成、5.4 D-6 接入紀錄＋公開 repo 清理）** |
 | [`docs/ART_MISSING_BRIEF.md`](docs/ART_MISSING_BRIEF.md) | **缺少美術需求書**（給外部生圖 AI）：頂部有交付狀態（P0＋P1-1～P1-6 已到齊；**音訊包 65 檔已收件、驗證並於 D-6 接入**；剩 P1-7／P2 可選）與下一步、raw 驗收結論、規格與提示詞；§6 指向音訊清單 |
 | [`docs/AUDIO_BRIEF.md`](docs/AUDIO_BRIEF.md) | **外部配樂／音效交付清單＋交付狀態**：逐檔檔名、時長、格式、優先順序（P0–P2）、授權與交付方式；頂部「交付狀態」＝**2026-12-23 已收到 `DUSKHOLLOW_Audio_Pack.zip` 全清單 65/65（收於 `art/incoming/audio/`）、覆蓋率、來源／授權、獨立驗證數據、風險、D-6 已接入（`public/assets/audio/`）** |
 | [`art/incoming/README.md`](art/incoming/README.md) | **外部新圖／音訊收件夾**：規則＋目前狀態（31 張 Missing Art Pack 已全部後製；**`audio/` 音訊包 65 音訊＋README＋MANIFEST 已收件驗證並於 D-6 接入**；下一步＝第二章、補件 `-v2` 規則） |
@@ -121,4 +129,4 @@ art/incoming/  # 外部新圖／音訊收件夾：Missing Art Pack 31 張＋note
 2. **先做一次人耳實聽**：本輪 65 個音訊已完成自動化與瀏覽器載入驗證（`sfxLoaded 55/55`、場景切換成功、音量分軌可調），但尚無人耳試聽；請確認配樂、環境與音效的相對音量（`Sfx.ts::SFX_TRIM`、SFX bus 0.55、環境 ×0.7）與擬聲類音效（`sfx_shrike_cry`／`sfx_briarhound_bite`／`sfx_hurt`）聽感，必要時微調或等 `-v2` 補件。
 3. **第二章流程**（建議下一階段）：沿用 D-5 框架——`ZoneId` 加 `ch2-a`／`ch2-b`／`ch2-boss`、`arenaForZone` 新 `ARENA_CH2_*`、新 `CH2` 波次表／新 Boss、`ChapterState` 加 `ch2Cleared`／`ch2Clears`（v4 再加值或升 v5 並補遷移）、`ChapterClearDialog`／`HubView` 第二章傳送門（第一章通關解鎖）；素材 `maps/map-ch2-{hub,a,b,boss}.jpg` 已後製（`ch2-b` WARN 需遮罩；CH2–4 新敵人／Boss sprite 未提供，先用既有 atlas 重配色或向量占位）。詳 `docs/HANDOFF.md` §8 與 `docs/NEXT_SESSION_PROMPT.txt`。
 4. 其他待補：`vfx/vfx-01..02.png` 貼圖接入、`talk` 任務接取流程、raw 後製（§5.3 B，選配）、第一章平衡調校（`ch1-b` 開場壓力／Boss 獎勵 XP）、按鍵重綁、Playwright E2E、10 分鐘 soak、PWA 離線。
-5. `art/incoming/` 若之後有補件（`*-v2.png`、`*-v2.wav`／`*-v2.ogg`）依 `docs/HANDOFF.md` §5.2 精神處理（原檔不覆蓋；音檔補件需同步 `Sfx.ts`／`musicScenes.ts` 與 `audio.test.ts`）。
+5. `art/incoming/` 若之後有補件（`*-v2.png`、`*-v2.wav`／`*-v2.ogg`）依 `docs/HANDOFF.md` §5.2 精神處理（原檔不覆蓋；音檔補件需同步 `Sfx.ts`／`musicScenes.ts` 與 `audio.test.ts`）。每次改完 push 後記得等 GitHub Actions 部署成功並驗線上站。
