@@ -1,0 +1,77 @@
+﻿{
+    "cellSource":  "scripts/process-incoming-art.ps1",
+    "sheets":  [
+                   {
+                       "key":  "briarhound",
+                       "file":  "art/sprites/briarhound.png",
+                       "cols":  4,
+                       "rows":  4,
+                       "cell":  256,
+                       "anchorX":  0.4843,
+                       "anchorY":  0.999
+                   },
+                   {
+                       "key":  "cinderweaver",
+                       "file":  "art/sprites/cinderweaver.png",
+                       "cols":  4,
+                       "rows":  4,
+                       "cell":  256,
+                       "anchorX":  0.499,
+                       "anchorY":  0.9954
+                   },
+                   {
+                       "key":  "gloamhunter",
+                       "file":  "art/sprites/gloamhunter.png",
+                       "cols":  4,
+                       "rows":  4,
+                       "cell":  256,
+                       "anchorX":  0.5,
+                       "anchorY":  0.9944
+                   },
+                   {
+                       "key":  "ironbound",
+                       "file":  "art/sprites/ironbound.png",
+                       "cols":  4,
+                       "rows":  4,
+                       "cell":  256,
+                       "anchorX":  0.5,
+                       "anchorY":  0.9762
+                   },
+                   {
+                       "key":  "knight",
+                       "file":  "art/sprites/knight.png",
+                       "cols":  4,
+                       "rows":  4,
+                       "cell":  256,
+                       "anchorX":  0.499,
+                       "anchorY":  0.9612
+                   },
+                   {
+                       "key":  "npc-hub",
+                       "file":  "art/sprites/npc-hub.png",
+                       "cols":  2,
+                       "rows":  2,
+                       "cell":  384,
+                       "anchorX":  0.5,
+                       "anchorY":  0.997
+                   },
+                   {
+                       "key":  "shrike",
+                       "file":  "art/sprites/shrike.png",
+                       "cols":  4,
+                       "rows":  4,
+                       "cell":  256,
+                       "anchorX":  0.5117,
+                       "anchorY":  0.999
+                   },
+                   {
+                       "key":  "thrall",
+                       "file":  "art/sprites/thrall.png",
+                       "cols":  4,
+                       "rows":  4,
+                       "cell":  256,
+                       "anchorX":  0.4761,
+                       "anchorY":  0.999
+                   }
+               ]
+}

@@ -1,0 +1,1230 @@
+import { useSyncExternalStore } from 'react';
+import { z } from 'zod';
+import { PLAYER } from '../content/combat';
+import type { LoadoutSlot, VariantTier } from '../content/skills';
+import { classKit, type ClassId } from '../content/classes';
+import {
+  chooseVariant,
+  computeBuildMods,
+  createDefaultBuild,
+  learnTalent,
+  normalizeBuild,
+  setLoadoutSlot,
+  spendAttribute,
+  upgradeSkill,
+  type BuildState,
+} from '../content/build';
+import type { GearStats } from '../content/build';
+import type { EquipSlot, MaterialId } from '../content/items';
+import { translate, type Locale, type LocaleKey } from '../content/locales';
+import { applyXpGain, LEVEL_REWARDS, type AttrId } from '../content/progression';
+import type { QuestDef, QuestEventKind } from '../content/quests';
+import { equipmentToGear, type ItemInstance } from '../game/sim/items';
+import {
+  addGold,
+  addLootItem,
+  addMaterial,
+  createDefaultProfile,
+  equipFromInventory,
+  moveItem,
+  normalizeProfile,
+  salvageAllJunk,
+  salvageItem,
+  sellItem,
+  unequipSlot,
+  type ProfileState,
+} from '../game/sim/inventory';
+import { applyQuestEvent, createInitialQuestState, type QuestState } from '../game/sim/quests';
+import {
+  acceptBounty,
+  applyBountyEvent,
+  buyShopOffer,
+  claimBounty,
+  createDefaultHubState,
+  depositToStash,
+  discoverCodex,
+  refineItem,
+  respecAtElowen,
+  restockShop,
+  rollShopStock,
+  withdrawFromStash,
+  type HubFailReason,
+  type HubState,
+  type ZoneId,
+} from '../game/sim/hub';
+import type { CodexCategory } from '../content/hub';
+import {
+  AUTOSAVE_SLOT,
+  MAX_NAME_LENGTH,
+  SAVE_SLOTS,
+  defaultCharacterMeta,
+  makeSaveData,
+  parseImport,
+  saveBackend,
+  serializeSave,
+  summarizeSave,
+  type CharacterMeta,
+  type DifficultyId,
+  type ImportError,
+  type SaveData,
+  type SaveSlotId,
+  type SaveSummary,
+} from '../game/save/saveStore';
+import type { BossPhase, ControlScheme } from '../game/sim/types';
+import {
+  createDefaultChapterState,
+  grantChapterClear,
+  normalizeChapterState,
+  type ChapterReward,
+  type ChapterState,
+} from '../game/sim/chapter';
+import { difficultyDef } from '../content/difficulty';
+
+export interface Settings {
+  controlScheme: ControlScheme;
+  locale: Locale;
+  screenShake: boolean;
+  damageNumbers: boolean;
+  sound: boolean;
+  /** D-6: volume tracks (0–100, persisted in localStorage). */
+  masterVolume: number;
+  sfxVolume: number;
+  musicVolume: number;
+}
+
+/** D-5: DOM subtitle shown above the HUD for boss telegraphs (event-driven, never per frame). */
+export interface SubtitleState {
+  id: number;
+  key: LocaleKey;
+  vars?: Record<string, string | number>;
+}
+
+/** D-5: Chapter 1 clear settlement summary shown in the ChapterClearDialog. */
+export interface ChapterClearSummary {
+  id: number;
+  firstClear: boolean;
+  clears: number;
+  level: number;
+  reward: ChapterReward;
+}
+
+export interface SkillHudState {
+  id: string;
+  cooldown: number;
+  cooldownTotal: number;
+  cost: number;
+  affordable: boolean;
+}
+
+export interface HudState {
+  hp: number;
+  maxHp: number;
+  /** Current class resource (Oathfire / Focus / Ember). */
+  resource: number;
+  maxResource: number;
+  potions: number;
+  potionCooldown: number;
+  potionCooldownTotal: number;
+  dodgeCharges: number;
+  dodgeMaxCharges: number;
+  dodgeRecharge: number;
+  dodgeRechargeTotal: number;
+  wave: number;
+  waveState: 'intermission' | 'active';
+  waveTimer: number;
+  enemiesRemaining: number;
+  kills: number;
+  bestWave: number;
+  guardTimer: number;
+  unbrokenTimer: number;
+  dead: boolean;
+  controlScheme: ControlScheme;
+  skills: Record<string, SkillHudState>;
+  /** D-5: active chapter zone id (null in hub / proving ground). */
+  chapterZone: string | null;
+  chapterWave: number;
+  chapterWavesTotal: number;
+  chapterCleared: boolean;
+  /** D-5: live Bellwarden state for the DOM boss bar (null outside the boss fight). */
+  boss: { phase: BossPhase; hp: number; maxHp: number } | null;
+}
+
+export interface ToastState {
+  id: number;
+  key: LocaleKey;
+  vars?: Record<string, string | number>;
+  tone?: 'info' | 'loot' | 'warn';
+}
+
+export interface BannerState {
+  id: number;
+  key: LocaleKey;
+  vars?: Record<string, string | number>;
+}
+
+export interface UiState {
+  phase: 'intro' | 'playing';
+  pauseOpen: boolean;
+  buildOpen: boolean;
+  inventoryOpen: boolean;
+  dead: boolean;
+  hud: HudState;
+  settings: Settings;
+  build: BuildState;
+  profile: ProfileState;
+  quests: QuestState;
+  character: CharacterMeta;
+  /** Active scene: Cinderhold hub (DOM) or the Ashen Proving Ground (Phaser combat). */
+  zoneId: ZoneId;
+  /** Persistent hub state (stash, codex, shop shelf, respec counter, bounty). */
+  hub: HubState;
+  /** D-5: Chapter 1 progress (persisted additively in SaveData v4). */
+  chapter: ChapterState;
+  /** D-5: open settlement summary after defeating the Bellwarden (transient). */
+  chapterClear: ChapterClearSummary | null;
+  /** D-5: boss telegraph subtitle (transient, event-driven). */
+  subtitle: SubtitleState | null;
+  save: {
+    hydrated: boolean;
+    lastSavedAt: number | null;
+    backend: 'indexeddb' | 'memory';
+  };
+  toast: ToastState | null;
+  banner: BannerState | null;
+  hurtTick: number;
+}
+
+const SETTINGS_KEY = 'duskhollow.p1.settings';
+const BEST_WAVE_KEY = 'duskhollow.p1.bestWave';
+const BUILD_KEY = 'duskhollow.p2.build';
+const PROFILE_KEY = 'duskhollow.p2.profile';
+
+const volumeSchema = z.number().int().min(0).max(100).catch(100).default(100);
+
+export const SettingsSchema = z.object({
+  controlScheme: z.enum(['modern', 'classic']),
+  locale: z.enum(['zh-TW', 'en']),
+  screenShake: z.boolean(),
+  damageNumbers: z.boolean(),
+  sound: z.boolean(),
+  // D-6: old localStorage blobs without these fields migrate to full volume (100).
+  masterVolume: volumeSchema,
+  sfxVolume: volumeSchema,
+  musicVolume: volumeSchema,
+});
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function defaultSettings(): Settings {
+  return {
+    controlScheme: 'modern',
+    locale: 'zh-TW',
+    screenShake: !prefersReducedMotion(),
+    damageNumbers: true,
+    sound: true,
+    masterVolume: 100,
+    sfxVolume: 100,
+    musicVolume: 100,
+  };
+}
+
+/** Migrate any stored settings blob (including pre-D-6 blobs without volume fields). */
+export function migrateSettings(raw: unknown): Settings {
+  const fallback = defaultSettings();
+  const parsed = SettingsSchema.safeParse(raw);
+  if (!parsed.success) return fallback;
+  return { ...fallback, ...parsed.data };
+}
+
+function loadSettings(): Settings {
+  if (typeof window === 'undefined') return defaultSettings();
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return defaultSettings();
+    return migrateSettings(JSON.parse(raw));
+  } catch {
+    return defaultSettings();
+  }
+}
+
+function persistSettings(settings: Settings): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // Storage can be blocked (private mode); settings remain in memory.
+  }
+}
+
+function loadBestWave(): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const raw = window.localStorage.getItem(BEST_WAVE_KEY);
+    const n = raw ? Number.parseInt(raw, 10) : 0;
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function persistBestWave(wave: number): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(BEST_WAVE_KEY, String(wave));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+function loadBuild(): BuildState {
+  if (typeof window === 'undefined') return createDefaultBuild();
+  try {
+    const raw = window.localStorage.getItem(BUILD_KEY);
+    if (!raw) return createDefaultBuild();
+    return normalizeBuild(JSON.parse(raw));
+  } catch {
+    return createDefaultBuild();
+  }
+}
+
+function persistBuild(build: BuildState): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(BUILD_KEY, JSON.stringify(build));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+function loadProfile(): ProfileState {
+  if (typeof window === 'undefined') return createDefaultProfile();
+  try {
+    const raw = window.localStorage.getItem(PROFILE_KEY);
+    if (!raw) return createDefaultProfile();
+    return normalizeProfile(JSON.parse(raw));
+  } catch {
+    return createDefaultProfile();
+  }
+}
+
+function persistProfile(profile: ProfileState): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+function applyDocumentLang(locale: Locale): void {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = locale;
+  }
+}
+
+function defaultSkillHud(build: BuildState): Record<string, SkillHudState> {
+  const kit = classKit(build.classId);
+  const mods = computeBuildMods(build);
+  const startingResource = Math.min(kit.resource.max + mods.maxResourceBonus, kit.resource.starting);
+  const out: Record<string, SkillHudState> = {};
+  for (const id of kit.skillIds) {
+    const def = kit.skills[id];
+    if (!def) continue;
+    out[id] = {
+      id,
+      cooldown: 0,
+      cooldownTotal: def.cooldown,
+      cost: def.cost,
+      affordable: startingResource >= def.cost,
+    };
+  }
+  return out;
+}
+
+export function makeInitialHud(
+  settings: Settings,
+  bestWave: number,
+  build: BuildState = createDefaultBuild(),
+  profile?: ProfileState,
+): HudState {
+  const kit = classKit(build.classId);
+  const gear = profile ? equipmentToGear(profile.equipment) : undefined;
+  const mods = computeBuildMods(build, gear);
+  const maxHp = Math.round(PLAYER.maxHp * mods.maxHpMult + mods.maxHpFlat);
+  const maxResource = kit.resource.max + mods.maxResourceBonus;
+  return {
+    hp: maxHp,
+    maxHp,
+    resource: Math.min(maxResource, kit.resource.starting),
+    maxResource,
+    potions: PLAYER.potion.charges,
+    potionCooldown: 0,
+    potionCooldownTotal: PLAYER.potion.cooldown,
+    dodgeCharges: PLAYER.dodge.charges,
+    dodgeMaxCharges: PLAYER.dodge.charges,
+    dodgeRecharge: 0,
+    dodgeRechargeTotal: PLAYER.dodge.recharge,
+    wave: 1,
+    waveState: 'intermission',
+    waveTimer: 0,
+    enemiesRemaining: 0,
+    kills: 0,
+    bestWave,
+    guardTimer: 0,
+    unbrokenTimer: 0,
+    dead: false,
+    controlScheme: settings.controlScheme,
+    skills: defaultSkillHud(build),
+    chapterZone: null,
+    chapterWave: 0,
+    chapterWavesTotal: 0,
+    chapterCleared: false,
+    boss: null,
+  };
+}
+
+function markHubArrival(hub: HubState): HubState {
+  return discoverCodex(discoverCodex(hub, 'story', 'oath'), 'story', 'cinderhold');
+}
+
+function createInitialState(): UiState {
+  const settings = loadSettings();
+  const bestWave = loadBestWave();
+  applyDocumentLang(settings.locale);
+  const build = loadBuild();
+  const profile = loadProfile();
+  return {
+    phase: 'intro',
+    pauseOpen: false,
+    buildOpen: false,
+    inventoryOpen: false,
+    dead: false,
+    hud: makeInitialHud(settings, bestWave, build, profile),
+    settings,
+    build,
+    profile,
+    quests: createInitialQuestState(),
+    character: defaultCharacterMeta(),
+    zoneId: 'hub',
+    hub: createDefaultHubState(),
+    chapter: createDefaultChapterState(),
+    chapterClear: null,
+    subtitle: null,
+    save: { hydrated: false, lastSavedAt: null, backend: saveBackend.kind },
+    toast: null,
+    banner: null,
+    hurtTick: 0,
+  };
+}
+
+let state: UiState = createInitialState();
+let toastCounter = 0;
+let bannerCounter = 0;
+const listeners = new Set<() => void>();
+
+function setState(next: UiState): void {
+  state = next;
+  listeners.forEach((listener) => listener());
+}
+
+export function getUiState(): UiState {
+  return state;
+}
+
+export function subscribeUi(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function useUi<T>(selector: (s: UiState) => T): T {
+  return useSyncExternalStore(
+    subscribeUi,
+    () => selector(state),
+    () => selector(state),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+
+export function setPhase(phase: UiState['phase']): void {
+  if (state.phase === phase) return;
+  setState({ ...state, phase });
+}
+
+export function setPauseOpen(pauseOpen: boolean): void {
+  if (state.pauseOpen === pauseOpen) return;
+  setState({ ...state, pauseOpen });
+}
+
+export function setBuildOpen(buildOpen: boolean): void {
+  if (state.buildOpen === buildOpen) return;
+  setState({ ...state, buildOpen, inventoryOpen: buildOpen ? false : state.inventoryOpen });
+}
+
+export function setInventoryOpen(inventoryOpen: boolean): void {
+  if (state.inventoryOpen === inventoryOpen) return;
+  setState({ ...state, inventoryOpen, buildOpen: inventoryOpen ? false : state.buildOpen });
+}
+
+export function setDead(dead: boolean): void {
+  if (state.dead === dead) return;
+  setState({
+    ...state,
+    dead,
+    pauseOpen: dead ? false : state.pauseOpen,
+    buildOpen: dead ? false : state.buildOpen,
+    inventoryOpen: dead ? false : state.inventoryOpen,
+  });
+}
+
+export function setHud(hud: HudState): void {
+  setState({ ...state, hud });
+}
+
+export function updateSettings(patch: Partial<Settings>): void {
+  const settings: Settings = { ...state.settings, ...patch };
+  persistSettings(settings);
+  applyDocumentLang(settings.locale);
+  const hud =
+    settings.controlScheme !== state.settings.controlScheme
+      ? { ...state.hud, controlScheme: settings.controlScheme }
+      : state.hud;
+  setState({ ...state, settings, hud });
+}
+
+export function pushToast(key: LocaleKey, vars?: Record<string, string | number>, tone: ToastState['tone'] = 'info'): void {
+  toastCounter += 1;
+  setState({ ...state, toast: { id: toastCounter, key, vars, tone } });
+}
+
+export function clearToast(id: number): void {
+  if (state.toast?.id === id) {
+    setState({ ...state, toast: null });
+  }
+}
+
+export function pushBanner(key: LocaleKey, vars?: Record<string, string | number>): void {
+  bannerCounter += 1;
+  setState({ ...state, banner: { id: bannerCounter, key, vars } });
+}
+
+export function clearBanner(id: number): void {
+  if (state.banner?.id === id) {
+    setState({ ...state, banner: null });
+  }
+}
+
+export function pulseHurt(): void {
+  setState({ ...state, hurtTick: state.hurtTick + 1 });
+}
+
+export function recordBestWave(wave: number): void {
+  if (wave <= state.hud.bestWave) return;
+  persistBestWave(wave);
+  setState({ ...state, hud: { ...state.hud, bestWave: wave } });
+  scheduleSave();
+}
+
+export function resetUiForNewRun(): void {
+  setState({
+    ...state,
+    phase: 'playing',
+    pauseOpen: false,
+    buildOpen: false,
+    inventoryOpen: false,
+    dead: false,
+    toast: null,
+    banner: null,
+    chapterClear: null,
+    subtitle: null,
+    hud: makeInitialHud(state.settings, state.hud.bestWave, state.build, state.profile),
+  });
+}
+
+let subtitleCounter = 0;
+let chapterClearCounter = 0;
+
+/** D-5: show a boss telegraph subtitle (call on SimEvent only, never per frame). */
+export function pushSubtitleAction(key: LocaleKey, vars?: Record<string, string | number>): void {
+  subtitleCounter += 1;
+  setState({ ...state, subtitle: { id: subtitleCounter, key, vars } });
+}
+
+export function clearSubtitleAction(id: number): void {
+  if (state.subtitle?.id === id) setState({ ...state, subtitle: null });
+}
+
+/**
+ * D-5: settle Chapter 1 after the Bellwarden falls. Grants gold / XP / materials / a guaranteed
+ * item once per defeat (guarded by `chapterClear`), records the clear, unlocks codex story and
+ * opens the settlement dialog.
+ */
+export function completeChapterAction(): ChapterClearSummary | null {
+  if (state.chapterClear) return state.chapterClear;
+  const firstClear = !state.chapter.ch1Cleared;
+  const res = grantChapterClear(
+    state.build,
+    state.profile,
+    state.chapter,
+    state.character.createdAt,
+    difficultyDef(state.character.difficulty).rewardMult,
+  );
+  persistBuild(res.build);
+  persistProfile(res.profile);
+  chapterClearCounter += 1;
+  const summary: ChapterClearSummary = {
+    id: chapterClearCounter,
+    firstClear,
+    clears: res.chapter.ch1Clears,
+    level: res.build.level,
+    reward: res.reward,
+  };
+  const hub = discoverCodex(discoverCodex(state.hub, 'story', 'bell'), 'story', 'cinderhold');
+  setState({
+    ...state,
+    build: res.build,
+    profile: res.profile,
+    chapter: res.chapter,
+    hub,
+    chapterClear: summary,
+  });
+  void requestSaveNow();
+  return summary;
+}
+
+/** D-5: close the settlement dialog and return to Cinderhold. */
+export function leaveChapterClearAction(): void {
+  setState({ ...state, chapterClear: null, subtitle: null });
+  setZoneAction('hub');
+}
+
+// ---------------------------------------------------------------------------
+// Profile (gold, materials, inventory, equipment) — persisted to localStorage
+// during P2B; P2C moves this into the versioned IndexedDB save.
+// ---------------------------------------------------------------------------
+
+function updateProfile(next: ProfileState): void {
+  if (next === state.profile) return;
+  persistProfile(next);
+  setState({ ...state, profile: next });
+  scheduleSave();
+}
+
+export function getGearStats(): GearStats {
+  return equipmentToGear(state.profile.equipment);
+}
+
+export function addGoldAction(amount: number): void {
+  updateProfile(addGold(state.profile, amount));
+}
+
+export function addMaterialAction(material: MaterialId, amount: number): void {
+  updateProfile(addMaterial(state.profile, material, amount));
+}
+
+export function pickupItemAction(item: ItemInstance): boolean {
+  const res = addLootItem(state.profile, item);
+  if (!res.added) return false;
+  updateProfile(res.profile);
+  return true;
+}
+
+export function equipItemAction(uid: string): { ok: boolean; reason?: string; slot?: EquipSlot } {
+  const res = equipFromInventory(state.profile, uid);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  updateProfile(res.profile);
+  questEventAction('equip');
+  return { ok: true, slot: res.slot };
+}
+
+export function unequipSlotAction(slot: EquipSlot): boolean {
+  const res = unequipSlot(state.profile, slot);
+  if (!res.ok) return false;
+  updateProfile(res.profile);
+  return true;
+}
+
+export function moveItemAction(uid: string, x: number, y: number): boolean {
+  const next = moveItem(state.profile.inventory, uid, x, y);
+  if (!next) return false;
+  if (next !== state.profile.inventory) updateProfile({ ...state.profile, inventory: next });
+  return true;
+}
+
+export function salvageItemAction(uid: string): boolean {
+  const res = salvageItem(state.profile, uid);
+  if (!res) return false;
+  updateProfile(res.profile);
+  return true;
+}
+
+export function sellItemAction(uid: string): boolean {
+  const res = sellItem(state.profile, uid);
+  if (!res) return false;
+  updateProfile(res.profile);
+  return true;
+}
+
+export function salvageJunkAction(): number {
+  const res = salvageAllJunk(state.profile);
+  if (res.count > 0) updateProfile(res.profile);
+  return res.count;
+}
+
+// ---------------------------------------------------------------------------
+// Build (skills, oath variants, talents, loadout) — persisted to localStorage
+// during P2A/P2B; P2C moves this into the IndexedDB profile save.
+// ---------------------------------------------------------------------------
+
+export function updateBuild(next: BuildState): void {
+  if (next === state.build) return;
+  persistBuild(next);
+  setState({ ...state, build: next });
+  scheduleSave();
+}
+
+export function setLoadoutSlotAction(slot: LoadoutSlot, skillId: string): void {
+  updateBuild(setLoadoutSlot(state.build, slot, skillId));
+}
+
+export function upgradeSkillAction(skillId: string): void {
+  updateBuild(upgradeSkill(state.build, skillId));
+}
+
+export function chooseVariantAction(skillId: string, tier: VariantTier, variantId: string | null): void {
+  updateBuild(chooseVariant(state.build, skillId, tier, variantId));
+}
+
+export function learnTalentAction(nodeId: string): void {
+  updateBuild(learnTalent(state.build, nodeId));
+}
+
+// D-4: respec now lives with Sister Elowen in Cinderhold (respecAtElowenAction).
+
+// ---------------------------------------------------------------------------
+// P2C — Level / XP / attributes / quests
+// ---------------------------------------------------------------------------
+
+function grantXpToBuild(build: BuildState, amount: number): { build: BuildState; levelsGained: number } {
+  if (amount <= 0) return { build, levelsGained: 0 };
+  const res = applyXpGain(build.level, build.xp, amount);
+  const lv = res.levelsGained;
+  return {
+    build: {
+      ...build,
+      level: res.level,
+      xp: res.xp,
+      skillPoints: build.skillPoints + lv * LEVEL_REWARDS.skillPoints,
+      talentPoints: build.talentPoints + lv * LEVEL_REWARDS.talentPoints,
+      attributePoints: build.attributePoints + lv * LEVEL_REWARDS.attributePoints,
+    },
+    levelsGained: lv,
+  };
+}
+
+/** Grant combat XP; returns the number of levels gained (0 when no level-up). */
+export function gainXpAction(amount: number): number {
+  const res = grantXpToBuild(state.build, amount);
+  if (res.build === state.build) return 0;
+  updateBuild(res.build);
+  return res.levelsGained;
+}
+
+export function spendAttributeAction(attr: AttrId): void {
+  updateBuild(spendAttribute(state.build, attr));
+}
+
+/**
+ * Advance the quest state machine, grant rewards and announce completed quests.
+ * `detail` filters quests with a `match` field (enemy kind / zone id / NPC id).
+ */
+export function questEventAction(event: QuestEventKind, detail?: string): QuestDef[] {
+  const res = applyQuestEvent(state.quests, event, detail);
+  const bountyHub =
+    event === 'kill' || event === 'wave' || event === 'chest' ? applyBountyEvent(state.hub, event) : state.hub;
+  if (res.quests === state.quests) {
+    if (bountyHub !== state.hub) {
+      setState({ ...state, hub: bountyHub });
+      scheduleSave();
+    }
+    return [];
+  }
+  let build = state.build;
+  let profile = state.profile;
+  for (const quest of res.completed) {
+    if (quest.reward.xp) {
+      const gained = grantXpToBuild(build, quest.reward.xp);
+      build = gained.build;
+    }
+    if (quest.reward.gold) profile = addGold(profile, quest.reward.gold);
+    if (quest.reward.emberDust) profile = addMaterial(profile, 'emberDust', quest.reward.emberDust);
+    if (quest.reward.shard) profile = addMaterial(profile, 'shard', quest.reward.shard);
+  }
+  if (build !== state.build) persistBuild(build);
+  if (profile !== state.profile) persistProfile(profile);
+  const completed = res.completed;
+  const last = completed[completed.length - 1];
+  bannerCounter += 1;
+  setState({
+    ...state,
+    build,
+    profile,
+    quests: res.quests,
+    hub: bountyHub,
+    banner: last
+      ? { id: bannerCounter, key: 'banner.questComplete', vars: { name: translate(state.settings.locale, last.nameKey) } }
+      : state.banner,
+  });
+  scheduleSave();
+  return completed;
+}
+
+// ---------------------------------------------------------------------------
+// D-4 — Cinderhold hub: zones, codex, bounties, shop, refine, stash, respec
+// ---------------------------------------------------------------------------
+
+/**
+ * Travel between the hub, the proving ground and the Chapter 1 zones (ch1-a → ch1-b → ch1-boss).
+ * Entering or leaving the hub autosaves; chapter progress is autosaved as well.
+ */
+export function setZoneAction(zone: ZoneId): void {
+  if (state.zoneId === zone) return;
+  const hub = zone === 'hub' ? markHubArrival(state.hub) : state.hub;
+  setState({
+    ...state,
+    zoneId: zone,
+    hub,
+    pauseOpen: false,
+    buildOpen: false,
+    inventoryOpen: false,
+    toast: null,
+    banner: null,
+    subtitle: null,
+    chapterClear: null,
+  });
+  void requestSaveNow();
+}
+
+export function codexDiscoverAction(category: CodexCategory, id: string): void {
+  const next = discoverCodex(state.hub, category, id);
+  if (next === state.hub) return;
+  setState({ ...state, hub: next });
+  scheduleSave();
+}
+
+export function acceptBountyAction(): { ok: boolean; reason?: HubFailReason; bountyId?: string } {
+  const res = acceptBounty(state.hub);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  setState({ ...state, hub: res.hub });
+  scheduleSave();
+  return { ok: true, bountyId: res.bounty.id };
+}
+
+export function claimBountyAction(): { ok: boolean; reason?: HubFailReason; bountyId?: string; levelsGained?: number } {
+  const res = claimBounty(state.hub);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  let build = state.build;
+  let profile = state.profile;
+  let levels = 0;
+  if (res.reward.xp) {
+    const gained = grantXpToBuild(build, res.reward.xp);
+    build = gained.build;
+    levels = gained.levelsGained;
+  }
+  if (res.reward.gold) profile = addGold(profile, res.reward.gold);
+  if (res.reward.emberDust) profile = addMaterial(profile, 'emberDust', res.reward.emberDust);
+  if (res.reward.shard) profile = addMaterial(profile, 'shard', res.reward.shard);
+  if (build !== state.build) persistBuild(build);
+  if (profile !== state.profile) persistProfile(profile);
+  const hub = discoverCodex(res.hub, 'story', 'bell');
+  setState({ ...state, build, profile, hub });
+  scheduleSave();
+  return { ok: true, bountyId: res.bounty.id, levelsGained: levels };
+}
+
+export function buyShopOfferAction(offerId: string): { ok: boolean; reason?: HubFailReason } {
+  const stock = rollShopStock(state.character.createdAt, state.hub.shopRestock);
+  const offer = stock.find((o) => o.id === offerId);
+  if (!offer) return { ok: false, reason: 'notFound' };
+  const res = buyShopOffer(state.profile, state.hub, offer);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  persistProfile(res.profile);
+  setState({ ...state, profile: res.profile, hub: res.hub });
+  scheduleSave();
+  return { ok: true };
+}
+
+export function restockShopAction(): { ok: boolean; reason?: HubFailReason } {
+  const res = restockShop(state.profile, state.hub);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  persistProfile(res.profile);
+  setState({ ...state, profile: res.profile, hub: res.hub });
+  scheduleSave();
+  return { ok: true };
+}
+
+export function refineItemAction(uid: string): { ok: boolean; reason?: HubFailReason; level?: number } {
+  const res = refineItem(state.profile, uid);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  persistProfile(res.profile);
+  setState({ ...state, profile: res.profile });
+  scheduleSave();
+  return { ok: true, level: res.level };
+}
+
+export function depositStashAction(uid: string): { ok: boolean; reason?: HubFailReason } {
+  const res = depositToStash(state.profile, state.hub, uid);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  persistProfile(res.profile);
+  setState({ ...state, profile: res.profile, hub: res.hub });
+  scheduleSave();
+  return { ok: true };
+}
+
+export function withdrawStashAction(uid: string): { ok: boolean; reason?: HubFailReason } {
+  const res = withdrawFromStash(state.profile, state.hub, uid);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  persistProfile(res.profile);
+  setState({ ...state, profile: res.profile, hub: res.hub });
+  scheduleSave();
+  return { ok: true };
+}
+
+export function respecAtElowenAction(): { ok: boolean; reason?: HubFailReason; cost?: number; free?: boolean } {
+  const res = respecAtElowen(state.build, state.profile, state.hub);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  persistBuild(res.build);
+  if (res.profile !== state.profile) persistProfile(res.profile);
+  setState({ ...state, build: res.build, profile: res.profile, hub: res.hub });
+  scheduleSave();
+  return { ok: true, cost: res.cost, free: res.free };
+}
+
+// ---------------------------------------------------------------------------
+// P2C — Versioned persistence (IndexedDB autosave slot + 2 manual slots,
+// export / import, clear with confirmation)
+// ---------------------------------------------------------------------------
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let dirty = false;
+let hydrateStarted = false;
+
+function currentSaveData(): SaveData {
+  return makeSaveData({
+    build: state.build,
+    profile: state.profile,
+    bestWave: state.hud.bestWave,
+    quests: state.quests,
+    character: state.character,
+    zoneId: state.zoneId,
+    hub: state.hub,
+    chapter: state.chapter,
+  });
+}
+
+function scheduleSave(): void {
+  if (typeof window === 'undefined') return;
+  dirty = true;
+  if (saveTimer !== null) window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    saveTimer = null;
+    void autosaveNow();
+  }, 900);
+}
+
+/** Flush pending changes into the autosave slot (slot1). */
+export async function autosaveNow(): Promise<boolean> {
+  if (!dirty) return false;
+  dirty = false;
+  const data = currentSaveData();
+  try {
+    await saveBackend.save(AUTOSAVE_SLOT, data);
+    setState({ ...state, save: { ...state.save, lastSavedAt: data.savedAt, hydrated: true } });
+    return true;
+  } catch {
+    dirty = true;
+    return false;
+  }
+}
+
+/** Force an immediate autosave regardless of the dirty flag. */
+export async function requestSaveNow(): Promise<boolean> {
+  dirty = true;
+  return autosaveNow();
+}
+
+function applySaveData(save: SaveData): void {
+  persistBuild(save.build);
+  persistProfile(save.profile);
+  persistBestWave(save.bestWave);
+  const baseHud = makeInitialHud(state.settings, save.bestWave, save.build, save.profile);
+  const hub = save.zoneId === 'hub' ? markHubArrival(save.hub) : save.hub;
+  setState({
+    ...state,
+    build: save.build,
+    profile: save.profile,
+    quests: save.quests,
+    character: save.character,
+    zoneId: save.zoneId,
+    hub,
+    chapter: normalizeChapterState(save.chapter),
+    chapterClear: null,
+    subtitle: null,
+    dead: false,
+    pauseOpen: false,
+    buildOpen: false,
+    inventoryOpen: false,
+    toast: null,
+    banner: null,
+    hud: { ...baseHud, controlScheme: state.settings.controlScheme },
+    save: { ...state.save, hydrated: true, lastSavedAt: save.savedAt },
+  });
+}
+
+/**
+ * Startup hydration: load the IndexedDB autosave; if none exists, migrate the
+ * legacy P2A/P2B localStorage blobs (build/profile/bestWave) into a v2 save.
+ */
+export async function hydrateFromSave(): Promise<void> {
+  if (hydrateStarted) return;
+  hydrateStarted = true;
+  let loaded: SaveData | null = null;
+  try {
+    loaded = await saveBackend.load(AUTOSAVE_SLOT);
+  } catch {
+    loaded = null;
+  }
+  if (!loaded) {
+    let hasLegacy = false;
+    try {
+      hasLegacy =
+        typeof window !== 'undefined' &&
+        Boolean(window.localStorage.getItem(BUILD_KEY) || window.localStorage.getItem(PROFILE_KEY));
+    } catch {
+      hasLegacy = false;
+    }
+    if (hasLegacy) {
+      const migrated = makeSaveData({
+        build: state.build,
+        profile: state.profile,
+        bestWave: state.hud.bestWave,
+        quests: state.quests,
+        character: state.character,
+        zoneId: 'hub',
+        hub: markHubArrival(state.hub),
+      });
+      try {
+        await saveBackend.save(AUTOSAVE_SLOT, migrated);
+        loaded = migrated;
+      } catch {
+        loaded = null;
+      }
+    }
+  }
+  if (loaded) {
+    applySaveData(loaded);
+  } else {
+    setState({ ...state, save: { ...state.save, hydrated: true } });
+  }
+}
+
+export async function saveSlotAction(slot: SaveSlotId): Promise<boolean> {
+  dirty = false;
+  const data = currentSaveData();
+  try {
+    await saveBackend.save(slot, data);
+    if (slot === AUTOSAVE_SLOT) {
+      setState({ ...state, save: { ...state.save, lastSavedAt: data.savedAt, hydrated: true } });
+    }
+    return true;
+  } catch {
+    dirty = true;
+    return false;
+  }
+}
+
+export async function loadSlotAction(slot: SaveSlotId): Promise<boolean> {
+  let save: SaveData | null = null;
+  try {
+    save = await saveBackend.load(slot);
+  } catch {
+    return false;
+  }
+  if (!save) return false;
+  if (slot !== AUTOSAVE_SLOT) {
+    try {
+      await saveBackend.save(AUTOSAVE_SLOT, save);
+    } catch {
+      // Loading still applies in memory even if writing the autosave copy fails.
+    }
+  }
+  applySaveData(save);
+  return true;
+}
+
+export async function deleteSlotAction(slot: SaveSlotId): Promise<void> {
+  try {
+    await saveBackend.delete(slot);
+  } catch {
+    // Ignore storage failures; the UI re-lists afterwards.
+  }
+  if (slot === AUTOSAVE_SLOT) {
+    setState({ ...state, save: { ...state.save, lastSavedAt: null } });
+  }
+}
+
+export async function listSaveSummaries(): Promise<Partial<Record<SaveSlotId, SaveSummary>>> {
+  try {
+    const all = await saveBackend.list();
+    const out: Partial<Record<SaveSlotId, SaveSummary>> = {};
+    for (const [slot, save] of Object.entries(all)) {
+      if (save) out[slot as SaveSlotId] = summarizeSave(slot as SaveSlotId, save);
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function exportSaveJson(): string {
+  return serializeSave(currentSaveData());
+}
+
+export type ImportSaveResult = { ok: true } | { ok: false; error: ImportError | 'storage' };
+
+export async function importSaveJson(json: string): Promise<ImportSaveResult> {
+  const parsed = parseImport(json);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  dirty = false;
+  applySaveData(parsed.save);
+  try {
+    await saveBackend.save(AUTOSAVE_SLOT, parsed.save);
+  } catch {
+    return { ok: false, error: 'storage' };
+  }
+  return { ok: true };
+}
+
+/** Clear the autosave and reset build, profile and quest progress to a fresh character. */
+export async function clearCurrentSaveAction(): Promise<void> {
+  try {
+    await saveBackend.delete(AUTOSAVE_SLOT);
+  } catch {
+    // Ignore; state is reset in memory regardless.
+  }
+  dirty = false;
+  const build = createDefaultBuild();
+  const profile = createDefaultProfile();
+  const quests = createInitialQuestState();
+  const character = defaultCharacterMeta();
+  const hub = markHubArrival(createDefaultHubState());
+  persistBuild(build);
+  persistProfile(profile);
+  try {
+    if (typeof window !== 'undefined') window.localStorage.removeItem(BEST_WAVE_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+  setState({
+    ...state,
+    build,
+    profile,
+    quests,
+    character,
+    zoneId: 'hub',
+    hub,
+    chapter: createDefaultChapterState(),
+    chapterClear: null,
+    subtitle: null,
+    dead: false,
+    pauseOpen: false,
+    buildOpen: false,
+    inventoryOpen: false,
+    hud: makeInitialHud(state.settings, 0, build, profile),
+    save: { ...state.save, lastSavedAt: null, hydrated: true },
+  });
+}
+
+export interface NewCharacterOptions {
+  classId: ClassId;
+  name: string;
+  difficulty: DifficultyId;
+}
+
+/**
+ * Create a fresh character of the chosen class in a save slot. The autosave
+ * slot (slot1) always follows the active character, so creating in slot2/3
+ * also writes the same fresh save to slot1.
+ */
+export async function createCharacterAction(slot: SaveSlotId, opts: NewCharacterOptions): Promise<boolean> {
+  dirty = false;
+  const now = Date.now();
+  const build = createDefaultBuild(opts.classId);
+  const profile = createDefaultProfile();
+  const quests = createInitialQuestState();
+  const character: CharacterMeta = {
+    name: opts.name.trim().slice(0, MAX_NAME_LENGTH),
+    difficulty: opts.difficulty,
+    createdAt: now,
+  };
+  const hub = markHubArrival(createDefaultHubState());
+  const data = makeSaveData({ build, profile, bestWave: 0, quests, character, zoneId: 'hub', hub }, now);
+  try {
+    await saveBackend.save(slot, data);
+  } catch {
+    dirty = true;
+    return false;
+  }
+  if (slot !== AUTOSAVE_SLOT) {
+    // The autosave slot follows the active character. Before replacing it, park the
+    // previous autosave in a free manual slot so the old character is never lost silently.
+    try {
+      const prevAuto = await saveBackend.load(AUTOSAVE_SLOT);
+      if (prevAuto && prevAuto.savedAt !== data.savedAt) {
+        for (const alt of SAVE_SLOTS) {
+          if (alt === AUTOSAVE_SLOT || alt === slot) continue;
+          const existing = await saveBackend.load(alt).catch(() => null);
+          if (!existing) {
+            await saveBackend.save(alt, prevAuto);
+            break;
+          }
+        }
+      }
+    } catch {
+      // Best-effort backup only.
+    }
+    try {
+      await saveBackend.save(AUTOSAVE_SLOT, data);
+    } catch {
+      // The manual slot holds the character; autosave will retry on the next change.
+    }
+  }
+  persistBuild(build);
+  persistProfile(profile);
+  try {
+    if (typeof window !== 'undefined') window.localStorage.removeItem(BEST_WAVE_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+  setState({
+    ...state,
+    build,
+    profile,
+    quests,
+    character,
+    zoneId: 'hub',
+    hub,
+    dead: false,
+    pauseOpen: false,
+    buildOpen: false,
+    inventoryOpen: false,
+    hud: makeInitialHud(state.settings, 0, build, profile),
+    save: { ...state.save, lastSavedAt: data.savedAt, hydrated: true },
+  });
+  return true;
+}

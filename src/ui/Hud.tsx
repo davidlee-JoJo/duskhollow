@@ -1,0 +1,462 @@
+import { useEffect, type CSSProperties } from 'react';
+import { LOADOUT_SLOTS, classKit, type ClassKit, type Loadout } from '../content/classes';
+import { CHAPTER_ZONES, isChapterZoneId } from '../content/chapter';
+import { MAX_LEVEL, xpToNext } from '../content/progression';
+import { QUESTS, isChapterQuest } from '../content/quests';
+import type { TranslateFn } from '../content/locales';
+import { clearBanner, clearSubtitleAction, clearToast, useUi, type HudState } from '../app/store';
+import { useT } from '../app/i18n';
+import { bossArtUrl, classCrestUrl, skillArtUrl } from '../app/assets';
+import { activeQuestsForContext, questProgress } from '../game/sim/quests';
+import { DodgeIcon, PauseIcon, PotionIcon } from './icons';
+
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+
+function VitalOrb({
+  kind,
+  label,
+  value,
+  max,
+}: {
+  kind: 'life' | 'oath';
+  label: string;
+  value: number;
+  max: number;
+}) {
+  const ratio = max > 0 ? clamp01(value / max) : 0;
+  const low = kind === 'life' && ratio <= 0.3 && value > 0;
+  return (
+    <div
+      className={`orb orb--${kind}${low ? ' is-low' : ''}`}
+      style={{ '--value': ratio } as CSSProperties}
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={Math.round(max)}
+      aria-valuenow={Math.round(value)}
+    >
+      <div className="orb__well">
+        <div className="orb__fill" />
+        <div className="orb__gloss" />
+      </div>
+      <div className="orb__readout">
+        <span className="orb__label">{label}</span>
+        <span className="orb__value">
+          {Math.round(value)}
+          <span className="orb__max"> / {Math.round(max)}</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function SkillBar({
+  hud,
+  loadout,
+  kit,
+  t,
+}: {
+  hud: HudState;
+  loadout: Loadout;
+  kit: ClassKit;
+  t: TranslateFn;
+}) {
+  return (
+    <div className="skillbar" role="group" aria-label={t('a11y.skills')}>
+      {LOADOUT_SLOTS.map((slot) => {
+        const skillId = loadout[slot];
+        const def = kit.skills[skillId];
+        const state = hud.skills[skillId] ?? { id: skillId, cooldown: 0, cooldownTotal: 1, cost: 0, affordable: true };
+        const onCd = state.cooldown > 0.04;
+        const cdRatio = onCd ? clamp01(state.cooldown / Math.max(0.01, state.cooldownTotal)) : 0;
+        const poor = !state.affordable && state.cost > 0;
+        const keyLabel = slot === 'RMB' ? 'RMB' : slot;
+        const name = def ? t(def.nameKey) : skillId;
+        const title = def ? `${name} — ${t(def.descKey)}` : name;
+        const aria = `${keyLabel}: ${name}${onCd ? ` (${state.cooldown.toFixed(1)}s)` : ''}${
+          state.cost > 0 ? ` · ${state.cost} ${t(kit.resource.nameKey)}` : ''
+        }`;
+        const cdLabel = state.cooldown >= 1 ? String(Math.ceil(state.cooldown)) : state.cooldown.toFixed(1);
+
+        return (
+          <div
+            key={slot}
+            className={`slot${onCd ? ' is-cooling' : ''}${poor ? ' is-poor' : ''}`}
+            role="img"
+            aria-label={aria}
+            title={title}
+            data-skill={skillId}
+            data-slot={slot}
+          >
+            <div className="slot__icon">
+              <img className="slot__art" src={skillArtUrl(skillId)} alt="" draggable={false} />
+            </div>
+            {onCd ? (
+              <div
+                className="slot__cooldown"
+                style={{ '--cd': cdRatio } as CSSProperties}
+                aria-hidden="true"
+              >
+                <span>{cdLabel}</span>
+              </div>
+            ) : null}
+            {state.cost > 0 ? (
+              <span className="slot__cost" aria-hidden="true">
+                {state.cost}
+              </span>
+            ) : null}
+            <span className="slot__key" aria-hidden="true">
+              {keyLabel}
+            </span>
+          </div>
+        );
+      })}
+
+      <div className="slot-divider" aria-hidden="true" />
+
+      <div
+        className={`slot slot--dodge${hud.dodgeCharges === 0 ? ' is-empty' : ''}`}
+        role="img"
+        aria-label={`Space: ${t('skill.dodge.name')} (${hud.dodgeCharges}/${hud.dodgeMaxCharges})`}
+        title={`${t('skill.dodge.name')} — Space`}
+      >
+        <div className="slot__icon">
+          <DodgeIcon />
+        </div>
+        <div className="slot__pips" aria-hidden="true">
+          {Array.from({ length: hud.dodgeMaxCharges }, (_, i) => (
+            <span key={i} className={`pip${i < hud.dodgeCharges ? ' is-full' : ''}`} />
+          ))}
+        </div>
+        <span className="slot__key" aria-hidden="true">
+          Space
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function PotionBelt({ hud, t }: { hud: HudState; t: TranslateFn }) {
+  const cooling = hud.potionCooldown > 0;
+  return (
+    <div
+      className={`belt${cooling ? ' is-cooling' : ''}`}
+      role="group"
+      aria-label={`${t('a11y.belt')}: ${t('hud.potionCharges', { n: hud.potions })}`}
+      title={t('skill.potion.name')}
+    >
+      {Array.from({ length: 4 }, (_, i) => (
+        <div
+          key={i}
+          className={`belt-slot${i < hud.potions ? ' is-full' : ''}`}
+          role="img"
+          aria-label={`${t('controls.potion')} ${i + 1}: ${i < hud.potions ? t('hud.potionCharges', { n: hud.potions }) : t('toast.noPotions')}`}
+        >
+          <PotionIcon />
+          <span className="belt-slot__key" aria-hidden="true">
+            {i + 1}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Hud({
+  onPause,
+  onOpenBuild,
+  onOpenInventory,
+}: {
+  onPause: () => void;
+  onOpenBuild: () => void;
+  onOpenInventory: () => void;
+}) {
+  const hud = useUi((s) => s.hud);
+  const toast = useUi((s) => s.toast);
+  const banner = useUi((s) => s.banner);
+  const subtitle = useUi((s) => s.subtitle);
+  const loadout = useUi((s) => s.build.loadout);
+  const classId = useUi((s) => s.build.classId);
+  const characterName = useUi((s) => s.character.name);
+  const kit = classKit(classId);
+  const skillPoints = useUi((s) => s.build.skillPoints);
+  const talentPoints = useUi((s) => s.build.talentPoints);
+  const gold = useUi((s) => s.profile.gold);
+  const level = useUi((s) => s.build.level);
+  const xp = useUi((s) => s.build.xp);
+  const quests = useUi((s) => s.quests);
+  const unspentPoints = skillPoints + talentPoints;
+  const t = useT();
+  const resourceLabel = t(kit.resource.nameKey);
+  const nextXp = xpToNext(level);
+  const xpRatio = clamp01(xp / nextXp);
+  const atMaxLevel = level >= MAX_LEVEL;
+  const chapterMode = hud.chapterZone !== null;
+  const chapterDef = chapterMode && isChapterZoneId(hud.chapterZone as string)
+    ? CHAPTER_ZONES[hud.chapterZone as keyof typeof CHAPTER_ZONES]
+    : null;
+  const trackedQuests = activeQuestsForContext(quests, chapterMode).slice(0, 3);
+  const contextQuests = QUESTS.filter((q) => isChapterQuest(q) === chapterMode);
+  const completedQuests = contextQuests.filter((q) => questProgress(quests, q.id).completed).length;
+  const questTotal = contextQuests.length;
+  const buildAria =
+    unspentPoints > 0
+      ? `${t('hud.build')} (K) · ${t('build.pointsSkill', { n: skillPoints })} · ${t('build.pointsTalent', { n: talentPoints })}`
+      : `${t('hud.build')} (K)`;
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = toast.id;
+    const timer = window.setTimeout(() => clearToast(id), toast.tone === 'loot' ? 2300 : 1650);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    if (!banner) return;
+    const id = banner.id;
+    const timer = window.setTimeout(() => clearBanner(id), 2300);
+    return () => window.clearTimeout(timer);
+  }, [banner]);
+
+  // D-5: boss telegraph subtitles are event-driven and clear themselves after ~2.6 s.
+  useEffect(() => {
+    if (!subtitle) return;
+    const id = subtitle.id;
+    const timer = window.setTimeout(() => clearSubtitleAction(id), 2600);
+    return () => window.clearTimeout(timer);
+  }, [subtitle]);
+
+  const isModern = hud.controlScheme === 'modern';
+  const countdown = Math.max(0, Math.ceil(hud.waveTimer));
+
+  return (
+    <div
+      className="hud"
+      data-scheme={hud.controlScheme}
+      data-class={kit.id}
+      style={{ '--class-accent': kit.color } as CSSProperties}
+    >
+      <div className="hud__top">
+        <div className="panel-chip hud__identity">
+          <span className="class-mark class-mark--crest" aria-hidden="true">
+            <img
+              src={classCrestUrl(kit.id)}
+              alt=""
+              draggable={false}
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+            />
+          </span>
+          <div className="class-text">
+            <span className="class-name">{t(kit.nameKey)}</span>
+            <span className="class-sub">{characterName ? `${characterName} · ${t(kit.titleKey)}` : t(kit.titleKey)}</span>
+          </div>
+          <span className="level-badge">{t('hud.level', { n: level })}</span>
+        </div>
+
+        {chapterDef ? (
+          <div className="panel-chip hud__wave hud__wave--chapter">
+            <span className={`status-dot status-dot--${hud.waveState}`} aria-hidden="true" />
+            <span className="wave-label">{t(chapterDef.nameKey)}</span>
+            <span className="wave-meta">
+              {hud.boss
+                ? t('hud.chapterBoss')
+                : hud.chapterCleared
+                  ? t('hud.chapterCleared')
+                  : t('hud.chapterWave', { wave: hud.chapterWave, total: Math.max(1, hud.chapterWavesTotal) })}
+            </span>
+            <span className="wave-sep" aria-hidden="true">
+              ·
+            </span>
+            <span className="wave-meta">{t('hud.slain', { n: hud.kills })}</span>
+          </div>
+        ) : (
+          <div className="panel-chip hud__wave">
+            <span className={`status-dot status-dot--${hud.waveState}`} aria-hidden="true" />
+            <span className="wave-label">{t('hud.wave', { wave: hud.wave })}</span>
+            <span className="wave-meta">
+              {hud.waveState === 'active'
+                ? t('hud.enemies', { n: hud.enemiesRemaining })
+                : t('hud.nextWave', { seconds: countdown })}
+            </span>
+            <span className="wave-sep" aria-hidden="true">
+              ·
+            </span>
+            <span className="wave-meta">{t('hud.slain', { n: hud.kills })}</span>
+            {hud.bestWave > 0 ? (
+              <>
+                <span className="wave-sep" aria-hidden="true">
+                  ·
+                </span>
+                <span className="wave-meta wave-meta--best">{t('hud.best', { n: hud.bestWave })}</span>
+              </>
+            ) : null}
+          </div>
+        )}
+
+        <div className="hud__actions">
+          <span className="scheme-chip">{isModern ? t('hud.schemeModern') : t('hud.schemeClassic')}</span>
+          <span className="gold-chip" aria-label={t('hud.gold', { n: gold })}>
+            <span className="gold-chip__coin" aria-hidden="true">
+              ◆
+            </span>
+            <span aria-hidden="true">{gold}</span>
+          </span>
+          <button
+            type="button"
+            className="btn btn--pause btn--bag"
+            onClick={onOpenInventory}
+            aria-label={`${t('hud.inventory')} (I) · ${t('hud.gold', { n: gold })}`}
+          >
+            <span className="btn__label">{t('hud.inventory')}</span>
+            <kbd className="btn__kbd">I</kbd>
+          </button>
+          <button
+            type="button"
+            className="btn btn--pause btn--build"
+            onClick={onOpenBuild}
+            aria-label={buildAria}
+          >
+            <span className="btn__label">{t('hud.build')}</span>
+            <kbd className="btn__kbd">K</kbd>
+            {unspentPoints > 0 ? <span className="btn__dot" aria-hidden="true" /> : null}
+          </button>
+          <button type="button" className="btn btn--pause" onClick={onPause} aria-label={t('hud.pause')}>
+            <PauseIcon className="btn__icon" />
+            <span className="btn__label">{t('hud.pause')}</span>
+            <kbd className="btn__kbd">Esc</kbd>
+          </button>
+        </div>
+      </div>
+
+      {hud.boss ? (
+        <div className="boss-bar" role="group" aria-label={t('boss.bellwarden.name')}>
+          <span className="boss-bar__art-wrap" aria-hidden="true">
+            <img
+              className="boss-bar__art"
+              src={bossArtUrl(hud.boss.phase)}
+              alt=""
+              draggable={false}
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+            />
+          </span>
+          <div className="boss-bar__body">
+            <div className="boss-bar__head">
+              <span className="boss-bar__name">{t('boss.bellwarden.name')}</span>
+              <span className="boss-bar__title">
+                {t('boss.bellwarden.title')} · {t('boss.phaseLabel', { phase: hud.boss.phase })}
+              </span>
+            </div>
+            <div
+              className="boss-bar__track"
+              role="progressbar"
+              aria-label={t('boss.bellwarden.name')}
+              aria-valuemin={0}
+              aria-valuemax={Math.round(hud.boss.maxHp)}
+              aria-valuenow={Math.round(hud.boss.hp)}
+            >
+              <span
+                className="boss-bar__fill"
+                data-phase={hud.boss.phase}
+                style={{ width: `${clamp01(hud.boss.hp / Math.max(1, hud.boss.maxHp)) * 100}%` }}
+              />
+              <span className="boss-bar__mark" style={{ left: '66%' }} aria-hidden="true" />
+              <span className="boss-bar__mark" style={{ left: '33%' }} aria-hidden="true" />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {subtitle ? (
+        <div key={`subtitle-${subtitle.id}`} className="boss-subtitle" role="status" aria-live="polite">
+          {t(subtitle.key, subtitle.vars)}
+        </div>
+      ) : null}
+
+      <aside className="quest-tracker" aria-label={t('hud.quests')}>
+        <div className="quest-tracker__head">
+          <span className="quest-tracker__title">{t('hud.quests')}</span>
+          <span className="quest-tracker__count">{t('hud.questDone', { n: completedQuests, total: questTotal })}</span>
+        </div>
+        {trackedQuests.length > 0 ? (
+          <ul className="quest-list">
+            {trackedQuests.map((quest) => {
+              const p = questProgress(quests, quest.id);
+              return (
+                <li key={quest.id} className="quest-item">
+                  <div className="quest-item__row">
+                    <span className="quest-item__name">{t(quest.nameKey)}</span>
+                    <span className="quest-item__num">
+                      {t('hud.questProgress', { n: p.progress, target: quest.target })}
+                    </span>
+                  </div>
+                  <div className="quest-item__bar" aria-hidden="true">
+                    <span style={{ width: `${Math.round((p.progress / quest.target) * 100)}%` }} />
+                  </div>
+                  <span className="quest-item__desc">{t(quest.descKey)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </aside>
+
+      {banner ? (
+        <div key={`banner-${banner.id}`} className="banner" role="status" aria-live="polite">
+          {t(banner.key, banner.vars)}
+        </div>
+      ) : null}
+
+      {toast ? (
+        <div key={`toast-${toast.id}`} className={`toast toast--${toast.tone ?? 'info'}`} role="status" aria-live="polite">
+          {t(toast.key, toast.vars)}
+        </div>
+      ) : null}
+
+      <div className="hud__bottom">
+        <div className="orb-wrap orb-wrap--life">
+          <VitalOrb kind="life" label={t('hud.life')} value={hud.hp} max={hud.maxHp} />
+        </div>
+
+        <div className="hud__center">
+          <div className="xp-wrap">
+            <div
+              className="xp-bar"
+              role="progressbar"
+              aria-label={t('hud.xp')}
+              aria-valuemin={0}
+              aria-valuemax={nextXp}
+              aria-valuenow={Math.round(xp)}
+            >
+              <span className="xp-bar__fill" style={{ width: `${xpRatio * 100}%` }} />
+            </div>
+            <span className="xp-text">{atMaxLevel ? 'MAX' : t('hud.xpValue', { xp: Math.round(xp), next: nextXp })}</span>
+          </div>
+          <div className="hud__status">
+            {hud.guardTimer > 0 ? (
+              <div className="guard-chip" aria-hidden="true">
+                {t('hud.guard')} · {hud.guardTimer.toFixed(1)}s
+              </div>
+            ) : null}
+            {hud.unbrokenTimer > 0 ? (
+              <div className="guard-chip guard-chip--unbroken" aria-hidden="true">
+                {t('hud.unbroken')} · {hud.unbrokenTimer.toFixed(1)}s
+              </div>
+            ) : null}
+          </div>
+          <SkillBar hud={hud} loadout={loadout} kit={kit} t={t} />
+          <PotionBelt hud={hud} t={t} />
+        </div>
+
+        <div className="orb-wrap orb-wrap--oath">
+          <VitalOrb kind="oath" label={resourceLabel} value={hud.resource} max={hud.maxResource} />
+        </div>
+      </div>
+
+      <p className="hud__hint">{isModern ? t('hud.hintModern') : t('hud.hintClassic')}</p>
+    </div>
+  );
+}

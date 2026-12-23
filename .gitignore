@@ -1,0 +1,17 @@
+node_modules
+dist
+dist-ssr
+*.local
+.vite
+.DS_Store
+coverage
+playwright-report
+test-results
+art/raw/*
+!art/raw/README.md
+
+# Large source archives / raw delivery packs (not needed to build or run).
+# Processed runtime assets live in public/assets/ (art + audio) and art/incoming/audio holds the audio sources.
+/*.zip
+art/incoming/*.png
+--sprites

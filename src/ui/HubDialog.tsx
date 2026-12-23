@@ -1,0 +1,933 @@
+import { useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { PLAYER } from '../content/combat';
+import {
+  BOUNTIES,
+  CODEX_MONSTERS,
+  CODEX_STORY,
+  REFINE_MAX_LEVEL,
+  RESPEC_GOLD_STEP,
+  SHOP_RESTOCK_COST,
+  STASH_CAPACITY,
+  hubNpcById,
+  type BountyReward,
+  type HubNpcDef,
+  type HubNpcId,
+} from '../content/hub';
+import { EQUIP_SLOTS, LEGENDARIES, baseById, type MaterialId } from '../content/items';
+import { QUESTS, isChapterQuest } from '../content/quests';
+import type { LocaleKey, TranslateFn } from '../content/locales';
+import { useT } from '../app/i18n';
+import { itemName, rarityLabel, baseSlotLabelKey } from '../app/format';
+import { npcArtUrl, tabIconUrl } from '../app/assets';
+import {
+  acceptBountyAction,
+  buyShopOfferAction,
+  claimBountyAction,
+  depositStashAction,
+  getUiState,
+  refineItemAction,
+  respecAtElowenAction,
+  restockShopAction,
+  sellItemAction,
+  useUi,
+  withdrawStashAction,
+} from '../app/store';
+import { getGameBridge } from '../game/bridge';
+import { sfx } from '../game/audio/Sfx';
+import { isQuestActive, questProgress } from '../game/sim/quests';
+import { canAddItem, type PlacedItem } from '../game/sim/inventory';
+import { sellPrice, type ItemInstance } from '../game/sim/items';
+import {
+  currentBounty,
+  freeRespecsLeft,
+  hasRespecTarget,
+  nextBounty,
+  ownedLegendaryIds,
+  refineCost,
+  respecGoldCost,
+  rollShopStock,
+  type HubFailReason,
+} from '../game/sim/hub';
+import { Modal } from './Modal';
+import { ItemIcon } from './icons';
+import { ItemTooltipContent, RarityMark } from './ItemTooltip';
+
+interface ServiceProps {
+  t: TranslateFn;
+  setAnnounce: (message: string) => void;
+}
+
+const MATERIAL_ORDER: readonly MaterialId[] = ['emberDust', 'shard', 'gloamResidue', 'legendaryEssence'];
+const MATERIAL_KEYS: Record<MaterialId, LocaleKey> = {
+  emberDust: 'material.emberDust',
+  shard: 'material.shard',
+  gloamResidue: 'material.gloamResidue',
+  legendaryEssence: 'material.legendaryEssence',
+};
+
+function rewardParts(t: TranslateFn, reward: BountyReward): string {
+  const parts: string[] = [];
+  if (reward.gold) parts.push(t('hub.reward.gold', { n: reward.gold }));
+  if (reward.xp) parts.push(t('hub.reward.xp', { n: reward.xp }));
+  if (reward.emberDust) parts.push(t('hub.reward.emberDust', { n: reward.emberDust }));
+  if (reward.shard) parts.push(t('hub.reward.shard', { n: reward.shard }));
+  return parts.join(' · ');
+}
+
+function failMessage(t: TranslateFn, reason?: HubFailReason): string {
+  switch (reason) {
+    case 'gold':
+      return t('hub.orrin.needGold');
+    case 'material':
+      return t('hub.orrin.needMaterial');
+    case 'space':
+      return t('hub.orrin.noSpace');
+    case 'sold':
+      return t('hub.orrin.alreadySold');
+    case 'stashFull':
+      return t('hub.pell.stashFull');
+    case 'nothingToReset':
+      return t('hub.elowen.respecNothing');
+    case 'alreadyActive':
+      return t('hub.msg.bountyAlready');
+    case 'notComplete':
+      return t('hub.msg.bountyNotComplete');
+    case 'maxLevel':
+      return t('hub.orrin.refineMax', { n: REFINE_MAX_LEVEL });
+    default:
+      return t('hub.orrin.unknownOffer');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Native <dialog> shell (always rendered; content only exists while an NPC is active)
+// ---------------------------------------------------------------------------
+
+export function HubDialog({
+  npc,
+  onClose,
+  onTravel,
+  onTravelChapter,
+}: {
+  npc: HubNpcId | null;
+  onClose: () => void;
+  onTravel: () => void;
+  onTravelChapter: () => void;
+}) {
+  const def = npc ? hubNpcById(npc) : null;
+  return (
+    <Modal open={npc !== null} labelledBy="hub-dlg-title" dismissible onClose={onClose} className="modal--hub-npc">
+      {def ? (
+        <DialogBody key={def.id} def={def} onClose={onClose} onTravel={onTravel} onTravelChapter={onTravelChapter} />
+      ) : null}
+    </Modal>
+  );
+}
+
+function DialogBody({
+  def,
+  onClose,
+  onTravel,
+  onTravelChapter,
+}: {
+  def: HubNpcDef;
+  onClose: () => void;
+  onTravel: () => void;
+  onTravelChapter: () => void;
+}) {
+  const t = useT();
+  const [announce, setAnnounce] = useState('');
+  return (
+    <div className="hub-dlg" style={{ '--npc-accent': def.accent } as CSSProperties}>
+      <header className="hub-dlg__head">
+        <div className="hub-dlg__portrait" aria-hidden="true">
+          <img
+            src={npcArtUrl(def.id)}
+            alt=""
+            draggable={false}
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+          />
+        </div>
+        <div className="hub-dlg__intro">
+          <p className="eyebrow">
+            {t(def.roleKey)} · {t('hub.title')}
+          </p>
+          <h2 id="hub-dlg-title" className="modal__title">
+            {t(def.nameKey)}
+          </h2>
+          <p className="hub-dlg__greeting">{t(def.greetingKey)}</p>
+        </div>
+      </header>
+
+      <div className="hub-dlg__body">
+        {def.id === 'mara' ? <MaraService t={t} setAnnounce={setAnnounce} /> : null}
+        {def.id === 'orrin' ? <OrrinService t={t} setAnnounce={setAnnounce} /> : null}
+        {def.id === 'oldPell' ? <PellService t={t} setAnnounce={setAnnounce} /> : null}
+        {def.id === 'elowen' ? (
+          <ElowenService t={t} setAnnounce={setAnnounce} onTravel={onTravel} onTravelChapter={onTravelChapter} />
+        ) : null}
+      </div>
+
+      <footer className="hub-dlg__foot">
+        <p className="hub-dlg__live" role="status" aria-live="polite">
+          {announce}
+        </p>
+        <button type="button" className="btn" onClick={onClose}>
+          {t('hub.leave')}
+        </button>
+      </footer>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Shared bits
+// ---------------------------------------------------------------------------
+
+interface HubTabDef<T extends string> {
+  id: T;
+  label: string;
+  icon?: string;
+}
+
+function HubTabs<T extends string>({
+  tabs,
+  active,
+  onChange,
+  label,
+  panelId,
+}: {
+  tabs: HubTabDef<T>[];
+  active: T;
+  onChange: (id: T) => void;
+  label: string;
+  panelId: string;
+}) {
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    const idx = tabs.findIndex((tab) => tab.id === active);
+    if (idx < 0) return;
+    let next = idx;
+    if (event.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+    else if (event.key === 'Home') next = 0;
+    else next = tabs.length - 1;
+    const target = tabs[next] as HubTabDef<T>;
+    onChange(target.id);
+    event.currentTarget.querySelector<HTMLButtonElement>(`#hub-tab-${target.id}`)?.focus();
+  };
+  return (
+    <div className="hub-tabs" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+      {tabs.map((tab) => {
+        const selected = active === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={`hub-tab-${tab.id}`}
+            aria-selected={selected}
+            aria-controls={panelId}
+            tabIndex={selected ? 0 : -1}
+            className={`tab-btn${selected ? ' is-active' : ''}`}
+            data-autofocus={selected ? true : undefined}
+            onClick={() => onChange(tab.id)}
+          >
+            {tab.icon ? <img className="tab-btn__icon" src={tab.icon} alt="" aria-hidden="true" draggable={false} /> : null}
+            {tab.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function WalletRow({ t }: { t: TranslateFn }) {
+  const profile = useUi((s) => s.profile);
+  return (
+    <div className="hub-wallet" role="group" aria-label={t('inv.materials')}>
+      <span className="hub-chip hub-chip--gold">
+        <span aria-hidden="true">◆ {profile.gold}</span>
+        <span className="visually-hidden">{t('hud.gold', { n: profile.gold })}</span>
+      </span>
+      {MATERIAL_ORDER.map((id) => (
+        <span key={id} className="hub-chip">
+          {t(MATERIAL_KEYS[id])} <strong>{profile.materials[id]}</strong>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function ItemRowBody({ item, meta, t }: { item: ItemInstance; meta: string; t: TranslateFn }) {
+  const base = baseById(item.baseId);
+  return (
+    <>
+      <span className="inv-item__art inv-item__art--sm" aria-hidden="true">
+        <ItemIcon baseId={item.baseId} icon={base?.icon ?? 'ring'} />
+      </span>
+      <span className="shop-row__main">
+        <span className={`shop-row__name rarity-text--${item.rarity}`}>
+          <RarityMark rarity={item.rarity} className="shop-row__mark" />
+          {itemName(t, item)}
+        </span>
+        <span className="shop-row__meta">{meta}</span>
+      </span>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Mara — Lamplighter: bounties (accept / progress / report) + oath record
+// ---------------------------------------------------------------------------
+
+function MaraService({ t, setAnnounce }: ServiceProps) {
+  const hub = useUi((s) => s.hub);
+  const quests = useUi((s) => s.quests);
+  const active = currentBounty(hub);
+  const next = nextBounty(hub);
+  const shown = active ?? next;
+
+  const handleAccept = () => {
+    const res = acceptBountyAction();
+    if (res.ok && res.bountyId) {
+      const def = BOUNTIES.find((b) => b.id === res.bountyId);
+      setAnnounce(t('hub.msg.bountyAccepted', { name: def ? t(def.nameKey) : res.bountyId }));
+      sfx.play('questAccept');
+    } else {
+      setAnnounce(failMessage(t, res.reason));
+    }
+  };
+
+  const handleClaim = () => {
+    const res = claimBountyAction();
+    if (res.ok && res.bountyId) {
+      const def = BOUNTIES.find((b) => b.id === res.bountyId);
+      const name = def ? t(def.nameKey) : res.bountyId;
+      const parts = def ? rewardParts(t, def.reward) : '';
+      sfx.play('questComplete');
+      if (res.levelsGained && res.levelsGained > 0) {
+        setAnnounce(t('hub.msg.bountyClaimedLevel', { name, parts, level: getUiState().build.level }));
+        sfx.play('levelUp');
+      } else {
+        setAnnounce(t('hub.msg.bountyClaimed', { name, parts }));
+      }
+    } else {
+      setAnnounce(failMessage(t, res.reason));
+    }
+  };
+
+  const pct = Math.round((hub.bounty.progress / Math.max(1, shown.target)) * 100);
+
+  return (
+    <>
+      <section className="hub-section" aria-label={t('hub.mara.commission')}>
+        <h3 className="section-title">{t('hub.mara.commission')}</h3>
+        <div className="hub-card">
+          <div className="hub-card__head">
+            <h4>{t(shown.nameKey)}</h4>
+            {active ? (
+              <span className="hub-chip">
+                {t('hub.mara.questProgress', { n: hub.bounty.progress, target: shown.target })}
+              </span>
+            ) : null}
+          </div>
+          <p className="hub-card__desc">{t(shown.descKey)}</p>
+          {active ? (
+            <div
+              className="hub-bar"
+              role="progressbar"
+              aria-label={t(shown.nameKey)}
+              aria-valuemin={0}
+              aria-valuemax={shown.target}
+              aria-valuenow={hub.bounty.progress}
+            >
+              <span style={{ width: `${pct}%` }} />
+            </div>
+          ) : null}
+          <p className="hub-reward">{t('hub.bounty.reward', { parts: rewardParts(t, shown.reward) })}</p>
+          {!active ? (
+            <button type="button" className="btn btn--primary" data-autofocus onClick={handleAccept}>
+              {t('hub.mara.accept')}
+            </button>
+          ) : hub.bounty.completed ? (
+            <button type="button" className="btn btn--primary" data-autofocus onClick={handleClaim}>
+              {t('hub.mara.claim')}
+            </button>
+          ) : (
+            <p className="hub-hint">{t('hub.mara.inProgress')}</p>
+          )}
+        </div>
+      </section>
+
+      <section className="hub-section" aria-label={t('hub.mara.questLog')}>
+        <h3 className="section-title">
+          <img className="hub-section__icon" src={tabIconUrl('quests')} alt="" aria-hidden="true" draggable={false} />
+          {t('hub.mara.questLog')}
+        </h3>
+        <ul className="hub-quest-list">
+          {QUESTS.filter((quest) => !isChapterQuest(quest)).map((quest) => {
+            const p = questProgress(quests, quest.id);
+            const activeQ = isQuestActive(quest, quests);
+            const questPct = Math.round((p.progress / quest.target) * 100);
+            return (
+              <li
+                key={quest.id}
+                className={`hub-quest${p.completed ? ' is-done' : activeQ ? ' is-active' : ' is-locked'}`}
+              >
+                <div className="hub-quest__row">
+                  <span className="hub-quest__name">{t(quest.nameKey)}</span>
+                  <span className="hub-quest__state">
+                    {p.completed
+                      ? `✓ ${t('hub.mara.questDone')}`
+                      : activeQ
+                        ? t('hub.mara.questProgress', { n: p.progress, target: quest.target })
+                        : t('hub.mara.questLocked')}
+                  </span>
+                </div>
+                <div className="hub-bar hub-bar--thin" aria-hidden="true">
+                  <span style={{ width: `${p.completed ? 100 : activeQ ? questPct : 0}%` }} />
+                </div>
+                <p className="hub-quest__desc">{t(quest.descKey)}</p>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Orrin — Blacksmith: buy / sell / refine
+// ---------------------------------------------------------------------------
+
+type OrrinTab = 'buy' | 'sell' | 'refine';
+
+function OrrinService({ t, setAnnounce }: ServiceProps) {
+  const profile = useUi((s) => s.profile);
+  const hub = useUi((s) => s.hub);
+  const createdAt = useUi((s) => s.character.createdAt);
+  const [tab, setTab] = useState<OrrinTab>('buy');
+  const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
+  const panelId = 'hub-orrin-panel';
+
+  const offers = useMemo(() => rollShopStock(createdAt, hub.shopRestock), [createdAt, hub.shopRestock]);
+  const available = offers.filter((o) => !hub.shopPurchased.includes(o.id));
+  const selected = available.find((o) => o.id === selectedOfferId) ?? available[0] ?? null;
+
+  const owned = useMemo(() => {
+    const list: { key: string; item: ItemInstance; equipped: boolean }[] = [];
+    for (const slot of EQUIP_SLOTS) {
+      const item = profile.equipment[slot];
+      if (item) list.push({ key: `eq-${slot}`, item, equipped: true });
+    }
+    for (const placed of profile.inventory.items) {
+      list.push({ key: placed.item.uid, item: placed.item, equipped: false });
+    }
+    return list;
+  }, [profile.equipment, profile.inventory]);
+
+  const handleBuy = () => {
+    if (!selected) return;
+    const res = buyShopOfferAction(selected.id);
+    if (res.ok) {
+      setAnnounce(t('hub.orrin.bought', { name: itemName(t, selected.item) }));
+      sfx.play('coin');
+      setSelectedOfferId(null);
+    } else {
+      setAnnounce(failMessage(t, res.reason));
+      sfx.play('deny');
+    }
+  };
+
+  const handleRestock = () => {
+    const res = restockShopAction();
+    if (res.ok) {
+      setAnnounce(t('hub.orrin.restocked'));
+      setSelectedOfferId(null);
+      sfx.play('coin');
+    } else {
+      setAnnounce(failMessage(t, res.reason));
+      sfx.play('deny');
+    }
+  };
+
+  const handleSell = (placed: PlacedItem) => {
+    const price = sellPrice(placed.item);
+    const name = itemName(t, placed.item);
+    if (sellItemAction(placed.item.uid)) {
+      setAnnounce(t('hub.orrin.sold', { name, n: price }));
+      sfx.play('coin');
+    } else {
+      setAnnounce(t('hub.orrin.unknownOffer'));
+    }
+  };
+
+  const handleRefine = (item: ItemInstance) => {
+    const res = refineItemAction(item.uid);
+    if (res.ok) {
+      const next: ItemInstance = { ...item, upgradeLevel: res.level ?? item.upgradeLevel };
+      setAnnounce(t('hub.orrin.refined', { name: itemName(t, next) }));
+      sfx.play('forge');
+    } else {
+      setAnnounce(failMessage(t, res.reason));
+      sfx.play('deny');
+    }
+  };
+
+  const tabs: HubTabDef<OrrinTab>[] = [
+    { id: 'buy', label: t('hub.orrin.tabBuy') },
+    { id: 'sell', label: t('hub.orrin.tabSell') },
+    { id: 'refine', label: t('hub.orrin.tabRefine') },
+  ];
+
+  return (
+    <>
+      <div className="hub-dlg__toolbar">
+        <WalletRow t={t} />
+        <HubTabs tabs={tabs} active={tab} onChange={setTab} label={t('hub.orrin.tabsLabel')} panelId={panelId} />
+      </div>
+
+      <div id={panelId} role="tabpanel" aria-labelledby={`hub-tab-${tab}`} className="hub-panel">
+        {tab === 'buy' ? (
+          <div className="shop">
+            <div className="shop__list-col">
+              <h3 className="section-title">{t('hub.orrin.shop')}</h3>
+              <p className="hub-hint">{t('hub.orrin.shopHint')}</p>
+              {available.length === 0 ? (
+                <p className="hub-empty">{t('hub.orrin.soldOut')}</p>
+              ) : (
+                <ul className="shop-list">
+                  {available.map((offer) => {
+                    const base = baseById(offer.item.baseId);
+                    const active = selected?.id === offer.id;
+                    return (
+                      <li key={offer.id}>
+                        <button
+                          type="button"
+                          className={`shop-row${active ? ' is-active' : ''}`}
+                          aria-pressed={active}
+                          onClick={() => setSelectedOfferId(offer.id)}
+                        >
+                          <ItemRowBody
+                            t={t}
+                            item={offer.item}
+                            meta={`${base ? t(baseSlotLabelKey(base)) : offer.item.baseId} · ${t('inv.itemLevel', { n: offer.item.ilvl })}`}
+                          />
+                          <span className="shop-row__price">
+                            {offer.price} <span aria-hidden="true">◆</span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <button
+                type="button"
+                className="btn btn--small shop__restock"
+                onClick={handleRestock}
+                disabled={profile.gold < SHOP_RESTOCK_COST}
+              >
+                {t('hub.orrin.restock', { n: SHOP_RESTOCK_COST })}
+              </button>
+            </div>
+
+            <div className="shop__detail">
+              {selected ? (
+                <>
+                  <div className="hub-tip-static">
+                    <ItemTooltipContent item={selected.item} t={t} />
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    disabled={profile.gold < selected.price || !canAddItem(profile.inventory, selected.item)}
+                    onClick={handleBuy}
+                  >
+                    {t('hub.orrin.buy', { n: selected.price })}
+                  </button>
+                  {profile.gold < selected.price ? (
+                    <p className="hub-hint">{t('hub.orrin.needGold')}</p>
+                  ) : !canAddItem(profile.inventory, selected.item) ? (
+                    <p className="hub-hint">{t('hub.orrin.noSpace')}</p>
+                  ) : null}
+                </>
+              ) : (
+                <p className="hub-empty">{t('hub.orrin.pick')}</p>
+              )}
+            </div>
+          </div>
+        ) : tab === 'sell' ? (
+          <div className="hub-panel__col">
+            <p className="hub-hint">{t('hub.orrin.sellHint')}</p>
+            {profile.inventory.items.length === 0 ? (
+              <p className="hub-empty">{t('hub.orrin.emptyBag')}</p>
+            ) : (
+              <ul className="shop-list">
+                {profile.inventory.items.map((placed) => {
+                  const base = baseById(placed.item.baseId);
+                  const price = sellPrice(placed.item);
+                  return (
+                    <li key={placed.item.uid} className="shop-row shop-row--static">
+                      <ItemRowBody
+                        t={t}
+                        item={placed.item}
+                        meta={`${base ? t(baseSlotLabelKey(base)) : placed.item.baseId} · ${rarityLabel(t, placed.item.rarity)} · ${t('inv.itemLevel', { n: placed.item.ilvl })}`}
+                      />
+                      <button type="button" className="btn btn--small" onClick={() => handleSell(placed)}>
+                        {t('hub.orrin.sell', { n: price })}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <div className="hub-panel__col">
+            <p className="hub-hint">{t('hub.orrin.refineHint')}</p>
+            {owned.length === 0 ? (
+              <p className="hub-empty">{t('hub.orrin.noTargets')}</p>
+            ) : (
+              <ul className="shop-list">
+                {owned.map(({ key, item, equipped }) => {
+                  const cost = refineCost(item);
+                  const can =
+                    cost !== null &&
+                    profile.gold >= cost.gold &&
+                    profile.materials.emberDust >= cost.emberDust;
+                  const reason = !cost
+                    ? null
+                    : profile.gold < cost.gold
+                      ? t('hub.orrin.needGold')
+                      : profile.materials.emberDust < cost.emberDust
+                        ? t('hub.orrin.needMaterial')
+                        : null;
+                  return (
+                    <li key={key} className="shop-row shop-row--static">
+                      <ItemRowBody
+                        t={t}
+                        item={item}
+                        meta={`${equipped ? t('hub.orrin.equipped') : t('hub.orrin.inBag')} · ${
+                          cost
+                            ? t('hub.orrin.refineCost', { gold: cost.gold, dust: cost.emberDust })
+                            : t('hub.orrin.refineMax', { n: REFINE_MAX_LEVEL })
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn--small"
+                        disabled={!can}
+                        title={reason ?? undefined}
+                        onClick={() => handleRefine(item)}
+                      >
+                        {cost ? t('hub.orrin.refine') : t('hub.orrin.refineMax', { n: REFINE_MAX_LEVEL })}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Old Pell — Lorekeeper: stash + codex skeleton
+// ---------------------------------------------------------------------------
+
+type PellTab = 'stash' | 'codex';
+
+function PellService({ t, setAnnounce }: ServiceProps) {
+  const profile = useUi((s) => s.profile);
+  const hub = useUi((s) => s.hub);
+  const [tab, setTab] = useState<PellTab>('stash');
+  const panelId = 'hub-pell-panel';
+
+  const handleDeposit = (placed: PlacedItem) => {
+    const name = itemName(t, placed.item);
+    const res = depositStashAction(placed.item.uid);
+    if (res.ok) {
+      setAnnounce(t('hub.pell.deposited', { name }));
+      sfx.play('equip');
+    } else {
+      setAnnounce(failMessage(t, res.reason));
+      sfx.play('deny');
+    }
+  };
+
+  const handleWithdraw = (item: ItemInstance) => {
+    const name = itemName(t, item);
+    const res = withdrawStashAction(item.uid);
+    if (res.ok) {
+      setAnnounce(t('hub.pell.withdrawn', { name }));
+      sfx.play('pickup');
+    } else {
+      setAnnounce(failMessage(t, res.reason));
+      sfx.play('deny');
+    }
+  };
+
+  const tabs: HubTabDef<PellTab>[] = [
+    { id: 'stash', label: t('hub.pell.tabStash'), icon: tabIconUrl('inventory') },
+    { id: 'codex', label: t('hub.pell.tabCodex'), icon: tabIconUrl('codex') },
+  ];
+
+  const discoveredLegendaries = ownedLegendaryIds(profile, hub);
+  const stashIsFull = hub.stash.length >= STASH_CAPACITY;
+
+  return (
+    <>
+      <div className="hub-dlg__toolbar hub-dlg__toolbar--end">
+        <HubTabs tabs={tabs} active={tab} onChange={setTab} label={t('hub.pell.tabsLabel')} panelId={panelId} />
+      </div>
+
+      <div id={panelId} role="tabpanel" aria-labelledby={`hub-tab-${tab}`} className="hub-panel">
+        {tab === 'stash' ? (
+          <div className="stash">
+            <p className="hub-hint">{t('hub.pell.stashHint')}</p>
+            <div className="stash__cols">
+              <section className="stash__col" aria-label={t('hub.pell.bag')}>
+                <h3 className="section-title">
+                  {t('hub.pell.bag')} <span className="hub-count">{profile.inventory.items.length}</span>
+                </h3>
+                {profile.inventory.items.length === 0 ? (
+                  <p className="hub-empty">{t('hub.pell.bagEmpty')}</p>
+                ) : (
+                  <ul className="shop-list">
+                    {profile.inventory.items.map((placed) => (
+                      <li key={placed.item.uid} className="shop-row shop-row--static">
+                        <ItemRowBody
+                          t={t}
+                          item={placed.item}
+                          meta={`${rarityLabel(t, placed.item.rarity)} · ${t('inv.itemLevel', { n: placed.item.ilvl })}`}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn--small"
+                          disabled={stashIsFull}
+                          title={stashIsFull ? t('hub.pell.stashFull') : undefined}
+                          onClick={() => handleDeposit(placed)}
+                        >
+                          {t('hub.pell.deposit')}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className="stash__col" aria-label={t('hub.pell.stash')}>
+                <h3 className="section-title">
+                  {t('hub.pell.stash')}{' '}
+                  <span className="hub-count">{t('hub.pell.stashCount', { n: hub.stash.length, max: STASH_CAPACITY })}</span>
+                </h3>
+                {hub.stash.length === 0 ? (
+                  <p className="hub-empty">{t('hub.pell.stashEmpty')}</p>
+                ) : (
+                  <ul className="shop-list">
+                    {hub.stash.map((item) => {
+                      const canTake = canAddItem(profile.inventory, item);
+                      return (
+                        <li key={item.uid} className="shop-row shop-row--static">
+                          <ItemRowBody
+                            t={t}
+                            item={item}
+                            meta={`${rarityLabel(t, item.rarity)} · ${t('inv.itemLevel', { n: item.ilvl })}`}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn--small"
+                            disabled={!canTake}
+                            title={!canTake ? t('hub.orrin.noSpace') : undefined}
+                            onClick={() => handleWithdraw(item)}
+                          >
+                            {t('hub.pell.withdraw')}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            </div>
+          </div>
+        ) : (
+          <div className="codex">
+            <p className="hub-hint">{t('hub.pell.codexHint')}</p>
+
+            <section className="codex__group" aria-label={t('hub.pell.codexMonsters')}>
+              <h3 className="section-title">
+                {t('hub.pell.codexMonsters')}{' '}
+                <span className="hub-count">
+                  {t('hub.pell.codexCount', { n: hub.codex.monsters.length, total: CODEX_MONSTERS.length })}
+                </span>
+              </h3>
+              <div className="codex-grid">
+                {CODEX_MONSTERS.map((monster) => {
+                  const found = hub.codex.monsters.includes(monster.id);
+                  return (
+                    <article key={monster.id} className={`codex-card${found ? ' is-found' : ' is-locked'}`}>
+                      <h4>{found ? t(monster.nameKey) : t('hub.pell.codexUnknown')}</h4>
+                      <p>{found ? t(monster.descKey) : t('hub.pell.codexUndiscovered')}</p>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="codex__group" aria-label={t('hub.pell.codexLegendaries')}>
+              <h3 className="section-title">
+                {t('hub.pell.codexLegendaries')}{' '}
+                <span className="hub-count">
+                  {t('hub.pell.codexCount', { n: discoveredLegendaries.length, total: LEGENDARIES.length })}
+                </span>
+              </h3>
+              <div className="codex-grid">
+                {LEGENDARIES.map((legendary) => {
+                  const found = discoveredLegendaries.includes(legendary.id);
+                  return (
+                    <article key={legendary.id} className={`codex-card${found ? ' is-found' : ' is-locked'}`}>
+                      <h4>{found ? t(legendary.nameKey) : t('hub.pell.codexUnknown')}</h4>
+                      <p>{found ? t(legendary.descKey) : t('hub.pell.codexUndiscovered')}</p>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="codex__group" aria-label={t('hub.pell.codexStory')}>
+              <h3 className="section-title">
+                {t('hub.pell.codexStory')}{' '}
+                <span className="hub-count">
+                  {t('hub.pell.codexCount', { n: hub.codex.story.length, total: CODEX_STORY.length })}
+                </span>
+              </h3>
+              <div className="codex-grid">
+                {CODEX_STORY.map((story) => {
+                  const found = hub.codex.story.includes(story.id);
+                  return (
+                    <article key={story.id} className={`codex-card codex-card--story${found ? ' is-found' : ' is-locked'}`}>
+                      <h4>{found ? t(story.titleKey) : t('hub.pell.codexUnknown')}</h4>
+                      <p>{found ? t(story.textKey) : t('hub.pell.codexUndiscovered')}</p>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Sister Elowen — Keeper of the Flame: free heal / potions, respec, waypoints
+// ---------------------------------------------------------------------------
+
+function ElowenService({
+  t,
+  setAnnounce,
+  onTravel,
+  onTravelChapter,
+}: ServiceProps & { onTravel: () => void; onTravelChapter: () => void }) {
+  const build = useUi((s) => s.build);
+  const profile = useUi((s) => s.profile);
+  const hub = useUi((s) => s.hub);
+  const hud = useUi((s) => s.hud);
+  const freeLeft = freeRespecsLeft(hub.respecUsed);
+  const nextCost = respecGoldCost(hub.respecUsed);
+  const canRespec = hasRespecTarget(build);
+
+  const handleHeal = () => {
+    getGameBridge()?.restAtHub();
+    setAnnounce(t('hub.elowen.healed'));
+    sfx.play('bless');
+  };
+
+  const handleRespec = () => {
+    const res = respecAtElowenAction();
+    if (res.ok) {
+      setAnnounce(
+        res.free ? t('hub.elowen.respecDoneFree') : t('hub.elowen.respecDone', { n: res.cost ?? 0 }),
+      );
+      sfx.play('levelUp');
+    } else {
+      setAnnounce(failMessage(t, res.reason));
+      sfx.play('deny');
+    }
+  };
+
+  const handleTravel = () => {
+    sfx.play('portal');
+    onTravel();
+  };
+
+  const handleTravelChapter = () => {
+    sfx.play('portal');
+    onTravelChapter();
+  };
+
+  const respecDisabled = !canRespec || profile.gold < nextCost;
+
+  return (
+    <>
+      <section className="hub-section" aria-label={t('hub.elowen.vitality')}>
+        <h3 className="section-title">{t('hub.elowen.vitality')}</h3>
+        <div className="hub-card">
+          <p className="hub-card__desc">
+            {t('hub.elowen.vitalityStatus', {
+              hp: Math.round(hud.hp),
+              maxHp: Math.round(hud.maxHp),
+              potions: hud.potions,
+              maxPotions: PLAYER.potion.charges,
+            })}
+          </p>
+          <button type="button" className="btn btn--primary" data-autofocus onClick={handleHeal}>
+            {t('hub.elowen.heal')}
+          </button>
+        </div>
+      </section>
+
+      <section className="hub-section" aria-label={t('hub.elowen.respec')}>
+        <h3 className="section-title">{t('hub.elowen.respec')}</h3>
+        <div className="hub-card">
+          <p className="hub-card__desc">
+            {freeLeft > 0
+              ? t('hub.elowen.respecStatusFree', { n: freeLeft })
+              : t('hub.elowen.respecStatusPaid', { n: nextCost, step: RESPEC_GOLD_STEP })}
+          </p>
+          <p className="hub-hint">{t('build.respecHint')}</p>
+          <button type="button" className="btn" disabled={respecDisabled} onClick={handleRespec}>
+            {freeLeft > 0 ? t('hub.elowen.respecFree', { n: freeLeft }) : t('hub.elowen.respecPaid', { n: nextCost })}
+          </button>
+          {!canRespec ? <p className="hub-hint">{t('hub.elowen.respecNothing')}</p> : null}
+        </div>
+      </section>
+
+      <section className="hub-section" aria-label={t('hub.elowen.travel')}>
+        <h3 className="section-title">{t('hub.elowen.travel')}</h3>
+        <div className="hub-card">
+          <p className="hub-card__desc">{t('hub.elowen.travelHint')}</p>
+          <div className="hub-dlg__actions">
+            <button type="button" className="btn" onClick={handleTravel}>
+              ✦ {t('hub.elowen.travelProving')}
+            </button>
+            <button type="button" className="btn" onClick={handleTravelChapter}>
+              ✦ {t('hub.elowen.travelChapter')}
+            </button>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}

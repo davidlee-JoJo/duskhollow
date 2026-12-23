@@ -1,0 +1,193 @@
+import { useState, type CSSProperties } from 'react';
+import { classKit } from '../content/classes';
+import { HUB_NPCS, type HubNpcId } from '../content/hub';
+import { classCrestUrl, mapArtUrl, npcArtUrl, tabIconUrl } from '../app/assets';
+import { useT } from '../app/i18n';
+import { setZoneAction, useUi } from '../app/store';
+import { sfx } from '../game/audio/Sfx';
+import { HubDialog } from './HubDialog';
+
+interface HubViewProps {
+  onPause: () => void;
+  onOpenBuild: () => void;
+  onOpenInventory: () => void;
+}
+
+/**
+ * D-4 — Cinderhold hub: a DOM scene layered over the frozen Phaser canvas.
+ * Background plate = map-ch1-hub.jpg; the four NPC standees use npc/*.png.
+ * Every station is a real <button>; services open in native <dialog> modals (HubDialog).
+ */
+export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps) {
+  const t = useT();
+  const classId = useUi((s) => s.build.classId);
+  const characterName = useUi((s) => s.character.name);
+  const level = useUi((s) => s.build.level);
+  const gold = useUi((s) => s.profile.gold);
+  const hub = useUi((s) => s.hub);
+  const chapterCleared = useUi((s) => s.chapter.ch1Cleared);
+  const [activeNpc, setActiveNpc] = useState<HubNpcId | null>(null);
+  const kit = classKit(classId);
+
+  const openNpc = (id: HubNpcId) => {
+    sfx.unlock();
+    sfx.play('uiClick');
+    sfx.play('uiOpen');
+    setActiveNpc(id);
+  };
+
+  const closeNpc = () => {
+    sfx.play('uiClose');
+    setActiveNpc(null);
+  };
+
+  const travelToProving = () => {
+    sfx.unlock();
+    sfx.play('portal');
+    setActiveNpc(null);
+    setZoneAction('proving');
+  };
+
+  /** D-5: enter Chapter 1 (always starts at Weeping Pines; the Bellwarden can be replayed after clearing). */
+  const travelToChapter = () => {
+    sfx.unlock();
+    sfx.play('portal');
+    setActiveNpc(null);
+    setZoneAction('ch1-a');
+  };
+
+  const maraBadge: 'offer' | 'report' | null =
+    hub.bounty.activeId === null ? 'offer' : hub.bounty.completed ? 'report' : null;
+
+  return (
+    <section
+      className="hub"
+      data-class={kit.id}
+      style={{ '--class-accent': kit.color } as CSSProperties}
+      aria-label={t('hub.title')}
+    >
+      <div className="hub__frame" style={{ backgroundImage: `url("${mapArtUrl('ch1-hub')}")` }}>
+        <div className="hub__shade" aria-hidden="true" />
+
+        {HUB_NPCS.map((npc) => {
+          const badge = npc.id === 'mara' ? maraBadge : null;
+          return (
+            <button
+              key={npc.id}
+              type="button"
+              className={`hub-npc hub-npc--${npc.id}`}
+              style={{ left: `${npc.x}%`, top: `${npc.y}%`, '--npc-accent': npc.accent } as CSSProperties}
+              onClick={() => openNpc(npc.id)}
+            >
+              <span className="hub-npc__art-wrap" aria-hidden="true">
+                <img
+                  className="hub-npc__art"
+                  src={npcArtUrl(npc.id)}
+                  alt=""
+                  draggable={false}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
+              </span>
+              <span className="hub-npc__plate">
+                <span className="hub-npc__name">{t(npc.nameKey)}</span>
+                <span className="hub-npc__role">{t(npc.roleKey)}</span>
+              </span>
+              {badge ? (
+                <span className={`hub-npc__badge hub-npc__badge--${badge}`} aria-hidden="true">
+                  {badge === 'report' ? '!' : '✦'}
+                </span>
+              ) : null}
+              {/* Extra spoken context; visible name/role above already form the start of the accessible name. */}
+              <span className="visually-hidden">
+                — {t('hub.talkTo')}
+                {badge ? ` · ${t(badge === 'report' ? 'hub.badge.report' : 'hub.badge.offer')}` : ''}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <header className="hub__top">
+        <div className="panel-chip hub__identity">
+          <span className="class-mark class-mark--crest" aria-hidden="true">
+            <img
+              src={classCrestUrl(kit.id)}
+              alt=""
+              draggable={false}
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+            />
+          </span>
+          <div className="class-text">
+            <span className="class-name">{t(kit.nameKey)}</span>
+            <span className="class-sub">{characterName ? `${characterName} · ${t(kit.titleKey)}` : t(kit.titleKey)}</span>
+          </div>
+          <span className="level-badge">{t('hud.level', { n: level })}</span>
+        </div>
+
+        <div className="hub__place">
+          <p className="eyebrow">{t('hub.eyebrow')}</p>
+          <h1 className="hub__title">{t('hub.title')}</h1>
+          <p className="hub__subtitle">{t('hub.subtitle')}</p>
+        </div>
+
+        <div className="hub__actions">
+          <span className="gold-chip" role="img" aria-label={t('hud.gold', { n: gold })}>
+            <span className="gold-chip__coin" aria-hidden="true">
+              ◆
+            </span>
+            <span aria-hidden="true">{gold}</span>
+          </span>
+          <button type="button" className="btn btn--pause" onClick={onOpenInventory}>
+            <img className="hub__btn-icon" src={tabIconUrl('inventory')} alt="" aria-hidden="true" draggable={false} />
+            <span className="btn__label">{t('hud.inventory')}</span>
+            <kbd className="btn__kbd">I</kbd>
+          </button>
+          <button type="button" className="btn btn--pause" onClick={onOpenBuild}>
+            <img className="hub__btn-icon" src={tabIconUrl('skills')} alt="" aria-hidden="true" draggable={false} />
+            <span className="btn__label">{t('hud.build')}</span>
+            <kbd className="btn__kbd">K</kbd>
+          </button>
+          <button type="button" className="btn btn--pause" onClick={onPause}>
+            <img className="hub__btn-icon" src={tabIconUrl('settings')} alt="" aria-hidden="true" draggable={false} />
+            <span className="btn__label">{t('hud.pause')}</span>
+            <kbd className="btn__kbd">Esc</kbd>
+          </button>
+        </div>
+      </header>
+
+      <footer className="hub__foot">
+        <p className="hub__hint">{t('hub.hint')}</p>
+        <div className="hub__travel" role="group" aria-label={t('hub.travelLabel')}>
+          <button type="button" className="btn btn--small btn--primary" onClick={travelToProving}>
+            <span aria-hidden="true">✦</span>
+            <span>
+              {t('hub.gate.proving')}
+              <span className="hub__travel-sub"> · {t('hub.gate.provingSub')}</span>
+            </span>
+          </button>
+          <button type="button" className="btn btn--small hub__chapter-gate" onClick={travelToChapter}>
+            <span aria-hidden="true">✦</span>
+            <span>
+              {t('hub.gate.chapter')}
+              <span className="hub__travel-sub">
+                {' '}
+                · {chapterCleared ? t('hub.gate.chapterCleared') : t('hub.gate.chapterSub')}
+              </span>
+            </span>
+          </button>
+        </div>
+      </footer>
+
+      <HubDialog
+        npc={activeNpc}
+        onClose={closeNpc}
+        onTravel={travelToProving}
+        onTravelChapter={travelToChapter}
+      />
+    </section>
+  );
+}

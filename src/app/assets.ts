@@ -1,0 +1,99 @@
+/** Resolve a file under `public/assets/` respecting Vite's base path. */
+export function assetUrl(path: string): string {
+  const base = import.meta.env.BASE_URL ?? './';
+  const prefix = base.endsWith('/') ? base : `${base}/`;
+  return `${prefix}assets/${path}`;
+}
+
+/**
+ * Post-processed skill icon slices (from the SKILL_SHEET_* atlases, see docs/ART_ASSETS.md).
+ * Skill ids are unique across all class kits (e.g. `rivingArc`, `piercingShot`, `kindle`).
+ */
+export function skillArtUrl(id: string): string {
+  return assetUrl(`art/skills/${id}.jpg`);
+}
+
+/**
+ * Item art slices processed from `ICON_SHEET_MISSING_01` (art/incoming, see docs/ART_ASSETS.md).
+ * Only the 8 bases delivered in that sheet have raster art; everything else falls back to SVG glyphs.
+ */
+export const ITEM_ART_IDS: ReadonlySet<string> = new Set([
+  'oathkeepersBand',
+  'brandbearersGauntlets',
+  'lastEmberPendant',
+  'cinderCirclet',
+  'legendaryEssence',
+  'oathHalberd',
+  'woodBuckler',
+  'sunKiteShield',
+]);
+
+/** Raster item icon URL for a base id / material id, or null when no processed art exists. */
+export function itemArtUrl(id: string | undefined | null): string | null {
+  if (!id || !ITEM_ART_IDS.has(id)) return null;
+  return assetUrl(`art/items/${id}.png`);
+}
+
+export type ClassCrestId = 'ironbound' | 'gloamhunter' | 'cinderweaver';
+
+/** Class crest from UI_CLASS_CRESTS (bright = selection/HUD, dim = secondary surfaces). */
+export function classCrestUrl(classId: string, dim = false): string {
+  return assetUrl(`art/ui/crest-${classId}${dim ? '-dim' : ''}.png`);
+}
+
+export type TabIconId = 'skills' | 'talents' | 'attributes' | 'inventory' | 'quests' | 'codex' | 'save' | 'settings';
+
+/** UI tab glyph from UI_TAB_ICONS. */
+export function tabIconUrl(id: TabIconId): string {
+  return assetUrl(`art/ui/tab-${id}.png`);
+}
+
+/** Sprite atlas URL under `art/sprites/` (see sprites/atlas.json for cell layout). */
+export function spriteAtlasUrl(key: string): string {
+  return assetUrl(`art/sprites/${key}.png`);
+}
+
+/** Hub NPC standing sprite (2×2 NPC_HUB_SPRITES slice, re-centred per NPC). */
+export function npcArtUrl(id: 'mara' | 'orrin' | 'oldPell' | 'elowen'): string {
+  return assetUrl(`art/npc/${id}.png`);
+}
+
+/** Bellwarden boss portrait for phase 1–3 (phase 1 from art/raw, P2/P3 from art/incoming). */
+export function bossArtUrl(phase: 1 | 2 | 3): string {
+  return assetUrl(`art/boss/bellwarden-p${phase}.png`);
+}
+
+/** Playable map plate (art/incoming MAP_CH*_*.png → 1920×1080 JPEG). */
+export function mapArtUrl(id: string): string {
+  return assetUrl(`art/maps/map-${id}.jpg`);
+}
+
+/** Additive combat VFX atlas (`vfx-01` / `vfx-02`, 4×4 cells of 256px). */
+export function vfxArtUrl(id: '01' | '02'): string {
+  return assetUrl(`art/vfx/vfx-${id}.png`);
+}
+
+// ---------------------------------------------------------------------------
+// D-6 — Audio files (art/incoming/audio → public/assets/audio via scripts/process-audio.ps1)
+// ---------------------------------------------------------------------------
+
+/** All 7 delivered music tracks (OGG Vorbis, 48 kHz stereo). `music_victory` is one-shot. */
+export const MUSIC_TRACKS = [
+  'music_title',
+  'music_hub',
+  'music_ch1_explore',
+  'music_boss_bellwarden',
+  'music_ch1_chapel',
+  'music_ch1_boss_p3',
+  'music_victory',
+] as const;
+export type MusicTrackId = (typeof MUSIC_TRACKS)[number];
+
+/** All 3 delivered ambient loops (40 s seamless loops). */
+export const AMBIENT_TRACKS = ['amb_hub_embers', 'amb_ch1_wind', 'amb_ch1_chapel'] as const;
+export type AmbientTrackId = (typeof AMBIENT_TRACKS)[number];
+
+/** URL helper for a file under `public/assets/audio/` (e.g. `sfx_hit.wav`, `music_hub.ogg`). */
+export function audioUrl(name: string): string {
+  return assetUrl(`audio/${name}`);
+}

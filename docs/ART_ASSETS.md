@@ -1,0 +1,238 @@
+# 美術資產清單（art/raw → public/assets/art）
+
+> 更新：2026-12-23（D-4 灰燼堡樞紐完成：`npc/{mara,orrin,oldPell,elowen}.png`、`maps/map-ch1-hub.jpg`、`ui/tab-*.png` 8 張已接入，見 §3.5；**D-5 第一章接入：`maps/map-ch1-a.jpg`（泣松林底圖）、`maps/map-ch1-b.jpg`（沉鐘禮拜堂冷色遮罩氛圍底圖）、`maps/map-ch1-boss.jpg`（鳴鐘塔底圖）、`boss/bellwarden-p1..p3.png`（鳴鐘守 3 階段立繪／Boss 血條頭像）、`sprites/briarhound.png`／`sprites/shrike.png`（棘犬／屍鴉 atlas）**；**D-6 音訊接入：`DUSKHOLLOW_Audio_Pack.zip` 65 檔經 `scripts/process-audio.ps1` 輸出到 `public/assets/audio/` 並接入 `Sfx.ts`／`AudioDirector`，見 §5（5.1–5.3 收件與驗證、5.4 接入紀錄）**；§3.1–3.4 為 2026-12-21 下午 Missing Art Pack 31 張之後製、QA 與偏差）
+> 原始檔：`art/raw/`（由 `DUSKHOLLOW_Launch_Art_Pack.zip` 解壓，**56 張 PNG ＋ MANIFEST.json，原檔未修改**）；外部新圖在 `art/incoming/`（由 `DUSKHOLLOW_Missing_Art_Pack.zip` 解壓，**31 張 PNG ＋ notes.md ＋ MANIFEST.json，原檔未修改**）
+> 後製輸出：`public/assets/art/`（僅去背／裁切／縮放／JPEG 壓縮，未重繪、未加文字）
+> 來源與授權：所有原圖均由使用者以外部 AI 生成（raw：規格見 `docs/ART_PROMPT_PACK.md`；incoming：Gemini Image Generation 2K，見 `art/incoming/notes.md` 與 `MANIFEST.json`）；無第三方或既有作品素材。後製由本專案腳本完成（`scripts/process-incoming-art.ps1`、`scripts/process-p2d-art.ps1` 等），無額外授權限制。
+> 視覺 QA：由 `visual-qa` 子代理逐張檢查（結論見下表與 §3）。
+> 缺少的圖（原圖包沒有、需外部生圖）與可貼提示詞另見 [`ART_MISSING_BRIEF.md`](./ART_MISSING_BRIEF.md)（第一包缺失素材已到齊並完成後製；配樂／音效 65 檔另於 2026-12-23 收件、明細見 §5；仍未提供的只有後續章節延伸素材 P1-7 與 P2 可選項）。
+
+## 1. 已後製並接入遊戲的資產
+
+### 1.1 P2C 以前既有（沿用）
+
+| 輸出檔（`public/assets/art/`） | 原始資產 ID | 原始尺寸 | 輸出尺寸 | 用途 | 備註 |
+|---|---|---|---|---|---|
+| `title-bg.jpg` | `W0_KEY_TITLE_BG` | 2720×1530 | 1920×1080 JPEG q82（約 283 KB） | 開始畫面背景（`StartDialog`，左側深色漸層遮罩由程式疊加） | 視覺 QA：通過（無文字、16:9、左側適合疊字） |
+| `emblem.jpg` | `EMBLEM` | 2048×2048 | 512×512 JPEG q86（約 40 KB） | 開始畫面徽記（圓形裁切＋`mix-blend-mode: screen`） | 視覺 QA：通過（無文字、近黑底） |
+| `key-class-ironbound.jpg` | `KEY_CLASS_IRONBOUND` | 1817×2272 | 480×600 JPEG q82（約 61 KB） | 技能／天賦面板標頭立繪（鐵誓者）；角色選擇職業卡與存檔格縮圖 | 視覺 QA：通過 |
+| `env-ch1-a.jpg` | `ENV_CH1_A` | 2720×1530 | 1920×1080 JPEG q80 | **尚未接入**（預留 D-5 泣松林場景／章節插圖） | 視覺 QA：有條件通過（斜俯視非嚴格 2:1、不可平鋪；只宜作背景板） |
+| `env-ch1-hub.jpg` | `ENV_CH1_HUB` | 2720×1530 | 1920×1080 JPEG q80 | **尚未接入**（預留 D-4 灰燼堡樞紐背景） | 尚未逐張 QA |
+| `skills/rivingArc.jpg` | `SKILL_SHEET_IRONBOUND`（左上格） | 2048×2048 原表 | 256×256 JPEG q88 | HUD 技能列、技能面板（裂地弧光） | 3×2 切片，裁切框 (x=16, y=268, side=718) |
+| `skills/bulwarkAdvance.jpg` | 同上（中上格） | 同上 | 256×256 JPEG q88 | 壁壘推進 | 裁切框 (662, 264, 712) |
+| `skills/oathfireBrand.jpg` | 同上（右上格） | 同上 | 256×256 JPEG q88 | 誓火烙印 | 裁切框 (1342, 298, 700) |
+| `skills/cinderSweep.jpg` | 同上（左下格） | 同上 | 256×256 JPEG q88 | 灰燼橫掃 | 裁切框 (13, 1081, 700) |
+| `skills/unbroken.jpg` | 同上（中下格） | 同上 | 256×256 JPEG q88 | 不屈壁壘 | 裁切框 (660, 1083, 720) |
+| `skills/gravebreaker.jpg` | 同上（右下格） | 同上 | 256×256 JPEG q88 | 墓破 | 裁切框 (1316, 1091, 716) |
+
+鐵誓者技能圖示六張已由 `visual-qa` 逐張複檢：無切邊、置中良好、無鄰格混入、四角底色一致（≈ #18171D），可直接放在深色 UI。`SKILL_SHEET_IRONBOUND` 寬 2048 無法被 3 整除，以上裁切框避開跨格。
+
+### 1.2 本輪新增（P2D）
+
+重新產生方式：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/process-p2d-art.ps1 --gl --ci --portraits`（原圖不動）。
+
+| 輸出檔（`public/assets/art/`） | 原始資產 ID（格位） | 原始尺寸 | 輸出尺寸 | 用途 | 裁切框（x, y, side／原圖 2048×2048） |
+|---|---|---|---|---|---|
+| `key-class-gloamhunter.jpg` | `KEY_CLASS_GLOAMHUNTER` | 1817×2272 | 480×600 JPEG q82（約 57 KB） | 角色選擇職業卡、存檔格縮圖、暮獵人技能面板立繪 | 全幅等比縮放（無裁切） |
+| `key-class-cinderweaver.jpg` | `KEY_CLASS_CINDERWEAVER` | 1817×2272 | 480×600 JPEG q82（約 59 KB） | 角色選擇職業卡、存檔格縮圖、燼術師技能面板立繪 | 全幅等比縮放（無裁切） |
+| `skills/piercingShot.jpg` | `SKILL_SHEET_GLOAMHUNTER` r0c0 | 2048×2048 | 256×256 JPEG q88（13.7 KB） | 穿霧箭 | (71, 321, 591) |
+| `skills/fanOfThorns.jpg` | 同上 r0c1 | 同上 | 256×256 JPEG q88（17.4 KB） | 棘扇連射 | (736, 341, 570) |
+| `skills/huntersMark.jpg` | 同上 r0c2 | 同上 | 256×256 JPEG q88（17.4 KB） | 獵印 | (1383, 321, 589) |
+| `skills/smokeVeil.jpg` | 同上 r1c0 | 同上 | 256×256 JPEG q88（11.7 KB） | 暮幕 | (73, 1179, 589) |
+| `skills/venomFlask.jpg` | 同上 r1c1 | 同上 | 256×256 JPEG q88（17.1 KB） | 腐毒瓶 | (733, 1163, 594) |
+| `skills/riftVolley.jpg` | 同上 r1c2 | 同上 | 256×256 JPEG q88（13.4 KB） | 裂隙箭雨 | (1364, 1145, 623) |
+| `skills/emberBolt.jpg` | `SKILL_SHEET_CINDERWEAVER` r0c0 | 2048×2048 | 256×256 JPEG q88（11.0 KB） | 燼火彈（基本攻擊；BuildDialog 基本攻擊卡圖示） | (84, 390, 592) |
+| `skills/kindle.jpg` | 同上 r0c1 | 同上 | 256×256 JPEG q88（14.0 KB） | 引燃 | (720, 389, 564) |
+| `skills/frostveilNova.jpg` | 同上 r0c2 | 同上 | 256×256 JPEG q88（17.2 KB） | 霜幕新星 | (1372, 380, 603) |
+| `skills/ashenWard.jpg` | 同上 r1c0 | 同上 | 256×256 JPEG q88（13.7 KB） | 灰燼護幕 | (54, 1076, 585) |
+| `skills/meteorSigil.jpg` | 同上 r1c1 | 同上 | 256×256 JPEG q88（14.1 KB） | 隕星法陣 | (713, 1072, 607) |
+| `skills/gloamRift.jpg` | 同上 r1c2 | 同上 | 256×256 JPEG q88（13.6 KB） | 暮蝕裂隙 | (1382, 1080, 592) |
+
+**切片對應（已由 `visual-qa` 對照 `docs/ART_PROMPT_PACK.md` 逐格確認）**：
+- `SKILL_SHEET_GLOAMHUNTER`（3×2，row-major）：r0c0 穿霧箭（青藍箭貫穿三環）、r0c1 棘扇連射（5 箭扇形＋荊棘）、r0c2 獵印（破碎圓環印記＋兜帽幽影）、r1c0 暮幕（斗篷化煙）、r1c1 腐毒瓶（綠瓶碎裂）、r1c2 裂隙箭雨（天空裂隙落箭）→ 全部正確。
+- `SKILL_SHEET_CINDERWEAVER`（3×2，row-major）：r0c0 燼火彈（火球）、r0c1 引燃（螺旋符文＋金火花；六選一略抽象但可辨）、r0c2 霜幕新星（青藍冰晶爆發）、r1c0 灰燼護幕（破裂石盾內火焰＋灰燼）、r1c1 隕星法陣（隕石砸環形石地）、r1c2 暮蝕裂隙（紫黑＋橙金漩渦）→ 與企劃順序一致。
+- ⚠️ **順序陷阱**：`SKILL_SHEET_CINDERWEAVER` 的 6 格是「普攻 Ember Bolt ＋ 5 主動技能」；第一版腳本只傳 5 個名稱，導致 5 張圖示整體錯位一格（真 Gloam Rift 被寫成 `.jpg`）。現已修正為 6 個名稱全傳並刪除雜檔、重新輸出（`emberBolt / kindle / frostveilNova / ashenWard / meteorSigil / gloamRift`）。
+
+**視覺 QA 結論（`visual-qa` 子代理）**：見下方「§1.3 QA 紀錄」。
+
+### 1.3 QA 紀錄（P2D，2026-12-21）
+
+- **立繪**：`key-class-gloamhunter.jpg` 與 `key-class-cinderweaver.jpg` 皆為全幅等比縮放、無裁切（與 raw 縮放比對 NCC≈0.98／0.98）；暮獵人跪姿弩手（兜帽、弩機、箭袋、斗篷、雙靴）與燼術師（法杖火炬、頭部、火焰手勢、腰燈、長袍下襬）完整入鏡，四周留白充足，**適合作 480×600 面板立繪**。
+- **技能圖示（共三輪 QA，最終 12／12 PASS）**：
+  1. **第一輪**：Cinderweaver 匯出檔整體錯位一格（5 個名稱對 6 格 → 真 Gloam Rift 被寫成 `.jpg`）；已改為 6 個名稱全傳（`emberBolt` 首位）並刪除雜檔。
+  2. **第二輪**（修正錯誤後）：10／12 PASS；`emberBolt` 右側火焰尾被切 ~23px（稀疏取樣投影漏掉細火焰尾，區塊右界提前結束）、`ashenWard` 左側孤立火星被切（脫離主體的 run 被丟棄）。其餘 10 張尖端／微光已不再被切。
+  3. **修正**：`Analyze` 改為**逐像素**欄／列投影（不再稀疏取樣），把所有內容 run 依「最小間隙優先」合併到剛好 3×2 區塊（漂浮火星、火焰尾併入最近圖案），再於區塊內以全解析度、低門檻（色差平方 > 16²）掃 bbox；正方形邊長＝bbox 最長邊＋2×12px padding、以 bbox 中心裁切。
+  4. **第三輪（最終複檢）**：**12／12 PASS**。逐張與 raw 裁切窗比對 NCC 0.9952–0.9995、內容與檔名 100% 相符；`emberBolt` 右側火焰尾與 `ashenWard` 左側火星完整入鏡；其餘 10 張無回歸；無鄰格混入（`ashenWard` 框右緣距鄰格 77px、`meteorSigil` 距左右鄰格 87／86px）；裁切窗外殘留最多為 1px 的 dist 25 微光；四角底色落在 (22–25, 21–24, 27–30)＝#17161C–#18181E 深炭色（`piercingShot` 左下青光、`venomFlask` 右上煙霧屬局部溢色），無背景變亮。
+  5. **備註**：新腳本以左上角像素作背景參考（#1F1C18／#1E191A）而非平均值（#18171D）；實測匯出檔底色與對比未受影響（門檻 16 大於差異 8.8）。`gloamRift` 內層柔和框中心偏移 (−1.0, −0.5)px；`ashenWard`／`meteorSigil` 也經覆核為視覺置中。
+
+## 2. 已驗收但尚未後製／接入的資產
+
+> 2026-12-21 交接前已由 `visual-qa` 子代理完成重點 raw 逐張視覺 QA（第一章＋通用圖示＋UI＋三職業 TURN，共 24 張）：**全部可用、無一張需要重生**（僅 3 個小偏差，見下）。逐資產觀察、判定與用途見 [`ART_MISSING_BRIEF.md`](./ART_MISSING_BRIEF.md) §2（本表為摘要）；其餘第二～四章場景／Boss／結局圖等屬後續章節插畫，使用前再逐張 QA。
+>
+> **本輪更新（2026-12-21 下午）**：外部 `DUSKHOLLOW_Missing_Art_Pack.zip` 已送達 `art/incoming/` 並完成後製，見 **§3**。其中 `B1_BELLWARDEN`（raw）已去背為 `boss/bellwarden-p1.png`（與 incoming 的 P2／P3 同規格）；8 個缺的物品圖示由 `ICON_SHEET_MISSING_01` 補齊後製；`ICON_SHEET_WEAPONS`／`ARMOR_JEWELRY`／`CONSUMABLES`／`LEGENDARIES`／`SET_EMBLEMS` 5 張 raw 與 `NPC_CORE_PORTRAITS`、`CH1_ENEMY_SHEET`、`CH1_PROPS_SHEET`、`CH1_ENEMY_SHEET`、`ENV_CH1_*`、`KEY_LOADING_CH1` 等 raw **仍未後製**（本輪優先處理新圖包；raw 仍可用，屬後續選配）。
+
+| 資產 | 驗收結論 | 備註 |
+|---|---|---|
+| `NPC_CORE_PORTRAITS` | 可用 | 2×2 半身像（TL Mara／TR Orrin／BL Old Pell／BR Sister Elowen），象限對齊乾淨、無文字；**背景為深色棚景油畫**（非灰底）→ 裁 4 張頭像作 D-4 對話頭像。 |
+| `CH1_ENEMY_SHEET` | 可用 | 2×2 素灰底＋軟影：空殼奴／棘犬／屍鴉／墓縛騎士；全身、無文字，朝向未統一 → 直接去背作敵人立繪／圖鑑。 |
+| `B1_BELLWARDEN` | 可用 | 單一全身 Boss 居中完整、四周留白約 100–170px、素灰底＋腳邊紫煙 → 去背作 D-5 Boss 立繪／血條頭像。 |
+| `CH1_PROPS_SHEET` | 可用 | 4×2 共 8 件順序吻合（枯松／荊棘／墓碑／殘拱門；手推車／火盆／殘長椅／旗幡）；素灰底。**拱門與手推車略微跨格 → 需手動 bbox 裁切**。 |
+| `ENV_CH1_HUB` | 可用 | 2:1 近似正等角俯視村莊據點、無地平線／角色／文字 → D-4 樞紐背景或選單底圖（非嚴格正交；`env-ch1-hub.jpg` 已輸出未接入，接入前驗收轉檔）。 |
+| `ENV_CH1_B` | 有條件可用 | 2:1 等角廢棄禮拜堂內部、無角色／文字；透視略強於 HUB → 場景底圖（格線對位僅近似）。 |
+| `ENV_CH1_BOSS` | 有條件可用 | 2:1 等角圓形高台（巨鐘木架、4 火盆、紫裂紋）**浮於雲霧** → Boss Arena／介紹底圖；**不適合當可走平面地圖**。 |
+| `ENV_CH1_A` | 有條件通過 | 見上表；繪景式斜俯視，只宜作背景板（`env-ch1-a.jpg` 已輸出未接入）。 |
+| `KEY_LOADING_CH1` | 可用 | 16:9 繪畫風景，左側約 45% 安靜暗調可疊字、無文字 → 載入／章節插圖、結算背景。 |
+| `ENV_CH2–4_*`、`B2–B4_*`、其他 NPC 肖像／結局圖等 Wave 1–5 raw | 未逐張 QA（不屬本次缺口、不用重生） | 後續章節插畫／立繪層級；使用前先 `visual-qa` 驗收後製輸出。 |
+| `CHR_IRONBOUND_TURN`、`CHR_GLOAMHUNTER_TURN`、`CHR_CINDERWEAVER_TURN` | 只宜作生圖參考 | 2×2 實為「前 3/4 左／右、後 3/4 左／右」，**不是標準四向**（缺正／側／純背）；不透明灰底（暮獵人／燼術師另帶軟影／光暈）→ 不裁為遊戲 sprite，只作 P0-A 參考圖。 |
+| `ICON_SHEET_WEAPONS` | 可用 | 4×2 深黑灰底：大劍／戰鎚／塔盾／鴉羽長弓；連弩／箭袋／焦黑法杖／聖物提燈。8/8 無文字；連弩略越格未重疊 → 深底需亮度轉 alpha，裁 256×256。 |
+| `ICON_SHEET_ARMOR_JEWELRY` | 可用（注意裁切） | 4×2：頭盔／胸甲／護手／長靴；皮帶／斷環護符／金戒／銀戒。**下排物件集中在格內偏上、下方大片留白 → 依 bbox 裁切**。 |
+| `ICON_SHEET_CONSUMABLES` | 可用 | 4×2：紅治療藥瓶／綠淨化藥瓶／餘燼粉袋／鬼鐵碎片；幽影殘渣瓶／誓約石／火漆卷軸／羽翼鑰匙。8/8 無文字。 |
+| `ICON_SHEET_LEGENDARIES` | 可用 | 4×2：鐘首戰鎚／塔盾／連弩／鴉翼長弓；提燈／黑曜法杖／爐心胸甲／虛空皇冠（**實為頭盔造型**，可暫代「餘燼冠冕」）。**缺 3 件本作傳奇（誓約者指環／烙印者護手／最後餘燼墜）＋傳奇精華等 8 圖示** → 見 `ART_MISSING_BRIEF.md` §5.1（`ICON_SHEET_MISSING_01.png`）。 |
+| `ICON_SHEET_SET_EMBLEMS` | 可用（**實為 3×2**） | 非 4×2！上排鐵砧＋翼環／羽翼燃燒塔盾／荊棘烏鴉；下排箭貫日蝕盾／提燈波浪／灰翼燃燒日蝕＋書。6/6 無文字。 |
+| `UI_PANEL_FRAME` | 可用 | 2336×1752 正面對稱面板（鉚釘鐵框＋金羽角飾＋深色皮革空白）；**外框貼齊畫布無留白**（9-slice 需注意）。 |
+| `UI_ORB_FRAME` | 可用 | 素灰底、圓形球框直徑約 1700px 置中、中央半透暗玻璃空白 → 去背。 |
+| `UI_SKILL_SOCKET` | 可用 | 素灰底、八角石鐵技能框約 310–1730px 置中、深色裂紋中心 → 去背。 |
+| `UI_MATERIAL_SWATCHES` | 可用 | 2×2 無間距材質（羊皮紙／鉚釘鐵板／深棕皮革／板岩＋苔蘚）；**皮革含斜向高光漸層，非嚴格可平鋪** → 切 4 張 1024px。 |
+
+## 3. 外部 Missing Art Pack 後製、QA 與接入（2026-12-21 下午）
+
+### 3.1 收件與後製方式
+
+- **收件**：`DUSKHOLLOW_Missing_Art_Pack.zip`（專案根目錄）→ 解壓至 `art/incoming/`：**31 張 PNG ＋ `notes.md` ＋ `MANIFEST.json`**（共約 164.9 MB；`art/raw/` 56 張原圖未動）。`notes.md` 記錄：Gemini Image Generation 2K、2026-12-21 06:47 UTC；P0 10 張（三職業 4×4、NPC 2×2、4 張 CH1 地圖、空殼奴／墓縛騎士 4×4）＋ P1-1～P1-6 共 21 張（缺的物品圖示表、棘犬／屍鴉 4×4、鳴鐘守 P2／P3、VFX 2 張、職業徽記、分頁圖示、CH2–4 地圖 12 張）；**不含音訊與 P1-7／P2 可選項**。
+- **後製腳本**：`scripts/process-incoming-art.ps1`（原圖不動；輸出 `public/assets/art/`）。重產：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/process-incoming-art.ps1 --all`（可單獨 `--sprites`／`--npc`／`--boss`／`--icons`／`--vfx`／`--ui`／`--maps`；必須用 `-File` 呼叫，`& script --all` 會把 `--all` 當成 `-Root` 位置參數）。
+  - **灰底 `#7A7A7A` 圖（sprites／NPC／Boss）**：每格以 10px 邊框環中位數估背景色 → 以 max-channel 差做 alpha ramp（`lo=15, hi=38`，可去掉腳底外圍淡灰陰影暈，避免裁切框切出「灰色長方形」；較強腳底陰影保留為半透明）+ un-premultiply 去灰邊。每張表所有格共用同一 union-bbox 裁切框（pad 8px／NPC 14px）與腳底錨點，再雙線性縮至 256（NPC 384）cell。4×4 → 1024×1024 RGBA atlas；2×2 NPC → 768×768 atlas + 4 張各自以內容 bbox 置中的 384px 單圖。輸出後以數值檢查 atlas 格邊 alpha：多數為 0（詳 §3.4）。
+  - **深底 `#15151A`／`#17161C` 圖（ICON_SHEET_MISSING_01、UI_CLASS_CRESTS、UI_TAB_ICONS）**：以「連通元件（核心閾值 58，8 連通，≥120px）依質心分配到名義格 → 每格在核心 bbox ±160px 且不超過與鄰格核心 bbox 中點的視窗內，用較低閾值 46 重新掃 bbox（涵蓋細鏈／暗指尖）→ 等比例縮放使內容最多佔輸出 86%、內容中心對齊畫布中心 → 貼到統一深炭底板 #16161B」輸出（icons 256×256、crests 256×256、tabs 128×128）。**不可用等分格線硬切**（多張表內容跨名義格線），也不可用單純投影切（會把跨欄小 fragment 併錯格或被隔壁列內容汙染）。
+  - **VFX（純黑底加法）**：等格 4×4（每格 512 → 256）直接縮成 1024×1024 RGB atlas（不加 alpha，保留原黑底構圖）。
+  - **地圖**：2720×1530 PNG → 1920×1080 JPEG q82 放 `public/assets/art/maps/`。
+
+### 3.2 輸出清單（`public/assets/art/`，新增共約 19.5 MB）
+
+| 子資料夾 | 檔案 | 尺寸／格式 | 來源（`art/incoming/` 或 raw） | 接入狀態 |
+|---|---|---|---|---|
+| `sprites/` | `ironbound.png`、`gloamhunter.png`、`cinderweaver.png`、`thrall.png`、`knight.png`、`briarhound.png`、`shrike.png` | 各 1024×1024 RGBA（4×4 cells 256） | `SPR_IRONBOUND`、`SPR_GLOAMHUNTER`、`SPR_CINDERWEAVER`、`SPR_THRALL`、`SPR_KNIGHT`、`SPR_BRIARHOUND`、`SPR_SHRIKE` | **已接入** `GameScene`：三職業玩家與空殼奴／墓縛騎士用 sprite 取代向量角色；棘犬／屍鴉 atlas 已備妥（等 D-5 新敵人） |
+| `sprites/` | `atlas.json` | JSON（cols/rows/cell/anchorX/anchorY） | 上述 7 張 + npc-hub | 文件／對照用；TS 端常數同步於 `src/game/render/sprites.ts` |
+| `sprites/npc-hub.png` | 768×768 RGBA（2×2 cells 384） | `NPC_HUB_SPRITES`（TL 瑪拉／TR 奧林／BL 佩爾／BR 艾洛溫） | 仍未使用（D-4 樞紐改用 `npc/` 4 張單圖；此 2×2 atlas 保留備用） |
+| `npc/` | `mara.png`、`orrin.png`、`oldPell.png`、`elowen.png` | 各 384×384 RGBA（各自內容置中） | 同上 | **已接入（D-4）**：`HubView` 4 位 NPC 站點圖＋`HubDialog` 對話框立繪（`npcArtUrl(id)`） |
+| `boss/` | `bellwarden-p1.png`、`bellwarden-p2.png`、`bellwarden-p3.png` | 各 640×640 RGBA | p1＝`art/raw/B1_BELLWARDEN.png`；p2／p3＝`B1_BELLWARDEN_P2/P3` | 待 D-5 接入（Boss 立繪／階段切換／血條頭像） |
+| `items/` | `oathkeepersBand.png`、`brandbearersGauntlets.png`、`lastEmberPendant.png`、`cinderCirclet.png`、`legendaryEssence.png`、`oathHalberd.png`、`woodBuckler.png`、`sunKiteShield.png` | 各 256×256 PNG（不透明深炭底板 #16161B；內容四邊留白 ≥15px） | `ICON_SHEET_MISSING_01`（4×2，row-major 同檔名順序） | **已接入** `ItemIcon`（`src/ui/icons.tsx`）：背包格、裝備槽、物品提示表頭、材料列「傳奇精華」；其餘基底仍用原 SVG `ItemGlyph` fallback |
+| `vfx/` | `vfx-01.png`、`vfx-02.png` | 各 1024×1024 RGB（4×4 cells 256，純黑底加法用） | `VFX_SHEET_01`、`VFX_SHEET_02` | 未接入（待 D-6／特效貼圖整合） |
+| `ui/` | `crest-ironbound.png`、`crest-gloamhunter.png`、`crest-cinderweaver.png` + 對應 `-dim.png` 3 張 | 各 256×256 PNG | `UI_CLASS_CRESTS`（3×2：上排亮色、下排暗色） | **已接入**：HUD 左上職業徽記（`classCrestUrl`）、角色建立職業卡片小徽記 |
+| `ui/` | `tab-skills.png`、`tab-talents.png`、`tab-attributes.png`、`tab-inventory.png`、`tab-quests.png`、`tab-codex.png`、`tab-save.png`、`tab-settings.png` | 各 128×128 PNG | `UI_TAB_ICONS`（4×2 row-major） | **已接入**：BuildDialog 3 個分頁圖示（skills／talents／attributes）＋ **D-4 `HubView` 按鈕**（`tab-inventory` 背包、`tab-skills` 技能、`tab-settings` 暫停）與 **`HubDialog`**（`tab-quests` Mara 誓約紀錄、`tab-inventory`／`tab-codex` Old Pell 分頁）；`tab-save` 仍未使用（存檔面板在 PauseDialog 內無圖示） |
+| `maps/` | `map-ch1-hub.jpg`、`map-ch1-a.jpg`、`map-ch1-b.jpg`、`map-ch1-boss.jpg` 及 `ch2-*`、`ch3-*`、`ch4-*` 共 16 張 | 各 1920×1080 JPEG q82（327–509 KB） | `MAP_CH{1..4}_{HUB,A,B,BOSS}`（2720×1530） | **已接入（D-4）**：`map-ch1-hub.jpg` 作為 `HubView` 背景（`mapArtUrl('ch1-hub')`；16:9 等比例置中框＋深色漸層遮罩、未疊格線）；其餘 15 張未接入（D-5 用 `ch1-a`／`ch1-boss`；`ch1-b` FAIL 需遮罩或程式底板；CH2–4 備用；見 §3.4 地圖 QA 選用建議） |
+
+### 3.3 視覺 QA 結論（`visual-qa` 子代理）
+
+**A. 原圖（`art/incoming/` 2048/2720 母圖之預覽）**
+
+- **4×4 角色／敵人 sprite（7 張）**：全部皆 4×4 等格、16 格非空、無文字、四向列順序正確（右下／左下／右上／左上）、欄位為 idle A/B＋walk A/B。
+  - PASS：`SPR_GLOAMHUNTER`（最穩定）、`SPR_THRALL`（淡紫眼在縮圖不明顯；列 1/2 行走欄變化小）、`SPR_KNIGHT`（鎧甲偏亮鋼灰；苔蘚／紫眼不明顯；長戟多格貼近格界）、`SPR_BRIARHOUND`（部分格地面陰影為大片斜向抹痕）、`SPR_IRONBOUND`（性別表現偏中性；部分劍尖貼近格界）。
+  - WARN：`SPR_CINDERWEAVER`（**列 4 為列 3 水平鏡像**→背面左上時法杖／提燈換到另一手；列 1/2 面向差異小）、`SPR_SHRIKE`（4 欄實為振翅循環相位；每格散落灰色碎羽雜點；各格大小不一致；部分翼尖貼界）。
+- **`NPC_HUB_SPRITES`（2×2）WARN**：四位皆全身、可辨識且無互疊：TL 瑪拉（兜帽年長女性；手持彎頭木杖，**燈籠構造不明顯**）、TR 奧林（扛鎚鐵匠；鎚頭偏小）、BL 佩爾（圓眼鏡、卷軸筒、黑鐵鑰匙）、BR 艾洛溫（酒紅頭紗、黃銅香爐；**乳白雙眼在縮圖無法確認**）；灰底有暗角非平塗。
+- **`B1_BELLWARDEN_P2`／`_P3` PASS**：與 raw P1 同角色；P2 裂縫加大、紫霧外洩；P3 鐘口碎裂、碎片與鎖鏈浮空、紫白強光；底部黑紫煙霧貼近底緣（~15–25px）。
+- **`VFX_SHEET_01` PASS（附註）**：16 格無跨格；灰煙／塵土類 5 格偏中灰，純加法混合下偏弱、宜改 screen 或帶 alpha 使用。
+- **`VFX_SHEET_02` WARN**：16 格中 8 格貼近／碰到格界，**來源表 (1,1) 箭尾在整張圖最左緣已被硬切**；另有 3 格內容與清單小偏差（完整大雪花、紫電放射、金日芒）。本專案輸出保留等格構圖，未另行修補。
+- **`ICON_SHEET_MISSING_01` PASS**：4×2、8/8 順序完全正確（誓約者指環／烙印者護手／最後餘燼墜／餘燼冠冕／傳奇精華／誓約戟／木圓盾／日紋鳶盾）；小偏差：誓約戟的發光斷環紋在刃面而非柄身。
+- **`UI_CLASS_CRESTS` WARN**：3×2、6 格對應正確（上排亮／下排暗）；鐵誓者**亮版戒環閉合、暗版斷開**（不一致）；鐵誓者與暮獵人都以羽翼為主輪廓、辨識度偏弱；c1／c2 翼飾在來源幾近相接。
+- **`UI_TAB_ICONS` PASS**：4×2、8/8 順序正確（交叉劍／荊棘環／四芒星／背包／卷軸／書本／鑰匙／齒輪）；兩列內容向畫布中線靠攏（需按內容置中而非均分格）；鑰匙特別細長。
+- **16 張地圖（`MAP_CH1..4_{HUB,A,B,BOSS}`）**：全部無角色／生物／UI／文字／水印、無外框；俯角多在 35–45°（CH2_BOSS≈31°、CH1_BOSS≈35.5°、CH2_HUB≈37° 最接近 2:1）。
+
+| 地圖 | 判定 | 重點 |
+|---|---|---|
+| `MAP_CH1_HUB` | PASS | 灰燼堡廣場：中央偏左石爐、右側鐵匠鋪、上緣望塔、左下木門；可走約 30–35%，俯角偏陡（40–45°）；適合 D-4 樞紐底圖 |
+| `MAP_CH1_A` | PASS | 泣松林：最空曠（50–55%），外圍拱門／墓碑／倒木／荊棘 |
+| `MAP_CH1_B` | **FAIL** | 禮拜堂：**四角大片純黑非滿版**（主體僅佔中央 70–75%）、長軸斜置、被柱／長椅／鐵鏈／水道分割；不建議直接疊格線（需遮罩或重製） |
+| `MAP_CH1_BOSS` | PASS | 鳴鐘塔：圓形平台約 35.5°、4 火盆、上緣偏左巨鐘；中央乾淨約 45–50%，僅需圓形 walk mask |
+| `MAP_CH2_HUB` | PASS | 鹽霧鎮港口：大片平整木板廣場（50–55%），俯角約 37° |
+| `MAP_CH2_A` | PASS | 霧潮沼：中央菱石＋四向木橋（略對稱），橋面窄 |
+| `MAP_CH2_B` | WARN | 沉海書庫：圓形大廳外四角有小片純黑（3–6%）、中央被四段水池環帶切碎（乾淨約 30–35%） |
+| `MAP_CH2_BOSS` | PASS（本批最佳） | 沉讀深淵：俯角≈31°、滿版、圓形台面乾淨（22–30%） |
+| `MAP_CH3_HUB` | PASS | 燼門關：地板自帶約 1.8:1 黃銅菱形格；左上熔岩流道略侵入 |
+| `MAP_CH3_A` | PASS | 燼脈礦坑：可走 50–55%，主礦車軌道斜穿中央（貼地裝飾） |
+| `MAP_CH3_B` | PASS | 深爐工坊：最對稱菱形石台＋熔岩護城河，**疊 2:1 格線首選** |
+| `MAP_CH3_BOSS` | PASS（附註） | 心爐王座：圓形平台≈1.84:1、右上有心爐鍋爐；地面同心圓與菱形格線不和諧，宜圓形遮罩 |
+| `MAP_CH4_HUB` | WARN | 最後壁壘：**營火坑在院地中央偏右、地圖桌在院內左上**，真正乾淨可走僅約 30–34% 且不對稱 |
+| `MAP_CH4_A` | WARN（滿版格線 FAIL） | 寂靜長堤：可走面為斜向帶狀橋面（40–45%），左上／右下各約 18–22% 為雲霧與橋拱，6 座石像（2 座內推） |
+| `MAP_CH4_B` | PASS（附註） | 空殼大教堂：中殿平坦、星芒軸向對齊 2:1（但地面橢圓≈2.2:1 略扁）；場內長椅需列障礙 |
+| `MAP_CH4_BOSS` | WARN | 灰燼王座：圓台佳，但上緣王座／斷柱佔位，地面橙色裂隙與紫電為畫死特效、易與動態預警混淆、並有偽符文環 |
+
+> 疊 2:1 格線／角色最適合排序：**CH3_B → CH3_HUB → CH4_B → CH3_A → CH2_BOSS → CH1_BOSS → CH2_HUB → CH1_A → CH1_HUB**。`CH1_B` 最不適合直接當可玩底板（D-5 沉鐘禮拜堂若用此圖需以深色遮罩蓋黑角，或先以程式繪製底板替代）。
+
+**B. 後製切片 QA（去背／切圖輸出）**
+
+- **灰底去背圖（class atlases、enemy atlases、npc individuals、boss phases）**：以深色棋盤格合成預覽逐張檢查 → **全部 PASS／可用**：無明顯灰暈、破洞或內容切邊；燼術師法杖光暈、暮獵人斗篷、屍鴉羽毛、棘犬荊棘、鳴鐘守 P1–P3 王冠／鎚子／底部煙霧皆完整；NPC 4 張置中全身。備註：棘犬保留較大片腳底灰影；騎士長戟在部分格貼近格邊（少數儲存格邊界殘留 alpha ≤ 64/255 的微光，非內容切邊；`thrall`／`briarhound` 各 1 格、`shrike` 1 格邊界殘留 ≤ 28/255）。經調整 `lo=15, hi=38` 後，戰鬥畫面 QA 回報的「空殼奴腳下淺灰方塊／條狀」已消除（重測截圖無方塊）。
+- **深底切片（items／crests／tabs）**：共 3 輪重切（1. 投影切 → 2. 區塊夾範圍導致切邊 → 3. 連通元件＋中點界線 refinement + 固定底板 + 內容中心對齊）。最終數值檢查（輸出檔內容 bbox 對比底板）：
+  - `items/*.png`（8 張）：四邊留白最小 **15px**（多數 18–64px），內容尺寸 ≤ 222×226（256 格）；僅兩格 WARN 註記：`lastEmberPendant` 左側有原圖自帶的垂掛鏈飾（被 QA 讀成殘片）、`oathHalberd` 右緣弧形為刃部裝飾（經連通元件座標確認皆位於各自原圖名義格內，非鄰格混入）；`cinderCirclet` 內容較扁（視覺置中良好）。
+  - `ui/crest-*.png`（6 張）：**PASS**，留白 ≥18px，6 格完整、底色一致；下排暗色版偏暗，適合未選中態。
+  - `ui/tab-*.png`（8 張）：**PASS**，留白 ≥8px（128 格），完整、置中、無混入；`tab-save` 鑰匙本體細長（內容約 49×110）。
+- **實際接入驗證**：inventory 以匯入測試存檔（8 件新基底在背包＋5 件裝備中）檢視 → 13 張 `img.item-icon` 全部 `naturalWidth=256`、無 console error；BuildDialog 3 個分頁圖示、HUD 職業徽記、角色選擇職業卡徽記皆載入正常。`visual-qa` 截圖 QA：技能面板 WARN（未選中分頁圖示偏暗／外框風格不一，已可讀）、背包 PASS（傳奇精華小圖示可辨、與前四項純色條風格略異）、戰鬥畫面精靈整合在修正去背後重測正常。
+
+### 3.4 已知偏差與待辦（新圖包）
+
+1. `SPR_CINDERWEAVER` 第 4 列是第 3 列鏡像（背面左上的法杖／提燈在另一手）→ 遊戲中左上背面行走時會看到法器換邊；不影響可玩性，若要完美需重繪或改以第 3 列代替第 4 列（目前未改）。
+2. `SPR_SHRIKE` 各格大小略有差異、有碎羽雜點；4 欄以「振翅循環」播放（`enemyFrame(..., flying=true)` 依時間輪播 0–3 欄）。
+3. `VFX_SHEET_02` 來源表 (1,1) 箭尾在來源最左緣被切、8/16 格貼邊；`VFX_SHEET_01` 灰煙／塵土在加法混合下偏弱 → 接入特效系統時需逐格挑選與混合模式調整（`vfxArtUrl('01'|'02')` 已備）。
+4. 地圖：`MAP_CH1_B` FAIL（黑角、斜置）；`CH2_B`／`CH4_HUB`／`CH4_A`／`CH4_BOSS` WARN（見上表）。**D-4 已用 `MAP_CH1_HUB`（PASS）作為樞紐背景（`env-ch1-hub.jpg` 仍未用）**；D-5 泣松林用 `MAP_CH1_A`，Boss 場用 `MAP_CH1_BOSS`，禮拜堂先程式底板或遮罩 `MAP_CH1_B`。
+5. 缺失素材狀態：**配樂／音效已於 2026-12-23 收件**（`DUSKHOLLOW_Audio_Pack.zip` → `art/incoming/audio/` 65 檔＋`README.md`＋`MANIFEST.json`；收件、獨立驗證、風險與 D-6 接入紀錄見 **§5**，已驗證並已於 D-6 接入）。**仍未提供**：P1-7（CH2–4 新敵人／Boss sprite）、P2 可選（世界地圖、自訂游標、章節結算插畫、NPC 表情、PWA 圖示）；交付方自評想替換的擬聲類音效（`sfx_shrike_cry`／`sfx_briarhound_bite`／`sfx_hurt`）可用 `-v2` 補件。
+6. raw 56 張的既有缺口仍在：`NPC_CORE_PORTRAITS` 胸像、`CH1_PROPS_SHEET`、`ICON_SHEET_WEAPONS/ARMOR_JEWELRY/CONSUMABLES/LEGENDARIES/SET_EMBLEMS`、`ENV_CH1_*`、`KEY_LOADING_CH1` 尚未後製（本輪只後製了新圖包 + raw `B1_BELLWARDEN` 以配對 P2/P3）。目前背包中非 8 件新基底的物品仍顯示 SVG 圖示。
+
+### 3.5 D-4 接入紀錄（2026-12-23，灰燼堡樞紐）
+
+- **新增接入（無重新後製；沿用 `scripts/process-incoming-art.ps1` 既有輸出）**：
+  - `maps/map-ch1-hub.jpg` → `src/ui/HubView.tsx` 背景（`mapArtUrl('ch1-hub')`）：以 16:9 `.hub__frame` 等比例置中（`width: min(100vw, 177.78vh)`），`background-size: cover`，疊 `.hub__shade` 深色漸層＋徑向暗角讓 DOM 可讀；無格線、無遮罩可走區（樞紐是 DOM 站點場景，角色不在地圖上行走）。
+  - `npc/{mara,orrin,oldPell,elowen}.png`（4 張 384px）→ `HubView` 的 4 個 NPC 站點按鈕（`npcArtUrl(id)`、`object-fit: contain`、CSS idle 浮動 ±4px 可由 `prefers-reduced-motion` 關閉）與 `HubDialog` 標頭 92×104 立繪框（全圖 contain，未裁頭肩）。站點百分比座標（`src/content/hub.ts::HUB_NPCS`）：瑪拉 19%/44%、奧林 76%/52%、老佩爾 64%/78%、艾洛溫 37%/64%（以 16:9 底圖為準；`translate(-50%, -76%)`）。`visual-qa` 截圖：艾洛溫正好站在中央石爐旁、奧林在右側鐵匠舖前、瑪拉在左側攤位、老佩爾在右下方，與地圖景物相符；名牌不遮住人物或重要元素。
+  - `ui/tab-{inventory,quests,codex,skills,settings}.png` → 樞紐頂部按鈕（背包／技能／暫停）、Mara 誓約紀錄標題（quests）、Old Pell 分頁（inventory／codex）；連同 BuildDialog 的 skills／talents／attributes，8 張分頁圖示僅 `tab-save.png` 尚未使用。
+  - `ItemTooltip` 新增「淬煉 +N」區塊（`inv.refineBonus`）與 `itemName` 的 `+N` 後綴——純 DOM／文字，未新增圖像資產。
+- **仍未使用的既有後製素材**：`sprites/npc-hub.png`（2×2 atlas，改以 4 張單圖取代）、`env-ch1-hub.jpg`（raw `ENV_CH1_HUB`，改以 `map-ch1-hub.jpg` 作背景）、`boss/bellwarden-p1..p3.png`、`maps/map-ch1-a.jpg`／`map-ch1-b.jpg`／`map-ch1-boss.jpg` 與 CH2–4 地圖、`sprites/briarhound.png`／`shrike.png`、`vfx/vfx-01..02.png`（皆為 D-5／D-6 或備用）。
+- **未新增後製偏差**：沿用 §3.3–3.4 已記錄的偏差（`NPC_HUB_SPRITES` 瑪拉燈籠不明顯、艾洛溫乳白瞳未確認；`MAP_CH1_HUB` 俯角偏陡 40–45°、可走區約 30–35%——作為 DOM 背景不影響可玩性；`MAP_CH1_B` FAIL 等）。
+- **未後製 raw 仍不變**：`NPC_CORE_PORTRAITS`（可作日後更精緻的 NPC 對話胸像）、`CH1_PROPS_SHEET`、5 張 raw 物品圖示表、`ENV_CH1_*`、`KEY_LOADING_CH1`、UI 套件等（選配，不阻塞 D-5）。
+
+## 4. 後製原則（延續）
+
+1. **原圖不動**：`art/raw/` 只新增、不覆蓋、不刪除；`art/incoming/` 原圖同樣不覆蓋（新版用 `-v2` 檔名）。
+2. 產出放 `public/assets/art/`，以程式執行時可用的路徑（`assetUrl('art/...')`／`skillArtUrl(id)`，尊重 Vite `base: './'`）。
+3. 圖上不畫可讀文字；所有文字由 DOM 呈現。
+4. 新後製的資產要補進本表（ID、來源、尺寸、裁切框、用途、QA 結論）。
+5. 技能表切片規則：先找投影空白帶分塊，再於區塊內全解析度取 bbox；**名稱清單必須與原表格數一致**（見 §1.2 順序陷阱）。
+6. 角色／場景若要正式替換灰盒，先以 `visual-qa` 子代理檢查，並保留「不等待美術」原則：系統功能永遠可獨立開發與測試。
+
+---
+
+## 5. 音訊：外部音訊包收件、驗證與接入（2026-12-23；D-6 已接入）
+
+> 需求清單與交付規格：[`AUDIO_BRIEF.md`](./AUDIO_BRIEF.md)；交付方逐檔說明：`art/incoming/audio/README.md`；機器可讀清單：`art/incoming/audio/MANIFEST.json`。
+
+### 5.1 收件
+
+- `DUSKHOLLOW_Audio_Pack.zip`（專案根目錄，27.33 MB）→ 解壓至 `art/incoming/audio/`：**67 檔／27.83 MB**＝**65 個音訊檔（27.76 MB）**＋`README.md`＋`MANIFEST.json`；原檔保留、未修改（zip 也保留在專案根目錄）。
+- **配樂 7 首**（`music_*.ogg`，21.94 MB）：`music_title`、`music_hub`、`music_ch1_explore`、`music_boss_bellwarden`、`music_ch1_chapel`、`music_ch1_boss_p3`、`music_victory`。
+- **音效 55 檔**（`sfx_*.wav`，3.24 MB）：`AUDIO_BRIEF.md` §2.1 技能 11、§2.2 Boss／新敵人 6、§2.3 樞紐 UI 13（含 `sfx_footstep_1..4`）、§3 既有 25 合成事件 1:1 替換 25。
+- **環境 loop 3 首**（`amb_*.ogg`，2.58 MB）：`amb_hub_embers`、`amb_ch1_wind`、`amb_ch1_chapel`。
+
+| 類別 | 數量 | 格式 | 來源／授權（交付方揭露） | 狀態 |
+|---|---:|---|---|---|
+| 配樂 `music_*.ogg` | 7 | OGG Vorbis q7、48 kHz 立體聲（178–224 kbps 實測） | AI 生成：ACE-Step 1.5 `acestep-v15-turbo`（MIT 模型）＋交付方後製（4 s 等功率交叉淡化循環、loudnorm、Vorbis 編碼）；prompt 專案原創、無既有作品引用；可商用；prompt／seed 記於 `MANIFEST.json` | **已收件驗證、未接入** |
+| 音效 `sfx_*.wav` | 55 | WAV PCM 16-bit、48 kHz、單聲道 | 交付方 Node.js 程式化 DSP 合成（無錄音／取樣／素材庫）；專案原創（CC0 等效） | **已收件驗證、未接入** |
+| 環境 `amb_*.ogg` | 3 | OGG Vorbis q6、48 kHz 立體聲（40.000 s） | 交付方程式化 DSP 合成；專案原創（CC0 等效） | **已收件驗證、未接入** |
+
+### 5.2 專案端獨立驗證（2026-12-23）
+
+- **完整性**：zip 解壓到暫存目錄後與 `art/incoming/audio/` 逐檔比對 SHA-256 → **67/67 相同**、0 缺、0 多；`MANIFEST.json` 的 65 筆音訊與磁碟 65 檔檔名完全對應。`MANIFEST.json` 標示 `audio_file_count: 65`、`counts: {music:7, sfx:55, ambient:3}`。
+- **音效 55 檔（Node 直接解析 WAV PCM）**：全部 RIFF/WAVE、PCM、16-bit、48 kHz、單聲道；**峰值全部 −3.00 dBFS、0 削波樣本**；時長 0.09–3.40 s（皆在清單建議範圍）；開頭靜音最長 11.38 ms（< 20 ms）；DC 偏移 ≤ −121 dBFS；RMS −25.3 ～ −13.2 dBFS（無靜音檔）；data chunk 無餘數。
+- **OGG 10 檔（Node 解析 Ogg 頁／Vorbis header＋Chromium `decodeAudioData` 實際解碼）**：全部 Ogg Vorbis、48 kHz、立體聲、整檔完整解碼；時長 150.00／150.00／170.00／150.00／150.00／110.00／70.00 s（配樂）與 40.00 s ×3（環境），與 `MANIFEST.json` 相符；解碼樣本峰值：`music_title` −1.18、`music_hub` −1.16、`music_ch1_explore` −1.23、`music_boss_bellwarden` −3.11、`music_ch1_chapel` −1.27、`music_ch1_boss_p3` −1.49、`music_victory` −1.24 dBFS；環境 −8.42／−9.09／−8.42 dBFS（與交付方 true-peak 一致；**LUFS −15／−22 為交付方 loudnorm 數據，本專案端未獨立重測**）。
+- **循環邊界**：解碼後首尾樣本跳變 `music_ch1_chapel` −34.3 dBFS、`music_boss_bellwarden` −22.8 dBFS（為局部步進的 2.9–3.8 倍，與交付方 README 自述一致；D-6 建議 loop 時加 5–10 ms 增益交叉淡化）；其餘配樂 ≤ −52 dBFS、環境 loop ≤ −41 dBFS。`music_victory` 為 0.35 s 淡入／3.2 s 淡出的單次曲，不循環。
+- **未經人耳試聽**：交付方與本專案端皆只做自動化驗證（格式／時長／峰值／解碼／邊界）；D-6 接入前後仍須在瀏覽器實聽一輪，尤其是配樂聽感與擬聲類音效（交付方自評：`sfx_shrike_cry`、`sfx_briarhound_bite`、`sfx_hurt` 為合成近似，最可能想替換；`music_ch1_boss_p3` 為另行生成、與 boss 曲不保證同主題動機；`music_victory` 僅 70 s；環境 loop 非現場錄音）。
+- **接入狀態**：**D-6 已完成接入**（見 §5.4）；以上驗證數據為接入前的素材驗證紀錄。
+
+### 5.3 待辦（D-6）— 已完成（2026-12-23）
+
+1. ~~新增 `scripts/process-audio.ps1` 把 65 檔輸出到 `public/assets/audio/`~~ → **已完成**：只複製 65 個媒體檔、不複製交付方 README／MANIFEST、結尾檢查 65 檔＋SHA-256，可加 `-CheckOnly`。
+2. ~~`Sfx.ts` 外部音效載入＋缺檔 fallback 合成；新增事件名與映射~~ → **已完成**：55 事件（既有 25 合成 fallback＋新增 30），`sfxFileName()` camelCase→`sfx_<snake>.wav`，解鎖後 `decodeAudioData` 預載 55/55，`AudioBufferSourceNode` 播放。
+3. ~~音樂／環境播放器＋場景切換＋音量分軌~~ → **已完成**：`musicScenes.ts`＋`AudioDirector.ts`（8 場景、7 配樂／3 環境、交叉淡化、熱接縫 6 ms ramp、`music_victory` 單次回落）；`Settings` 加 `masterVolume`／`sfxVolume`／`musicVolume`（0–100，`migrateSettings` 舊設定補 100）＋暫停選單三滑桿。
+4. ~~接上 D-5 新事件與 D-4 樞紐 UI 音效~~ → **已完成**（技能 11、Boss 4、新敵人 2、樞紐／UI、腳步 4 變體、`boss-telegraph` 字幕同步）；尚未做：`vfx/vfx-01..02.png` 接入、人耳實聽混音調校。
+
+### 5.4 接入紀錄（D-6，2026-12-23）
+
+- **輸出**：`scripts/process-audio.ps1` → `public/assets/audio/` 65 檔（27.76 MB；`music_*.ogg` 7、`amb_*.ogg` 3、`sfx_*.wav` 55；SHA-256 與 `art/incoming/audio/` 相同；`README.md`／`MANIFEST.json` 留在收件區）。**原檔未修改**。
+- **程式**：`src/app/assets.ts`（`audioUrl(name)`＝`assetUrl('audio/' + name)`、`MUSIC_TRACKS`、`AMBIENT_TRACKS`）；`src/game/audio/Sfx.ts`（`LEGACY_SFX_NAMES` 25＋`NEW_SFX_NAMES` 30、`SFX_NAMES` 55、`sfxFileName`、`SFX_TRIM`、預載與播放、fallback 合成、音量）；`src/game/audio/musicScenes.ts`（路由表、`SEAM_FADE_SECONDS=0.006`）；`src/game/audio/AudioDirector.ts`（音樂／環境播放器）；`src/game/audio/audio.test.ts`（6 測試）。
+- **實測**：解鎖前 0 載入；首次手勢後 `sfxLoaded 55/55`、`sfxFailed []`；音樂場景 `title→hub→ch1-a→ch1-b→ch1-boss→ch1-boss-p3→victory→hub` 皆載入成功；音量 60／100／35 同步 localStorage 並於重整後保留；console 無 error／warning；Lighthouse（dev 樞紐）100／100／100。
+- **仍待**：**人耳實聽**（配樂聽感、SFX 與 BGM 相對音量、`SFX_TRIM` 微調、擬聲類品質）；`vfx-01..02` 貼圖接入（選配）；未接 `visibilitychange` 暫停音樂。

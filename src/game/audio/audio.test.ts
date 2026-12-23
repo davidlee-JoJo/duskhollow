@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest';
+import { AMBIENT_TRACKS, MUSIC_TRACKS } from '../../app/assets';
+import { migrateSettings } from '../../app/store';
+import {
+  LEGACY_SFX_NAMES,
+  NEW_SFX_NAMES,
+  SFX_COUNT,
+  SFX_NAMES,
+  sfx,
+  sfxFileName,
+  type SfxName,
+} from './Sfx';
+import {
+  AMBIENT_SPECS,
+  MUSIC_SCENES,
+  MUSIC_SPECS,
+  SEAM_FADE_SECONDS,
+  musicSceneFor,
+  type MusicScene,
+} from './musicScenes';
+
+// Vite glob keys give the exact file listings without needing Node typings in the test file.
+const baseName = (p: string): string => p.slice(p.lastIndexOf('/') + 1);
+const publicAudioFiles = new Set(Object.keys(import.meta.glob('../../../public/assets/audio/*')).map(baseName));
+const incomingAudioFiles = new Set(Object.keys(import.meta.glob('../../../art/incoming/audio/*')).map(baseName));
+const existsPublic = (file: string): boolean => publicAudioFiles.has(file);
+const existsIncoming = (file: string): boolean => incomingAudioFiles.has(file);
+
+describe('D-6 — SFX names, file mapping and delivered files', () => {
+  it('defines 55 unique events: the 25 legacy names plus 30 new ones', () => {
+    expect(LEGACY_SFX_NAMES).toHaveLength(25);
+    expect(NEW_SFX_NAMES).toHaveLength(30);
+    expect(SFX_COUNT).toBe(55);
+    expect(new Set(SFX_NAMES).size).toBe(55);
+    expect(new Set([...LEGACY_SFX_NAMES, ...NEW_SFX_NAMES]).size).toBe(55);
+  });
+
+  it('maps camelCase event names to snake_case sfx_*.wav files', () => {
+    expect(sfxFileName('hit')).toBe('sfx_hit.wav');
+    expect(sfxFileName('hitHeavy')).toBe('sfx_hit_heavy.wav');
+    expect(sfxFileName('burnHit')).toBe('sfx_burn_hit.wav');
+    expect(sfxFileName('enemyDie')).toBe('sfx_enemy_die.wav');
+    expect(sfxFileName('waveStart')).toBe('sfx_wave_start.wav');
+    expect(sfxFileName('waveClear')).toBe('sfx_wave_clear.wav');
+    expect(sfxFileName('levelUp')).toBe('sfx_level_up.wav');
+    expect(sfxFileName('arrowFire')).toBe('sfx_arrow_fire.wav');
+    expect(sfxFileName('venomFlask')).toBe('sfx_venom_flask.wav');
+    expect(sfxFileName('huntersMark')).toBe('sfx_hunters_mark.wav');
+    expect(sfxFileName('bossPhase')).toBe('sfx_boss_phase.wav');
+    expect(sfxFileName('briarhoundBite')).toBe('sfx_briarhound_bite.wav');
+    expect(sfxFileName('questComplete')).toBe('sfx_quest_complete.wav');
+    expect(sfxFileName('footstep1')).toBe('sfx_footstep_1.wav');
+    expect(sfxFileName('footstep4')).toBe('sfx_footstep_4.wav');
+  });
+
+  it('resolves every event to a unique WAV that exists in public/assets/audio and art/incoming/audio', () => {
+    const names = SFX_NAMES.map((name) => sfxFileName(name));
+    expect(new Set(names).size).toBe(55);
+    for (const file of names) {
+      expect(existsPublic(file), `public ${file}`).toBe(true);
+      expect(existsIncoming(file), `incoming ${file}`).toBe(true);
+    }
+    // Only the 55 SFX WAVs live in the SFX namespace: the output folder has exactly 65 media files.
+    const out = [...publicAudioFiles];
+    expect(out).toHaveLength(65);
+    expect(out.filter((f) => /^sfx_.*\.wav$/.test(f))).toHaveLength(55);
+    expect(out.filter((f) => /^music_.*\.ogg$/.test(f))).toHaveLength(7);
+    expect(out.filter((f) => /^amb_.*\.ogg$/.test(f))).toHaveLength(3);
+    // Vendor README / MANIFEST stay in art/incoming/audio only.
+    expect(existsPublic('README.md')).toBe(false);
+    expect(existsPublic('MANIFEST.json')).toBe(false);
+    expect(existsIncoming('README.md')).toBe(true);
+    expect(existsIncoming('MANIFEST.json')).toBe(true);
+  });
+
+  it('is a safe no-op in Node (no AudioContext) and clamps volume tracks to 0–100', () => {
+    expect(() => sfx.unlock()).not.toThrow();
+    expect(() => sfx.play('hit')).not.toThrow();
+    expect(() => sfx.play('arrowFire')).not.toThrow();
+    expect(() => sfx.play('footstep1')).not.toThrow();
+    expect(sfx.loadedCount()).toBe(0);
+    expect(sfx.hasSample('hit')).toBe(false);
+
+    sfx.setVolumes({ master: 150, sfx: -5, music: 42 });
+    expect(sfx.getVolumes()).toEqual({ master: 100, sfx: 0, music: 42 });
+    sfx.setVolumes({ master: 80, sfx: 60, music: 100 });
+    expect(sfx.getVolumes()).toEqual({ master: 80, sfx: 60, music: 100 });
+    expect(() => sfx.setEnabled(false)).not.toThrow();
+    expect(() => sfx.setEnabled(true)).not.toThrow();
+  });
+});
+
+describe('D-6 — music / ambience routing', () => {
+  it('has specs for all 7 music tracks and 3 ambient loops, each backed by a delivered OGG', () => {
+    expect(MUSIC_TRACKS).toHaveLength(7);
+    expect(AMBIENT_TRACKS).toHaveLength(3);
+    for (const id of MUSIC_TRACKS) {
+      const spec = MUSIC_SPECS[id];
+      expect(spec).toBeDefined();
+      expect(existsPublic(spec.file), `public ${spec.file}`).toBe(true);
+      expect(existsIncoming(spec.file), `incoming ${spec.file}`).toBe(true);
+    }
+    for (const id of AMBIENT_TRACKS) {
+      const spec = AMBIENT_SPECS[id];
+      expect(spec).toBeDefined();
+      expect(existsPublic(spec.file), `public ${spec.file}`).toBe(true);
+    }
+    // music_victory is the only one-shot track.
+    expect(MUSIC_SPECS.music_victory.loop).toBe(false);
+    for (const id of MUSIC_TRACKS) {
+      if (id !== 'music_victory') expect(MUSIC_SPECS[id].loop).toBe(true);
+    }
+    for (const id of AMBIENT_TRACKS) expect(AMBIENT_SPECS[id].loop).toBe(true);
+  });
+
+  it('only applies the 5–10 ms seam ramp to music_boss_bellwarden and music_ch1_chapel', () => {
+    const seamTracks = MUSIC_TRACKS.filter((id) => MUSIC_SPECS[id].seamFade);
+    expect(seamTracks).toEqual(['music_boss_bellwarden', 'music_ch1_chapel']);
+    for (const id of AMBIENT_TRACKS) expect(AMBIENT_SPECS[id].seamFade).toBe(false);
+    expect(SEAM_FADE_SECONDS).toBeGreaterThanOrEqual(0.005);
+    expect(SEAM_FADE_SECONDS).toBeLessThanOrEqual(0.01);
+  });
+
+  it('maps app state to the right scene (title / hub / proving / chapter / boss P3 / victory)', () => {
+    expect(musicSceneFor({ phase: 'intro', zoneId: 'hub', bossPhase: null, victoryOpen: false })).toBe('title');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'hub', bossPhase: null, victoryOpen: false })).toBe('hub');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'proving', bossPhase: null, victoryOpen: false })).toBe('proving');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'ch1-a', bossPhase: null, victoryOpen: false })).toBe('ch1-a');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'ch1-b', bossPhase: null, victoryOpen: false })).toBe('ch1-b');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'ch1-boss', bossPhase: 1, victoryOpen: false })).toBe('ch1-boss');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'ch1-boss', bossPhase: 2, victoryOpen: false })).toBe('ch1-boss');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'ch1-boss', bossPhase: 3, victoryOpen: false })).toBe('ch1-boss-p3');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'ch1-boss', bossPhase: null, victoryOpen: true })).toBe('victory');
+
+    // Every scene resolves to a defined music track (and ambient loop where one is routed).
+    for (const scene of Object.keys(MUSIC_SCENES) as MusicScene[]) {
+      const def = MUSIC_SCENES[scene];
+      expect(MUSIC_SPECS[def.music]).toBeDefined();
+      if (def.ambient) expect(AMBIENT_SPECS[def.ambient]).toBeDefined();
+    }
+    expect(MUSIC_SCENES['ch1-a'].ambient).toBe('amb_ch1_wind');
+    expect(MUSIC_SCENES['ch1-b'].ambient).toBe('amb_ch1_chapel');
+    expect(MUSIC_SCENES.hub.ambient).toBe('amb_hub_embers');
+    expect(MUSIC_SCENES['ch1-boss'].ambient).toBeNull();
+  });
+});
+
+describe('D-6 — settings migration for volume tracks', () => {
+  it('fills master / sfx / music volumes with 100 for pre-D-6 localStorage blobs', () => {
+    const legacy = {
+      controlScheme: 'classic',
+      locale: 'en',
+      screenShake: false,
+      damageNumbers: false,
+      sound: false,
+    };
+    const migrated = migrateSettings(legacy);
+    expect(migrated).toMatchObject({
+      controlScheme: 'classic',
+      locale: 'en',
+      screenShake: false,
+      damageNumbers: false,
+      sound: false,
+      masterVolume: 100,
+      sfxVolume: 100,
+      musicVolume: 100,
+    });
+  });
+
+  it('keeps valid volume values and falls back to 100 for invalid ones', () => {
+    const migrated = migrateSettings({
+      controlScheme: 'modern',
+      locale: 'zh-TW',
+      screenShake: true,
+      damageNumbers: true,
+      sound: true,
+      masterVolume: 65,
+      sfxVolume: 40,
+      musicVolume: 55,
+    });
+    expect(migrated.masterVolume).toBe(65);
+    expect(migrated.sfxVolume).toBe(40);
+    expect(migrated.musicVolume).toBe(55);
+
+    const bad = migrateSettings({
+      controlScheme: 'modern',
+      locale: 'zh-TW',
+      screenShake: true,
+      damageNumbers: true,
+      sound: true,
+      masterVolume: 999,
+      sfxVolume: -20,
+      musicVolume: 'loud',
+    });
+    expect(bad.masterVolume).toBe(100);
+    expect(bad.sfxVolume).toBe(100);
+    expect(bad.musicVolume).toBe(100);
+
+    const empty = migrateSettings({});
+    expect(empty.masterVolume).toBe(100);
+    expect(empty.sfxVolume).toBe(100);
+    expect(empty.musicVolume).toBe(100);
+    expect(empty.sound).toBe(true);
+  });
+});
+
+// All SFX names are exercised at runtime through the SfxName type; keep a compile-time exhaustiveness check.
+const _allNames: Record<SfxName, true> = Object.fromEntries(SFX_NAMES.map((n) => [n, true])) as Record<SfxName, true>;
+void _allNames;

@@ -1,0 +1,92 @@
+import type { AmbientTrackId, MusicTrackId } from '../../app/assets';
+
+/**
+ * D-6 — Pure music / ambience routing tables.
+ *
+ * Every delivered track is a full-file loop (loop start 0 s, loop end = file length) except
+ * `music_victory` (70 s one-shot, 0.35 s fade-in / 3.2 s fade-out — never loop it).
+ * `music_boss_bellwarden` and `music_ch1_chapel` have a slightly hot OGG loop seam
+ * (decoded boundary jump −22.8 / −34.3 dBFS), so the player adds a 5–10 ms gain dip/ramp
+ * around every loop boundary for those two tracks only.
+ */
+
+export const SEAM_FADE_SECONDS = 0.006;
+
+export interface TrackSpec {
+  /** File under `public/assets/audio/`. */
+  file: string;
+  loop: boolean;
+  /** Needs the 5–10 ms gain dip + ramp at every loop boundary. */
+  seamFade: boolean;
+}
+
+export const MUSIC_SPECS: Record<MusicTrackId, TrackSpec> = {
+  music_title: { file: 'music_title.ogg', loop: true, seamFade: false },
+  music_hub: { file: 'music_hub.ogg', loop: true, seamFade: false },
+  music_ch1_explore: { file: 'music_ch1_explore.ogg', loop: true, seamFade: false },
+  music_boss_bellwarden: { file: 'music_boss_bellwarden.ogg', loop: true, seamFade: true },
+  music_ch1_chapel: { file: 'music_ch1_chapel.ogg', loop: true, seamFade: true },
+  music_ch1_boss_p3: { file: 'music_ch1_boss_p3.ogg', loop: true, seamFade: false },
+  music_victory: { file: 'music_victory.ogg', loop: false, seamFade: false },
+};
+
+export const AMBIENT_SPECS: Record<AmbientTrackId, TrackSpec> = {
+  amb_hub_embers: { file: 'amb_hub_embers.ogg', loop: true, seamFade: false },
+  amb_ch1_wind: { file: 'amb_ch1_wind.ogg', loop: true, seamFade: false },
+  amb_ch1_chapel: { file: 'amb_ch1_chapel.ogg', loop: true, seamFade: false },
+};
+
+export type MusicScene =
+  | 'title'
+  | 'hub'
+  | 'proving'
+  | 'ch1-a'
+  | 'ch1-b'
+  | 'ch1-boss'
+  | 'ch1-boss-p3'
+  | 'victory';
+
+export interface MusicSceneDef {
+  music: MusicTrackId;
+  ambient: AmbientTrackId | null;
+}
+
+export const MUSIC_SCENES: Record<MusicScene, MusicSceneDef> = {
+  title: { music: 'music_title', ambient: null },
+  hub: { music: 'music_hub', ambient: 'amb_hub_embers' },
+  proving: { music: 'music_ch1_explore', ambient: null },
+  'ch1-a': { music: 'music_ch1_explore', ambient: 'amb_ch1_wind' },
+  'ch1-b': { music: 'music_ch1_chapel', ambient: 'amb_ch1_chapel' },
+  'ch1-boss': { music: 'music_boss_bellwarden', ambient: null },
+  'ch1-boss-p3': { music: 'music_ch1_boss_p3', ambient: null },
+  victory: { music: 'music_victory', ambient: null },
+};
+
+export interface MusicSceneInput {
+  phase: 'intro' | 'playing';
+  zoneId: string;
+  bossPhase: 1 | 2 | 3 | null;
+  /** True while the Chapter 1 settlement dialog is open. */
+  victoryOpen: boolean;
+}
+
+/** Map the current app state to the music scene (pure; used by App and unit tests). */
+export function musicSceneFor(input: MusicSceneInput): MusicScene {
+  if (input.phase !== 'playing') return 'title';
+  if (input.victoryOpen) return 'victory';
+  switch (input.zoneId) {
+    case 'hub':
+      return 'hub';
+    case 'ch1-a':
+      return 'ch1-a';
+    case 'ch1-b':
+      return 'ch1-b';
+    case 'ch1-boss':
+      return input.bossPhase === 3 ? 'ch1-boss-p3' : 'ch1-boss';
+    default:
+      return 'proving';
+  }
+}
+
+/** Tracks whose ambient layer is mixed slightly lower than the music layer. */
+export const AMBIENT_TRIM = 0.7;

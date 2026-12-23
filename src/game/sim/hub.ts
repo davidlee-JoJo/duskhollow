@@ -1,0 +1,435 @@
+import {
+  BOUNTIES,
+  CODEX_MONSTERS,
+  CODEX_STORY,
+  REFINE_MAX_LEVEL,
+  RESPEC_FREE_COUNT,
+  RESPEC_GOLD_STEP,
+  SHOP_BLUEPRINTS,
+  SHOP_RESTOCK_COST,
+  STASH_CAPACITY,
+  type BountyDef,
+  type BountyEventKind,
+  type BountyReward,
+  type CodexCategory,
+} from '../../content/hub';
+import {
+  respecBuild,
+  spentAttributePoints,
+  spentSkillPoints,
+  spentTalentPoints,
+  type BuildState,
+} from '../../content/build';
+import { EQUIP_SLOTS, LEGENDARIES, requireBase } from '../../content/items';
+import { Rng } from './math';
+import { buyPrice, generateItem, normalizeItem, type ItemInstance } from './items';
+import { addItemAuto, removeItem, type ProfileState } from './inventory';
+
+// ---------------------------------------------------------------------------
+// Zones & hub state (persisted in SaveData v4)
+// ---------------------------------------------------------------------------
+
+// D-5: chapter zones (ch1-a / ch1-b / ch1-boss) join the hub and the proving ground.
+export const ZONE_IDS = ['hub', 'proving', 'ch1-a', 'ch1-b', 'ch1-boss'] as const;
+export type ZoneId = (typeof ZONE_IDS)[number];
+
+/** Unknown / missing zone ids fall back to the hub (v3 saves migrate into Cinderhold). */
+export function normalizeZoneId(raw: unknown): ZoneId {
+  return typeof raw === 'string' && (ZONE_IDS as readonly string[]).includes(raw) ? (raw as ZoneId) : 'hub';
+}
+
+export interface BountyState {
+  /** Bounty currently handed out by Mara, or null when she has nothing pending. */
+  activeId: string | null;
+  progress: number;
+  completed: boolean;
+  /** Number of bounties turned in; drives the rotation to the next bounty. */
+  claimedCount: number;
+}
+
+export interface CodexState {
+  monsters: string[];
+  legendaries: string[];
+  story: string[];
+}
+
+export interface HubState {
+  stash: ItemInstance[];
+  codex: CodexState;
+  /** How many respecs Elowen has performed (first RESPEC_FREE_COUNT are free). */
+  respecUsed: number;
+  /** How many times Orrin's shelf has been restocked. */
+  shopRestock: number;
+  /** Offer ids already bought from the current shelf. */
+  shopPurchased: string[];
+  bounty: BountyState;
+}
+
+export function createDefaultHubState(): HubState {
+  return {
+    stash: [],
+    codex: { monsters: [], legendaries: [], story: [] },
+    respecUsed: 0,
+    shopRestock: 0,
+    shopPurchased: [],
+    bounty: { activeId: null, progress: 0, completed: false, claimedCount: 0 },
+  };
+}
+
+export type HubFailReason =
+  | 'gold'
+  | 'space'
+  | 'sold'
+  | 'notFound'
+  | 'maxLevel'
+  | 'material'
+  | 'stashFull'
+  | 'nothingToReset'
+  | 'alreadyActive'
+  | 'notComplete';
+
+export type HubResult<T = Record<string, never>> = ({ ok: true } & T) | { ok: false; reason: HubFailReason };
+
+function nonNegInt(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : fallback;
+}
+
+function pickKnownStrings(raw: unknown, known: ReadonlySet<string>): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry === 'string' && known.has(entry) && !out.includes(entry)) out.push(entry);
+  }
+  return out;
+}
+
+const MONSTER_IDS: ReadonlySet<string> = new Set(CODEX_MONSTERS.map((m) => m.id));
+const STORY_IDS: ReadonlySet<string> = new Set(CODEX_STORY.map((s) => s.id));
+const LEGENDARY_IDS: ReadonlySet<string> = new Set(LEGENDARIES.map((l) => l.id));
+
+/** Validate persisted hub data; drops unknown items / ids and clamps every counter. */
+export function normalizeHubState(raw: unknown): HubState {
+  const base = createDefaultHubState();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  const obj = raw as Record<string, unknown>;
+
+  const stash: ItemInstance[] = [];
+  if (Array.isArray(obj.stash)) {
+    const seen = new Set<string>();
+    for (const entry of obj.stash) {
+      if (stash.length >= STASH_CAPACITY) break;
+      const item = normalizeItem(entry);
+      if (!item || seen.has(item.uid)) continue;
+      seen.add(item.uid);
+      stash.push(item);
+    }
+  }
+
+  const rawCodex = obj.codex && typeof obj.codex === 'object' && !Array.isArray(obj.codex) ? (obj.codex as Record<string, unknown>) : {};
+  const codex: CodexState = {
+    monsters: pickKnownStrings(rawCodex.monsters, MONSTER_IDS),
+    legendaries: pickKnownStrings(rawCodex.legendaries, LEGENDARY_IDS),
+    story: pickKnownStrings(rawCodex.story, STORY_IDS),
+  };
+
+  const rawPurchased = Array.isArray(obj.shopPurchased) ? obj.shopPurchased : [];
+  const shopPurchased: string[] = [];
+  for (const entry of rawPurchased) {
+    if (typeof entry === 'string' && !shopPurchased.includes(entry)) shopPurchased.push(entry);
+    if (shopPurchased.length >= 64) break;
+  }
+
+  const rawBounty = obj.bounty && typeof obj.bounty === 'object' && !Array.isArray(obj.bounty) ? (obj.bounty as Record<string, unknown>) : {};
+  const claimedCount = nonNegInt(rawBounty.claimedCount, 0);
+  const activeDef = typeof rawBounty.activeId === 'string' ? BOUNTIES.find((b) => b.id === rawBounty.activeId) : undefined;
+  let bounty: BountyState;
+  if (activeDef) {
+    const progress = Math.min(activeDef.target, nonNegInt(rawBounty.progress, 0));
+    bounty = { activeId: activeDef.id, progress, completed: progress >= activeDef.target, claimedCount };
+  } else {
+    bounty = { activeId: null, progress: 0, completed: false, claimedCount };
+  }
+
+  return {
+    stash,
+    codex,
+    respecUsed: nonNegInt(obj.respecUsed, 0),
+    shopRestock: nonNegInt(obj.shopRestock, 0),
+    shopPurchased,
+    bounty,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Codex
+// ---------------------------------------------------------------------------
+
+export function isCodexDiscovered(hub: HubState, category: CodexCategory, id: string): boolean {
+  return hub.codex[category].includes(id);
+}
+
+/** Record a codex discovery; returns the same state object when already known. */
+export function discoverCodex(hub: HubState, category: CodexCategory, id: string): HubState {
+  const known: ReadonlySet<string> =
+    category === 'monsters' ? MONSTER_IDS : category === 'legendaries' ? LEGENDARY_IDS : STORY_IDS;
+  if (!known.has(id) || hub.codex[category].includes(id)) return hub;
+  return { ...hub, codex: { ...hub.codex, [category]: [...hub.codex[category], id] } };
+}
+
+/** Legendaries the character owns anywhere (bag, equipment or stash) count as discovered. */
+export function ownedLegendaryIds(profile: ProfileState, hub: HubState): string[] {
+  const out = new Set<string>(hub.codex.legendaries);
+  for (const placed of profile.inventory.items) {
+    if (placed.item.legendaryId) out.add(placed.item.legendaryId);
+  }
+  for (const slot of EQUIP_SLOTS) {
+    const item = profile.equipment[slot];
+    if (item?.legendaryId) out.add(item.legendaryId);
+  }
+  for (const item of hub.stash) {
+    if (item.legendaryId) out.add(item.legendaryId);
+  }
+  return LEGENDARIES.filter((l) => out.has(l.id)).map((l) => l.id);
+}
+
+// ---------------------------------------------------------------------------
+// Mara: bounties
+// ---------------------------------------------------------------------------
+
+export function currentBounty(hub: HubState): BountyDef | null {
+  if (!hub.bounty.activeId) return null;
+  return BOUNTIES.find((b) => b.id === hub.bounty.activeId) ?? null;
+}
+
+/** The bounty Mara will hand out next (rotates through BOUNTIES by claimedCount). */
+export function nextBounty(hub: HubState): BountyDef {
+  return BOUNTIES[hub.bounty.claimedCount % BOUNTIES.length] as BountyDef;
+}
+
+export function acceptBounty(hub: HubState): HubResult<{ hub: HubState; bounty: BountyDef }> {
+  if (hub.bounty.activeId !== null) return { ok: false, reason: 'alreadyActive' };
+  const bounty = nextBounty(hub);
+  return {
+    ok: true,
+    bounty,
+    hub: {
+      ...hub,
+      bounty: { ...hub.bounty, activeId: bounty.id, progress: 0, completed: false },
+    },
+  };
+}
+
+/** Advance the active bounty on a gameplay event (kill / wave / chest). */
+export function applyBountyEvent(hub: HubState, event: BountyEventKind): HubState {
+  const bounty = currentBounty(hub);
+  if (!bounty || bounty.event !== event || hub.bounty.completed) return hub;
+  const progress = Math.min(bounty.target, hub.bounty.progress + 1);
+  return {
+    ...hub,
+    bounty: { ...hub.bounty, progress, completed: progress >= bounty.target },
+  };
+}
+
+export function claimBounty(
+  hub: HubState,
+): HubResult<{ hub: HubState; bounty: BountyDef; reward: BountyReward }> {
+  const bounty = currentBounty(hub);
+  if (!bounty) return { ok: false, reason: 'notFound' };
+  if (!hub.bounty.completed) return { ok: false, reason: 'notComplete' };
+  return {
+    ok: true,
+    bounty,
+    reward: bounty.reward,
+    hub: {
+      ...hub,
+      bounty: { activeId: null, progress: 0, completed: false, claimedCount: hub.bounty.claimedCount + 1 },
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Orrin: shop stock, buying, selling & restocking
+// ---------------------------------------------------------------------------
+
+export interface ShopOffer {
+  /** Stable id (`<restock>-<shelfIndex>`). */
+  id: string;
+  index: number;
+  item: ItemInstance;
+  price: number;
+}
+
+function shopSeed(characterSeed: number, restock: number): number {
+  let h = (Math.floor(characterSeed) ^ 0x9e3779b9) >>> 0;
+  h = Math.imul(h ^ (restock + 0x85ebca6b), 0xc2b2ae35) >>> 0;
+  h ^= h >>> 13;
+  return h >>> 0;
+}
+
+/** Deterministic shelf for a character seed + restock counter. */
+export function rollShopStock(characterSeed: number, restock: number): ShopOffer[] {
+  const rng = new Rng(shopSeed(characterSeed, restock));
+  return SHOP_BLUEPRINTS.map((bp, index) => {
+    const rolled = generateItem(rng, bp.ilvl, { baseId: bp.baseId, rarity: bp.rarity });
+    // Purchased items keep this stable uid so a shelf entry can never be bought twice.
+    const item: ItemInstance = { ...rolled, uid: `shop_${restock}_${index}` };
+    return { id: `${restock}-${index}`, index, item, price: buyPrice(item) };
+  });
+}
+
+export function buyShopOffer(
+  profile: ProfileState,
+  hub: HubState,
+  offer: ShopOffer,
+): HubResult<{ profile: ProfileState; hub: HubState }> {
+  if (hub.shopPurchased.includes(offer.id)) return { ok: false, reason: 'sold' };
+  if (profile.gold < offer.price) return { ok: false, reason: 'gold' };
+  const inventory = addItemAuto(profile.inventory, offer.item);
+  if (!inventory) return { ok: false, reason: 'space' };
+  return {
+    ok: true,
+    profile: { ...profile, gold: profile.gold - offer.price, inventory },
+    hub: { ...hub, shopPurchased: [...hub.shopPurchased, offer.id] },
+  };
+}
+
+export function restockShop(profile: ProfileState, hub: HubState): HubResult<{ profile: ProfileState; hub: HubState }> {
+  if (profile.gold < SHOP_RESTOCK_COST) return { ok: false, reason: 'gold' };
+  return {
+    ok: true,
+    profile: { ...profile, gold: profile.gold - SHOP_RESTOCK_COST },
+    hub: { ...hub, shopRestock: hub.shopRestock + 1, shopPurchased: [] },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Orrin: refine (淬煉)
+// ---------------------------------------------------------------------------
+
+export interface RefineCost {
+  gold: number;
+  emberDust: number;
+}
+
+/** Cost to refine an item by +1, or null when it is already +5. */
+export function refineCost(item: ItemInstance): RefineCost | null {
+  if (item.upgradeLevel >= REFINE_MAX_LEVEL) return null;
+  const base = requireBase(item.baseId);
+  const next = item.upgradeLevel + 1;
+  return {
+    gold: Math.max(10, Math.round(base.price * (0.3 + 0.2 * next))),
+    emberDust: next,
+  };
+}
+
+function payRefine(profile: ProfileState, cost: RefineCost): ProfileState {
+  return {
+    ...profile,
+    gold: profile.gold - cost.gold,
+    materials: { ...profile.materials, emberDust: profile.materials.emberDust - cost.emberDust },
+  };
+}
+
+/** Refine an item in the bag or an equipped slot by +1 (never fails once paid). */
+export function refineItem(profile: ProfileState, uid: string): HubResult<{ profile: ProfileState; level: number }> {
+  const placed = profile.inventory.items.find((p) => p.item.uid === uid);
+  if (placed) {
+    const cost = refineCost(placed.item);
+    if (!cost) return { ok: false, reason: 'maxLevel' };
+    if (profile.gold < cost.gold) return { ok: false, reason: 'gold' };
+    if (profile.materials.emberDust < cost.emberDust) return { ok: false, reason: 'material' };
+    const upgraded: ItemInstance = { ...placed.item, upgradeLevel: placed.item.upgradeLevel + 1 };
+    const paid = payRefine(profile, cost);
+    return {
+      ok: true,
+      level: upgraded.upgradeLevel,
+      profile: {
+        ...paid,
+        inventory: {
+          ...paid.inventory,
+          items: paid.inventory.items.map((p) => (p.item.uid === uid ? { ...p, item: upgraded } : p)),
+        },
+      },
+    };
+  }
+  for (const slot of EQUIP_SLOTS) {
+    const item = profile.equipment[slot];
+    if (!item || item.uid !== uid) continue;
+    const cost = refineCost(item);
+    if (!cost) return { ok: false, reason: 'maxLevel' };
+    if (profile.gold < cost.gold) return { ok: false, reason: 'gold' };
+    if (profile.materials.emberDust < cost.emberDust) return { ok: false, reason: 'material' };
+    const upgraded: ItemInstance = { ...item, upgradeLevel: item.upgradeLevel + 1 };
+    const paid = payRefine(profile, cost);
+    return {
+      ok: true,
+      level: upgraded.upgradeLevel,
+      profile: { ...paid, equipment: { ...paid.equipment, [slot]: upgraded } },
+    };
+  }
+  return { ok: false, reason: 'notFound' };
+}
+
+// ---------------------------------------------------------------------------
+// Old Pell: stash deposit / withdraw
+// ---------------------------------------------------------------------------
+
+export function depositToStash(profile: ProfileState, hub: HubState, uid: string): HubResult<{ profile: ProfileState; hub: HubState }> {
+  const placed = profile.inventory.items.find((p) => p.item.uid === uid);
+  if (!placed) return { ok: false, reason: 'notFound' };
+  if (hub.stash.length >= STASH_CAPACITY) return { ok: false, reason: 'stashFull' };
+  return {
+    ok: true,
+    profile: { ...profile, inventory: removeItem(profile.inventory, uid) },
+    hub: { ...hub, stash: [...hub.stash, placed.item] },
+  };
+}
+
+export function withdrawFromStash(profile: ProfileState, hub: HubState, uid: string): HubResult<{ profile: ProfileState; hub: HubState }> {
+  const item = hub.stash.find((i) => i.uid === uid);
+  if (!item) return { ok: false, reason: 'notFound' };
+  const inventory = addItemAuto(profile.inventory, item);
+  if (!inventory) return { ok: false, reason: 'space' };
+  return {
+    ok: true,
+    profile: { ...profile, inventory },
+    hub: { ...hub, stash: hub.stash.filter((i) => i.uid !== uid) },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Sister Elowen: respec (first three free, then gold)
+// ---------------------------------------------------------------------------
+
+export function freeRespecsLeft(respecUsed: number): number {
+  return Math.max(0, RESPEC_FREE_COUNT - Math.max(0, respecUsed));
+}
+
+/** Gold cost of the next respec: 0 for the first three, then 50, 100, 150 … */
+export function respecGoldCost(respecUsed: number): number {
+  const used = Math.max(0, respecUsed);
+  if (used < RESPEC_FREE_COUNT) return 0;
+  return RESPEC_GOLD_STEP * (used - RESPEC_FREE_COUNT + 1);
+}
+
+export function hasRespecTarget(build: BuildState): boolean {
+  return spentSkillPoints(build) + spentTalentPoints(build) + spentAttributePoints(build) > 0;
+}
+
+export function respecAtElowen(
+  build: BuildState,
+  profile: ProfileState,
+  hub: HubState,
+): HubResult<{ build: BuildState; profile: ProfileState; hub: HubState; cost: number; free: boolean }> {
+  if (!hasRespecTarget(build)) return { ok: false, reason: 'nothingToReset' };
+  const cost = respecGoldCost(hub.respecUsed);
+  if (profile.gold < cost) return { ok: false, reason: 'gold' };
+  return {
+    ok: true,
+    cost,
+    free: cost === 0,
+    build: respecBuild(build),
+    profile: cost > 0 ? { ...profile, gold: profile.gold - cost } : profile,
+    hub: { ...hub, respecUsed: hub.respecUsed + 1 },
+  };
+}

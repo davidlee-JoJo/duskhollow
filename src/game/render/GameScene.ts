@@ -1,0 +1,3092 @@
+import Phaser from 'phaser';
+import { PLAYER } from '../../content/combat';
+import { SKILL_DEFS } from '../../content/skills';
+import type { BuildState } from '../../content/build';
+import { makeT, type LocaleKey } from '../../content/locales';
+import type { EquipSlot, Rarity } from '../../content/items';
+import type { ItemInstance } from '../sim/items';
+import { canAddItem } from '../sim/inventory';
+import { itemName, rarityLabel } from '../../app/format';
+import { bossArtUrl, mapArtUrl } from '../../app/assets';
+import {
+  addGoldAction,
+  addMaterialAction,
+  codexDiscoverAction,
+  completeChapterAction,
+  gainXpAction,
+  getGearStats,
+  getUiState,
+  pickupItemAction,
+  pushBanner,
+  pushSubtitleAction,
+  pushToast,
+  pulseHurt,
+  questEventAction,
+  recordBestWave,
+  setDead,
+  setHud,
+  setZoneAction,
+  type HudState,
+  type Settings,
+  type UiState,
+} from '../../app/store';
+import { registerGameBridge } from '../bridge';
+import { sfx, type SfxName } from '../audio/Sfx';
+import { audioDirector } from '../audio/AudioDirector';
+import { KeyboardInput } from '../input/KeyboardInput';
+import { GameSim } from '../sim/GameSim';
+import { Rng, clamp, type Vec2 } from '../sim/math';
+import { CHAPTER_ZONES, isChapterZoneId } from '../../content/chapter';
+import type { ZoneId } from '../sim/hub';
+import type {
+  BossPhase,
+  BufferedAction,
+  ControlScheme,
+  EnemyKind,
+  EnemyState,
+  FrameInput,
+  HitKind,
+  NoticeReason,
+  SimEvent,
+} from '../sim/types';
+import {
+  COLS,
+  ISO_CENTER,
+  ISO_HEIGHT,
+  ISO_WIDTH,
+  ROWS,
+  isoProject,
+  screenDirToGround,
+  screenToGround,
+} from '../shared/iso';
+import { ARENA_TEXTURE_KEY, createArenaCanvas } from './ArenaArt';
+import { drawEnemy, drawObstacle, drawPlayer, drawShadow } from './drawActors';
+import {
+  ACTOR_ATLASES,
+  atlasUrl,
+  classAtlas,
+  enemyAtlas,
+  enemyFrame,
+  playerFrame,
+  type ActorAtlasDef,
+} from './sprites';
+import { easeOutCubic, groundArcPoints, groundCircle, groundCrescent, groundSector, isoEllipseRadii, smoothstep } from './geo';
+import { C } from './palette';
+
+const FIXED_DT = 1 / 60;
+const HUD_INTERVAL = 0.08;
+const MAX_PARTICLES = 260;
+
+type G = Phaser.GameObjects.Graphics;
+
+type Fx =
+  | {
+      kind: 'slash';
+      pos: Vec2;
+      facing: Vec2;
+      radius: number;
+      arcRad: number;
+      age: number;
+      duration: number;
+      color: number;
+      color2: number;
+    }
+  | {
+      kind: 'enemySlash';
+      pos: Vec2;
+      facing: Vec2;
+      radius: number;
+      arcRad: number;
+      age: number;
+      duration: number;
+    }
+  | {
+      kind: 'ring';
+      pos: Vec2;
+      radius: number;
+      age: number;
+      duration: number;
+      color: number;
+      width: number;
+      fill: boolean;
+    }
+  | { kind: 'spawn'; pos: Vec2; age: number; duration: number }
+  | { kind: 'streak'; from: Vec2; dir: Vec2; distance: number; age: number; duration: number; color: number };
+
+interface Particle {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  color: number;
+  gravity: number;
+  drag: number;
+}
+
+interface Floater {
+  obj: Phaser.GameObjects.Text;
+  age: number;
+  life: number;
+  vx: number;
+}
+
+const RARITY_COLORS: Record<Rarity, number> = {
+  common: 0xc7d0da,
+  magic: 0x6ea8ff,
+  rare: 0xffc66b,
+  legendary: 0xff8a2a,
+  set: 0x7fd18b,
+};
+
+const MATERIAL_COLORS: Record<string, number> = {
+  emberDust: 0xffb24a,
+  shard: 0x86d7d2,
+  gloamResidue: 0xb08cff,
+  legendaryEssence: 0xffe08a,
+};
+
+const NOTICE_KEYS: Record<NoticeReason, LocaleKey> = {
+  noResource: 'toast.noResource',
+  cooldown: 'toast.cooldown',
+  noPotions: 'toast.noPotions',
+  locked: 'toast.locked',
+  dodgeNotReady: 'toast.dodgeNotReady',
+  noTarget: 'toast.noTarget',
+};
+
+/** Projectile / hazard colour by tone (Gloamhunter teal, Cinderweaver ember & frost). */
+const TONE_COLORS: Record<string, { core: number; glow: number; edge: number }> = {
+  bolt: { core: C.tealPale, glow: C.tealDeep, edge: C.teal },
+  pierce: { core: C.white, glow: C.tealDeep, edge: C.tealPale },
+  thorn: { core: C.thorn, glow: C.moss, edge: C.mossDark },
+  venom: { core: C.poison, glow: C.poisonDeep, edge: C.thorn },
+  ember: { core: C.amberPale, glow: C.amberDeep, edge: C.ember },
+};
+
+function fillPath(g: G, pts: Vec2[], color: number, alpha = 1): void {
+  if (pts.length === 0) return;
+  g.fillStyle(color, alpha);
+  g.beginPath();
+  g.moveTo(pts[0]!.x, pts[0]!.y);
+  for (let i = 1; i < pts.length; i += 1) g.lineTo(pts[i]!.x, pts[i]!.y);
+  g.closePath();
+  g.fillPath();
+}
+
+function strokeClosed(g: G, pts: Vec2[], color: number, width: number, alpha = 1): void {
+  if (pts.length === 0) return;
+  g.lineStyle(width, color, alpha);
+  g.beginPath();
+  g.moveTo(pts[0]!.x, pts[0]!.y);
+  for (let i = 1; i < pts.length; i += 1) g.lineTo(pts[i]!.x, pts[i]!.y);
+  g.closePath();
+  g.strokePath();
+}
+
+function strokeOpen(g: G, pts: Vec2[], color: number, width: number, alpha = 1): void {
+  if (pts.length === 0) return;
+  g.lineStyle(width, color, alpha);
+  g.beginPath();
+  g.moveTo(pts[0]!.x, pts[0]!.y);
+  for (let i = 1; i < pts.length; i += 1) g.lineTo(pts[i]!.x, pts[i]!.y);
+  g.strokePath();
+}
+
+/**
+ * Phaser presentation layer: owns the simulation, fixed-step accumulator,
+ * procedural drawing, input polling, camera, FX, and the bridge to React HUD.
+ */
+export class GameScene extends Phaser.Scene {
+  private sim!: GameSim;
+  /** D-5: zone the live simulation was built for ('proving' | 'ch1-a' | 'ch1-b' | 'ch1-boss'). */
+  private simZone: ZoneId = 'proving';
+  private readonly keys = new KeyboardInput();
+  private readonly fxRng = new Rng(0x5eed1234);
+
+  private arenaPlate!: Phaser.GameObjects.Image;
+  /** D-5: chapter map painting shown for ch1-a / ch1-boss (hidden for the proving ground / chapel). */
+  private backdrop: Phaser.GameObjects.Image | null = null;
+  /** D-5: darkening / chapel-tone overlay above the base plate. */
+  private zoneShade!: Phaser.GameObjects.Rectangle;
+  private lastFootstepStep = -999;
+  private footstepIndex = -1;
+  private lastSubtitleAt = -10;
+  private lastBossStrikeAt = -10;
+
+  private groundGfx!: G;
+  /** Above-actor world FX layer (slashes, projectiles, particles, loot) — depth 2000. */
+  private worldFxGfx!: G;
+  /** Pool of per-drawable Graphics so vector obstacles/actors keep y-sorting with sprite actors. */
+  private worldPool: G[] = [];
+  private readonly actorSprites = new Map<string, Phaser.GameObjects.Image>();
+  private readonly atlasesReady = new Set<string>();
+  private lastPlayerMovePhase = 0;
+  private topGfx!: G;
+  private readonly followTarget = { x: ISO_CENTER.x, y: ISO_CENTER.y };
+
+  private accumulator = 0;
+  private hitStop = 0;
+  private leftPressed = false;
+  private hudTimer = 0;
+  private visualTime = 0;
+  private burnEmberTimer = 0;
+  private lastBurnSfxTime = -1;
+  private lastSyncedBuild: BuildState | null = null;
+  private lastSyncedEquipment: Record<EquipSlot, ItemInstance | null> | null = null;
+
+  private fx: Fx[] = [];
+  private particles: Particle[] = [];
+  private floaters: Floater[] = [];
+
+  constructor() {
+    super('GameScene');
+  }
+
+  preload(): void {
+    // External Missing Art Pack actor atlases (transparent PNGs, 4×4 cells). Missing files degrade to vector actors.
+    for (const def of Object.values(ACTOR_ATLASES)) {
+      if (!this.textures.exists(def.key)) this.load.image(def.key, atlasUrl(def));
+    }
+    // D-5: chapter map plates (ch1-a / ch1-b mood backdrop / ch1-boss) and boss portraits.
+    for (const id of ['ch1-a', 'ch1-b', 'ch1-boss'] as const) {
+      const key = `chapter-map-${id}`;
+      if (!this.textures.exists(key)) this.load.image(key, mapArtUrl(id));
+    }
+    for (const phase of [1, 2, 3] as const) {
+      const key = `boss-p${phase}`;
+      if (!this.textures.exists(key)) this.load.image(key, bossArtUrl(phase));
+    }
+  }
+
+  /** Register one Phaser frame per atlas cell (row-major, frame name = row * cols + col). */
+  private registerAtlasFrames(): void {
+    for (const def of Object.values(ACTOR_ATLASES)) {
+      if (!this.textures.exists(def.key)) continue;
+      const tex = this.textures.get(def.key);
+      if (!tex.has('0')) {
+        for (let r = 0; r < def.rows; r += 1) {
+          for (let c = 0; c < def.cols; c += 1) {
+            tex.add(String(r * def.cols + c), 0, c * def.cell, r * def.cell, def.cell, def.cell);
+          }
+        }
+      }
+      this.atlasesReady.add(def.key);
+    }
+  }
+
+  private placeActorSprite(
+    id: string,
+    def: ActorAtlasDef,
+    frame: string,
+    x: number,
+    y: number,
+    depth: number,
+    alpha: number,
+    tint: number | null,
+    tintFill: number | null,
+  ): void {
+    let img = this.actorSprites.get(id);
+    if (!img) {
+      img = this.add.image(x, y, def.key, frame);
+      this.actorSprites.set(id, img);
+    } else if (img.texture.key !== def.key) {
+      img.setTexture(def.key, frame);
+    } else if (img.frame.name !== frame) {
+      img.setFrame(frame);
+    }
+    img.setOrigin(def.anchorX, def.anchorY);
+    img.setScale(def.display / def.cell);
+    img.setPosition(x, y);
+    img.setDepth(depth);
+    img.setAlpha(alpha);
+    img.setVisible(true);
+    if (tintFill !== null) {
+      img.setTint(tintFill).setTintMode(Phaser.TintModes.FILL);
+    } else if (tint !== null) {
+      img.setTint(tint).setTintMode(Phaser.TintModes.MULTIPLY);
+    } else if (img.isTinted) {
+      img.clearTint();
+    }
+  }
+
+  /** Map a zone to the simulation that should run for it (the DOM hub reuses the proving ground sim). */
+  private resolveSimZone(zone: ZoneId): ZoneId {
+    return zone === 'proving' || isChapterZoneId(zone) ? zone : 'proving';
+  }
+
+  /** Build a simulation for the requested zone (chapter zones get their arena, encounters and boss). */
+  private buildSim(ui: UiState, zone: ZoneId): GameSim {
+    const target = this.resolveSimZone(zone);
+    const sim = new GameSim({
+      zoneId: target,
+      build: ui.build,
+      difficulty: ui.character.difficulty,
+      pickupCheck: (item) => canAddItem(getUiState().profile.inventory, item),
+    });
+    sim.setBuild(ui.build, getGearStats());
+    return sim;
+  }
+
+  /** D-5: switch the backdrop / arena plate for the active zone. */
+  private applyZoneVisuals(zone: ZoneId): void {
+    if (!this.arenaPlate) return;
+    if (isChapterZoneId(zone)) {
+      const def = CHAPTER_ZONES[zone];
+      const mapKey = def.mapId ? `chapter-map-${def.mapId}` : null;
+      if (this.backdrop && mapKey && this.textures.exists(mapKey)) {
+        this.backdrop.setTexture(mapKey).setDisplaySize(ISO_WIDTH, ISO_HEIGHT).setVisible(true);
+        this.arenaPlate.setVisible(true).clearTint();
+        this.zoneShade.setFillStyle(def.shadeColor ?? 0x05070c, def.shade).setVisible(true);
+        return;
+      }
+      // Missing painting fallback: procedural plate + cold shade.
+      this.backdrop?.setVisible(false);
+      this.arenaPlate.setVisible(true).clearTint();
+      this.zoneShade.setFillStyle(def.shadeColor ?? def.tint ?? 0x0b1220, def.shade).setVisible(true);
+      return;
+    }
+    // Proving ground (and fallback)
+    this.backdrop?.setVisible(false);
+    this.arenaPlate.setVisible(true).clearTint();
+    this.zoneShade.setVisible(false);
+  }
+
+  /** Reset transient FX / tracking when the simulation is replaced. */
+  private resetRunState(): void {
+    this.fx = [];
+    this.particles = [];
+    this.destroyFloaters();
+    this.accumulator = 0;
+    this.hitStop = 0;
+    this.leftPressed = false;
+    this.hudTimer = 0;
+    this.burnEmberTimer = 0;
+    this.lastFootstepStep = -999;
+    this.footstepIndex = -1;
+    this.lastSubtitleAt = -10;
+    this.lastBossStrikeAt = -10;
+    this.keys.clearActions();
+    this.keys.setEnabled(false);
+  }
+
+  /**
+   * D-5: travel to another playable zone (ch1-a → ch1-b → ch1-boss, hub → proving, …).
+   * Rebuilds the simulation for the new zone and republishes the HUD.
+   */
+  private enterZone(zone: ZoneId): void {
+    const ui = getUiState();
+    const target = this.resolveSimZone(zone);
+    this.sim = this.buildSim(ui, target);
+    this.simZone = target;
+    this.lastSyncedBuild = ui.build;
+    this.lastSyncedEquipment = ui.profile.equipment;
+    this.resetRunState();
+    this.applyZoneVisuals(target);
+    this.snapCamera();
+    this.cameras.main.fadeIn(320, 7, 8, 12);
+    if (isChapterZoneId(target)) questEventAction('enterZone', target);
+    this.publishHud(true);
+  }
+
+  create(): void {
+    this.registerAtlasFrames();
+    const initialUi = getUiState();
+    this.simZone = this.resolveSimZone(initialUi.zoneId);
+    this.sim = this.buildSim(initialUi, initialUi.zoneId);
+    this.lastSyncedBuild = initialUi.build;
+    this.lastSyncedEquipment = initialUi.profile.equipment;
+
+    if (!this.textures.exists(ARENA_TEXTURE_KEY)) {
+      this.textures.addCanvas(ARENA_TEXTURE_KEY, createArenaCanvas());
+    }
+    this.arenaPlate = this.add.image(0, 0, ARENA_TEXTURE_KEY).setOrigin(0, 0).setDepth(-1000);
+    if (this.textures.exists('chapter-map-ch1-a')) {
+      this.backdrop = this.add.image(0, 0, 'chapter-map-ch1-a').setOrigin(0, 0).setDepth(-999).setVisible(false);
+    }
+    this.zoneShade = this.add.rectangle(0, 0, ISO_WIDTH, ISO_HEIGHT, 0x05070c, 0).setOrigin(0, 0).setDepth(-950).setVisible(false);
+    this.applyZoneVisuals(this.simZone);
+    if (isChapterZoneId(this.simZone)) questEventAction('enterZone', this.simZone);
+
+    this.groundGfx = this.add.graphics().setDepth(-500);
+    this.worldFxGfx = this.add.graphics().setDepth(2000);
+    this.topGfx = this.add.graphics().setDepth(3000);
+
+    const cam = this.cameras.main;
+    cam.setBackgroundColor('#07080c');
+    cam.setBounds(0, 0, ISO_WIDTH, ISO_HEIGHT);
+    this.applyZoom();
+    this.snapCamera();
+
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this);
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
+    registerGameBridge({ restartRun: () => this.restartRun(), restAtHub: () => this.restAtHub() });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.onShutdown, this);
+
+    if (import.meta.env.DEV) {
+      (window as unknown as { __duskhollow?: unknown }).__duskhollow = {
+        sim: () => this.sim,
+        state: () => getUiState(),
+        pointer: () => {
+          const p = this.input.activePointer;
+          return {
+            x: p.x,
+            y: p.y,
+            leftDown: p.leftButtonDown(),
+            rightDown: p.rightButtonDown(),
+            isDown: p.isDown,
+            buttons: p.buttons,
+            leftPressedFlag: this.leftPressed,
+            zoom: this.cameras.main.zoom,
+            scrollX: this.cameras.main.scrollX,
+            scrollY: this.cameras.main.scrollY,
+          };
+        },
+        screenOf: (gx: number, gy: number) => {
+          const iso = isoProject(gx, gy);
+          const cam = this.cameras.main;
+          const view = cam.worldView;
+          return { x: (iso.x - view.x) * cam.zoom, y: (iso.y - view.y) * cam.zoom };
+        },
+        // Dev-only: drive the scene loop manually when a background tab throttles rAF to 0 fps.
+        tick: (frames = 1, dtMs = 1000 / 60) => {
+          for (let i = 0; i < frames; i += 1) this.update(0, dtMs);
+          return {
+            zone: this.simZone,
+            simTime: this.sim.time,
+            wave: this.sim.wave,
+            waveState: this.sim.waveState,
+            enemies: this.sim.enemies.map((e) => ({ kind: e.kind, state: e.state, hp: Math.round(e.hp) })),
+            boss: this.sim.boss ? { phase: this.sim.boss.phase, zones: this.sim.boss.zones.length } : null,
+          };
+        },
+        // Dev-only: audio diagnostics (preload counts, failed files, active music scene).
+        audio: () => ({
+          sfxLoaded: sfx.loadedCount(),
+          sfxFailed: sfx.failedNames(),
+          musicScene: audioDirector.getScene(),
+          musicTracksLoaded: audioDirector.loadedTrackCount(),
+        }),
+      };
+    }
+
+    this.publishHud(true);
+  }
+
+  private onShutdown(): void {
+    this.input.off(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this);
+    this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
+    this.keys.dispose();
+    this.destroyFloaters();
+    registerGameBridge(null);
+  }
+
+  private onPointerDown(pointer: Phaser.Input.Pointer): void {
+    const ui = getUiState();
+    if (ui.phase !== 'playing' || ui.pauseOpen || ui.dead || ui.zoneId === 'hub') return;
+    if (pointer.button === 0) this.leftPressed = true;
+  }
+
+  /** D-4: Elowen's free town blessing — refill life, potions and dodge charges without touching the wave. */
+  private restAtHub(): void {
+    const p = this.sim.player;
+    if (p.dead) return;
+    p.hp = p.maxHp;
+    p.potions = PLAYER.potion.charges;
+    p.potionCooldown = 0;
+    p.dodgeCharges = PLAYER.dodge.charges;
+    p.dodgeRecharge = 0;
+    this.publishHud(true);
+  }
+
+  private onResize(): void {
+    this.applyZoom();
+  }
+
+  private applyZoom(): void {
+    const zoom = clamp(Math.min(this.scale.width / 1180, this.scale.height / 700), 1.02, 1.65);
+    const cam = this.cameras.main;
+    cam.setZoom(zoom);
+    // Keep the hero ~64 screen px above center so the HUD never covers them.
+    cam.setFollowOffset(0, -64 / zoom);
+  }
+
+  private snapCamera(): void {
+    const pos = isoProject(this.sim.player.pos.x, this.sim.player.pos.y);
+    this.followTarget.x = pos.x;
+    this.followTarget.y = pos.y;
+    const cam = this.cameras.main;
+    const zoom = cam.zoom;
+    cam.stopFollow();
+    cam.startFollow(this.followTarget, false, 0.14, 0.14);
+    cam.setFollowOffset(0, -64 / zoom);
+    cam.centerOn(pos.x, pos.y + 64 / zoom);
+  }
+
+  private restartRun(): void {
+    const ui = getUiState();
+    const target = this.resolveSimZone(ui.zoneId);
+    this.sim = this.buildSim(ui, target);
+    this.simZone = target;
+    this.lastSyncedBuild = ui.build;
+    this.lastSyncedEquipment = ui.profile.equipment;
+    this.resetRunState();
+    this.applyZoneVisuals(target);
+    this.snapCamera();
+    this.cameras.main.fadeIn(260, 7, 8, 12);
+    this.publishHud(true);
+  }
+
+  private destroyFloaters(): void {
+    for (const floater of this.floaters) floater.obj.destroy();
+    this.floaters = [];
+  }
+
+  // -------------------------------------------------------------------------
+  // Frame loop
+  // -------------------------------------------------------------------------
+
+  update(_time: number, delta: number): void {
+    const dt = Math.min(delta / 1000, 0.05) || 1 / 60;
+    this.visualTime += dt;
+
+    let ui = getUiState();
+    // D-5: react to zone transitions (hub → ch1-a, ch1-a → ch1-b, boss → hub, chapter → proving, …).
+    const wantedZone = this.resolveSimZone(ui.zoneId);
+    if (wantedZone !== this.simZone) {
+      this.enterZone(wantedZone);
+      ui = getUiState();
+    }
+    this.syncBuild(ui);
+    // In Cinderhold (zoneId === 'hub') the DOM hub covers the canvas: freeze simulation/FX without rebuilding the sim,
+    // so leaving the hub resumes the proving-ground run where it stopped. Elowen's blessing republishes the HUD.
+    const inHub = ui.zoneId === 'hub';
+    const active = ui.phase === 'playing' && !ui.pauseOpen && !ui.dead && !ui.buildOpen && !ui.inventoryOpen && !inHub;
+    const frozen = ui.phase !== 'playing' || ui.pauseOpen || ui.buildOpen || ui.inventoryOpen || inHub;
+
+    this.keys.setEnabled(active);
+
+    if (!frozen) {
+      if (active) {
+        this.tickSimulation(ui, dt);
+      } else {
+        this.leftPressed = false;
+      }
+      this.updateFx(dt);
+      this.updateFloaters(dt);
+      this.publishHud(false, dt);
+    } else {
+      this.leftPressed = false;
+    }
+
+    this.renderAll(getUiState());
+  }
+
+  /** Push loadout / variant / talent / equipment changes into the live simulation. */
+  private syncBuild(ui: UiState): void {
+    const gearChanged = ui.profile.equipment !== this.lastSyncedEquipment;
+    const buildChanged = ui.build !== this.lastSyncedBuild;
+    if (!gearChanged && !buildChanged) return;
+    this.lastSyncedBuild = ui.build;
+    this.lastSyncedEquipment = ui.profile.equipment;
+    this.sim.setBuild(ui.build, getGearStats());
+    this.publishHud(true);
+  }
+
+  private tickSimulation(ui: UiState, dt: number): void {
+    if (this.hitStop > 0) {
+      this.hitStop = Math.max(0, this.hitStop - dt);
+      return;
+    }
+
+    const base = this.buildInput(ui, [], this.leftPressed);
+    this.accumulator += dt;
+
+    let steps = 0;
+    let first = true;
+    while (this.accumulator >= FIXED_DT && steps < 4) {
+      const frame: FrameInput = first
+        ? { ...base, actions: this.keys.drainActions() }
+        : { ...base, actions: [], primaryPressed: false };
+      this.sim.step(FIXED_DT, frame);
+      this.accumulator -= FIXED_DT;
+      steps += 1;
+      first = false;
+      if (this.sim.player.dead) break;
+    }
+
+    if (steps > 0) {
+      this.leftPressed = false;
+      if (this.accumulator > FIXED_DT) this.accumulator = 0;
+      this.handleEvents();
+      this.updateFootsteps();
+    }
+  }
+
+  /** D-6: four-variant footstep cycle driven by the player's movePhase (never touches sim.rng). */
+  private updateFootsteps(): void {
+    const p = this.sim.player;
+    if (p.dead) return;
+    const step = Math.floor(p.movePhase / Math.PI);
+    const prev = this.lastFootstepStep;
+    if (step === prev) return;
+    this.lastFootstepStep = step;
+    if (prev === -999) return;
+    this.footstepIndex = (this.footstepIndex + 1) % 4;
+    // Sfx.play adds ±5% random pitch for footstep* samples.
+    sfx.play(`footstep${this.footstepIndex + 1}` as SfxName);
+  }
+
+  private buildInput(ui: UiState, actions: BufferedAction[], includePress: boolean): FrameInput {
+    const pointer = this.input.activePointer;
+    const wp = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    const ground = screenToGround(wp.x, wp.y);
+    const aim = { x: clamp(ground.x, 0.4, COLS - 0.4), y: clamp(ground.y, 0.4, ROWS - 0.4) };
+    const axes = this.keys.getScreenAxes();
+    const move = screenDirToGround(axes.x, axes.y);
+    const scheme: ControlScheme = ui.settings.controlScheme;
+
+    return {
+      scheme,
+      move,
+      aim,
+      primaryHeld: pointer.leftButtonDown(),
+      primaryPressed: includePress && this.leftPressed,
+      secondaryHeld: pointer.rightButtonDown(),
+      shiftHeld: this.keys.isShiftDown(),
+      actions,
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // HUD bridge
+  // -------------------------------------------------------------------------
+
+  private publishHud(force: boolean, dt = 0): void {
+    if (!force) {
+      this.hudTimer -= dt;
+      if (this.hudTimer > 0) return;
+    }
+    this.hudTimer = HUD_INTERVAL;
+
+    const ui = getUiState();
+    const sim = this.sim;
+    const p = sim.player;
+
+    const skills: HudState['skills'] = {};
+    for (const id of sim.kit.skillIds) {
+      const cost = sim.getSkillCost(id);
+      skills[id] = {
+        id,
+        cooldown: p.cooldowns[id] ?? 0,
+        cooldownTotal: sim.getSkillCooldownTotal(id),
+        cost,
+        affordable: p.resource >= cost,
+      };
+    }
+
+    const hud: HudState = {
+      hp: p.hp,
+      maxHp: p.maxHp,
+      resource: p.resource,
+      maxResource: p.maxResource,
+      potions: p.potions,
+      potionCooldown: p.potionCooldown,
+      potionCooldownTotal: PLAYER.potion.cooldown,
+      dodgeCharges: p.dodgeCharges,
+      dodgeMaxCharges: PLAYER.dodge.charges,
+      dodgeRecharge: p.dodgeRecharge,
+      dodgeRechargeTotal: sim.getDodgeRechargeTotal(),
+      wave: sim.wave,
+      waveState: sim.waveState,
+      waveTimer: Math.max(0, sim.waveTimer),
+      enemiesRemaining: sim.enemies.length,
+      kills: sim.kills,
+      bestWave: ui.hud.bestWave,
+      guardTimer: p.guardTimer,
+      unbrokenTimer: p.unbrokenTimer,
+      dead: p.dead,
+      controlScheme: ui.settings.controlScheme,
+      skills,
+      chapterZone: isChapterZoneId(sim.zoneId) ? sim.zoneId : null,
+      chapterWave: sim.wave,
+      chapterWavesTotal: sim.chapterWavesTotal,
+      chapterCleared: sim.encounterCleared,
+      boss: this.currentBossHud(),
+    };
+    setHud(hud);
+  }
+
+  /** D-5: live Bellwarden phase / HP for the DOM boss bar. */
+  private currentBossHud(): HudState['boss'] {
+    const boss = this.sim.getBossEnemy();
+    const rt = this.sim.boss;
+    if (!boss || !rt) return null;
+    return { phase: rt.phase, hp: Math.max(0, boss.hp), maxHp: boss.maxHp };
+  }
+
+  // -------------------------------------------------------------------------
+  // Simulation events → FX, audio, UI
+  // -------------------------------------------------------------------------
+
+  private handleEvents(): void {
+    const events = this.sim.drainEvents();
+    if (events.length === 0) return;
+
+    const settings = getUiState().settings;
+    let forceHud = false;
+
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'hit-enemy': {
+          this.onEnemyHitFx(ev, settings);
+          if (ev.killed) forceHud = true;
+          break;
+        }
+        case 'hit-player': {
+          const iso = isoProject(ev.pos.x, ev.pos.y);
+          if (settings.damageNumbers) {
+            this.addFloater(iso.x + this.fxRng.range(-6, 6), iso.y - 76, `-${ev.amount}`, ev.guarded ? '#ffc2b0' : '#ff7a7a', ev.heavy ? 28 : 23);
+          }
+          pulseHurt();
+          this.shake(ev.heavy ? 230 : 140, ev.heavy ? 0.014 : 0.0075);
+          if (ev.heavy) this.hitStop = Math.max(this.hitStop, 0.05);
+          sfx.play('hurt');
+          forceHud = true;
+          break;
+        }
+        case 'enemy-died': {
+          this.spawnAshBurst(ev.pos, ev.kind);
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.kind === 'knight' ? 1.25 : 0.85,
+            age: 0,
+            duration: 0.36,
+            color: ev.kind === 'knight' ? C.violet : C.violetDark,
+            width: 2.4,
+            fill: false,
+          });
+          sfx.play('enemyDie');
+          questEventAction('kill', ev.kind);
+          codexDiscoverAction('monsters', ev.kind);
+          forceHud = true;
+          break;
+        }
+        case 'xp-gain': {
+          const levels = gainXpAction(ev.amount);
+          if (settings.damageNumbers) {
+            const iso = isoProject(ev.pos.x, ev.pos.y);
+            const lift = ev.pos.y > 13 ? 58 : 96;
+            this.addFloater(iso.x + this.fxRng.range(-8, 8), iso.y - lift, `+${ev.amount} XP`, '#ffe08a', 14);
+          }
+          if (levels > 0) {
+            pushBanner('banner.levelUp', { level: getUiState().build.level });
+            sfx.play('levelUp');
+            const pos = { ...this.sim.player.pos };
+            this.fx.push({
+              kind: 'ring',
+              pos,
+              radius: 1.7,
+              age: 0,
+              duration: 0.62,
+              color: C.amberBright,
+              width: 5,
+              fill: true,
+            });
+            this.spawnHealMotes(pos, 12, C.amberBright);
+          }
+          forceHud = true;
+          break;
+        }
+        case 'player-died': {
+          setDead(true);
+          pulseHurt();
+          this.shake(420, 0.016);
+          sfx.play('death');
+          forceHud = true;
+          break;
+        }
+        case 'cast': {
+          const pos = { ...this.sim.player.pos };
+          const kit = this.sim.kit;
+          if (ev.skill === 'basic') {
+            if (kit.basic.kind === 'melee') {
+              this.fx.push({
+                kind: 'slash',
+                pos,
+                facing: { ...ev.facing },
+                radius: 2.1,
+                arcRad: 1.92,
+                age: 0,
+                duration: 0.2,
+                color: C.amberPale,
+                color2: C.steel,
+              });
+            } else {
+              // Ranged basic attack: a small muzzle ring; the bolt itself is drawn from sim.projectiles.
+              this.fx.push({
+                kind: 'ring',
+                pos,
+                radius: 0.6,
+                age: 0,
+                duration: 0.16,
+                color: kit.id === 'gloamhunter' ? C.teal : C.ember,
+                width: 2.4,
+                fill: false,
+              });
+            }
+            // D-6: the Gloamhunter's basic attack is the crossbow (arrowFire); melee keeps swing.
+            if (kit.basic.kind === 'projectile' && kit.id === 'gloamhunter') sfx.play('arrowFire');
+            else sfx.play('swing');
+          } else if (ev.skill === 'rivingArc') {
+            this.fx.push({
+              kind: 'slash',
+              pos,
+              facing: { ...ev.facing },
+              radius: 3.05,
+              arcRad: 2.16,
+              age: 0,
+              duration: 0.29,
+              color: C.amberBright,
+              color2: C.amberDeep,
+            });
+            this.spawnArcEmbers(pos, ev.facing, 2.7, 2.1, 12);
+            sfx.play('slash');
+          } else if (ev.skill === 'bulwarkAdvance') {
+            this.fx.push({
+              kind: 'streak',
+              from: pos,
+              dir: { ...ev.facing },
+              distance: SKILL_DEFS.bulwarkAdvance.distance,
+              age: 0,
+              duration: 0.32,
+              color: C.amberBright,
+            });
+            sfx.play('dodge');
+          } else if (ev.skill === 'oathfireBrand') {
+            this.fx.push({
+              kind: 'slash',
+              pos,
+              facing: { ...ev.facing },
+              radius: 3.4,
+              arcRad: 1.45,
+              age: 0,
+              duration: 0.24,
+              color: C.violetPale,
+              color2: C.gloam,
+            });
+            sfx.play('brand');
+          } else if (ev.skill === 'cinderSweep') {
+            this.fx.push({
+              kind: 'ring',
+              pos,
+              radius: 2.7,
+              age: 0,
+              duration: 0.4,
+              color: C.amberDeep,
+              width: 4,
+              fill: false,
+            });
+            sfx.play('sweep');
+          } else if (ev.skill === 'unbroken') {
+            this.spawnHealMotes(pos, 6, C.amberBright);
+            sfx.play('unbroken');
+          } else if (ev.skill === 'gravebreaker') {
+            this.fx.push({
+              kind: 'streak',
+              from: pos,
+              dir: { ...ev.facing },
+              distance: 1.2,
+              age: 0,
+              duration: 0.2,
+              color: C.amber,
+            });
+            this.spawnHealMotes(pos, 4, C.amberBright);
+            sfx.play('swing');
+          } else if (ev.skill === 'piercingShot') {
+            this.fx.push({
+              kind: 'streak',
+              from: pos,
+              dir: { ...ev.facing },
+              distance: 3.2,
+              age: 0,
+              duration: 0.2,
+              color: C.teal,
+            });
+            this.spawnToneMotes(pos, ev.facing, 8, [C.tealPale, C.teal, C.tealDeep]);
+            sfx.play('arrowFire');
+          } else if (ev.skill === 'fanOfThorns') {
+            this.fx.push({
+              kind: 'slash',
+              pos,
+              facing: { ...ev.facing },
+              radius: 1.9,
+              arcRad: 0.95,
+              age: 0,
+              duration: 0.2,
+              color: C.thorn,
+              color2: C.moss,
+            });
+            this.spawnArcEmbers(pos, ev.facing, 1.8, 0.95, 8, [C.thorn, C.teal, C.moss]);
+            sfx.play('arrowFire');
+          } else if (ev.skill === 'huntersMark') {
+            sfx.play('huntersMark');
+          } else if (ev.skill === 'smokeVeil') {
+            sfx.play('smokeVeil');
+          } else if (ev.skill === 'venomFlask') {
+            sfx.play('swing');
+          } else if (ev.skill === 'riftVolley') {
+            sfx.play('arrowFire');
+          } else if (ev.skill === 'kindle') {
+            sfx.play('kindleBurst');
+          } else if (ev.skill === 'frostveilNova') {
+            sfx.play('frostNova');
+          } else if (ev.skill === 'ashenWard') {
+            sfx.play('wardGain');
+          } else if (ev.skill === 'meteorSigil') {
+            sfx.play('meteorWarn');
+          } else if (ev.skill === 'gloamRift') {
+            sfx.play('gloamRift');
+          }
+          break;
+        }
+        case 'brand-apply': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: 0.8,
+            age: 0,
+            duration: 0.34,
+            color: C.violetPale,
+            width: 2.4,
+            fill: false,
+          });
+          break;
+        }
+        case 'brand-detonate': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius * 1.05,
+            age: 0,
+            duration: 0.42,
+            color: C.amberBright,
+            width: 5.5,
+            fill: true,
+          });
+          this.spawnImpactDebris(ev.pos, ev.radius * 0.7, [C.amberBright, C.violetPale, C.amberDeep, C.white]);
+          this.shake(170, 0.009);
+          this.hitStop = Math.max(this.hitStop, 0.045);
+          sfx.play('detonate');
+          break;
+        }
+        case 'cinder-sweep': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius * 1.04,
+            age: 0,
+            duration: 0.38,
+            color: C.amberDeep,
+            width: 5,
+            fill: true,
+          });
+          this.spawnArcEmbers(ev.pos, { x: 1, y: 0 }, ev.radius, Math.PI * 2, 18);
+          this.shake(110, 0.005);
+          break;
+        }
+        case 'unbroken': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius,
+            age: 0,
+            duration: 0.55,
+            color: C.amberBright,
+            width: 3.5,
+            fill: false,
+          });
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: 1.05,
+            age: 0,
+            duration: 0.42,
+            color: C.amberDeep,
+            width: 5,
+            fill: true,
+          });
+          this.spawnHealMotes(ev.pos, 10, C.amberBright);
+          this.shake(120, 0.006);
+          break;
+        }
+        case 'unbroken-counter': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius * 1.06,
+            age: 0,
+            duration: 0.36,
+            color: C.amberDeep,
+            width: 5,
+            fill: true,
+          });
+          this.spawnImpactDebris(ev.pos, ev.radius * 0.6, [C.amberBright, C.amberDeep, C.amberPale]);
+          sfx.play('counter');
+          break;
+        }
+        case 'talent-proc': {
+          if (ev.proc === 'thorns') {
+            this.fx.push({
+              kind: 'ring',
+              pos: { ...ev.pos },
+              radius: 2.3,
+              age: 0,
+              duration: 0.28,
+              color: C.amberPale,
+              width: 2,
+              fill: false,
+            });
+          } else if (ev.proc === 'lastStand') {
+            this.fx.push({
+              kind: 'ring',
+              pos: { ...ev.pos },
+              radius: 1.25,
+              age: 0,
+              duration: 0.5,
+              color: C.brassLight,
+              width: 6,
+              fill: true,
+            });
+            sfx.play('guard');
+          } else if (ev.proc === 'emberAvatar') {
+            this.fx.push({
+              kind: 'ring',
+              pos: { ...ev.pos },
+              radius: 2.2,
+              age: 0,
+              duration: 0.42,
+              color: C.amberDeep,
+              width: 4.5,
+              fill: true,
+            });
+            sfx.play('sweep');
+          } else if (ev.proc === 'burnSpread') {
+            this.fx.push({
+              kind: 'ring',
+              pos: { ...ev.pos },
+              radius: 1.6,
+              age: 0,
+              duration: 0.32,
+              color: C.amber,
+              width: 3,
+              fill: false,
+            });
+          } else if (ev.proc === 'bellRing') {
+            this.fx.push({
+              kind: 'ring',
+              pos: { ...ev.pos },
+              radius: 3.6,
+              age: 0,
+              duration: 0.62,
+              color: C.brassLight,
+              width: 6,
+              fill: true,
+            });
+            this.spawnImpactDebris(ev.pos, 2.4, [C.brassLight, C.amberPale, C.steel]);
+            this.shake(240, 0.014);
+            sfx.play('impact');
+          } else if (ev.proc === 'markEcho') {
+            this.fx.push({
+              kind: 'ring',
+              pos: { ...ev.pos },
+              radius: 1.8,
+              age: 0,
+              duration: 0.36,
+              color: C.teal,
+              width: 3.4,
+              fill: true,
+            });
+          } else if (ev.proc === 'poisonBurst') {
+            this.fx.push({
+              kind: 'ring',
+              pos: { ...ev.pos },
+              radius: 2.2,
+              age: 0,
+              duration: 0.42,
+              color: C.poison,
+              width: 3,
+              fill: true,
+            });
+            this.spawnImpactDebris(ev.pos, 1.2, [C.poison, C.poisonDeep, C.thorn]);
+          } else if (ev.proc === 'wardBurst') {
+            this.fx.push({
+              kind: 'ring',
+              pos: { ...ev.pos },
+              radius: 2.4,
+              age: 0,
+              duration: 0.44,
+              color: C.ember,
+              width: 5,
+              fill: true,
+            });
+            this.spawnImpactDebris(ev.pos, 1.6, [C.ember, C.amberBright, C.frost, C.smoke]);
+            this.shake(160, 0.009);
+            sfx.play('impact');
+          } else if (ev.proc === 'rebirth') {
+            this.fx.push({
+              kind: 'ring',
+              pos: { ...ev.pos },
+              radius: 1.5,
+              age: 0,
+              duration: 0.55,
+              color: C.ember,
+              width: 6,
+              fill: true,
+            });
+            this.spawnHealMotes(ev.pos, 12, C.ember);
+            sfx.play('guard');
+          } else if (ev.proc === 'smokeBurst') {
+            this.fx.push({
+              kind: 'ring',
+              pos: { ...ev.pos },
+              radius: 2.4,
+              age: 0,
+              duration: 0.36,
+              color: C.smoke,
+              width: 3.6,
+              fill: true,
+            });
+          }
+          break;
+        }
+        case 'impact': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius * 1.06,
+            age: 0,
+            duration: 0.56,
+            color: C.amberBright,
+            width: 8,
+            fill: true,
+          });
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius * 0.8,
+            age: 0,
+            duration: 0.4,
+            color: C.amberPale,
+            width: 3.5,
+            fill: false,
+          });
+          this.spawnImpactDebris(ev.pos, ev.radius);
+          this.shake(260, 0.017);
+          this.hitStop = Math.max(this.hitStop, 0.07);
+          sfx.play('impact');
+          break;
+        }
+        case 'loot-pickup': {
+          const locale = getUiState().settings.locale;
+          const t = makeT(locale);
+          if (ev.lootKind === 'gold') {
+            addGoldAction(ev.gold ?? 0);
+            sfx.play('coin');
+          } else if (ev.lootKind === 'material' && ev.material) {
+            addMaterialAction(ev.material, ev.amount ?? 0);
+            sfx.play('pickup');
+          } else if (ev.lootKind === 'item' && ev.item) {
+            if (pickupItemAction(ev.item)) {
+              if (ev.item.legendaryId) codexDiscoverAction('legendaries', ev.item.legendaryId);
+              pushToast(
+                'toast.itemPickup',
+                { rarity: rarityLabel(t, ev.item.rarity), name: itemName(t, ev.item) },
+                ev.item.rarity === 'common' ? 'info' : 'loot',
+              );
+              this.fx.push({
+                kind: 'ring',
+                pos: { ...ev.pos },
+                radius: ev.item.rarity === 'legendary' ? 1.7 : 1.0,
+                age: 0,
+                duration: 0.46,
+                color: ev.item.rarity === 'legendary' ? C.amberBright : C.amberPale,
+                width: 3,
+                fill: false,
+              });
+              sfx.play('pickup');
+            }
+          }
+          forceHud = true;
+          break;
+        }
+        case 'loot-full': {
+          pushToast('toast.inventoryFull', undefined, 'warn');
+          sfx.play('deny');
+          break;
+        }
+        case 'chest-open': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: 1.5,
+            age: 0,
+            duration: 0.5,
+            color: C.brassLight,
+            width: 4,
+            fill: true,
+          });
+          this.spawnHealMotes(ev.pos, 8, C.amberBright);
+          sfx.play('guard');
+          questEventAction('chest');
+          break;
+        }
+        case 'dodge': {
+          this.fx.push({
+            kind: 'streak',
+            from: { ...ev.pos },
+            dir: { ...ev.dir },
+            distance: PLAYER.dodge.distance,
+            age: 0,
+            duration: 0.28,
+            color: C.amberPale,
+          });
+          sfx.play('dodge');
+          break;
+        }
+        case 'potion': {
+          const iso = isoProject(this.sim.player.pos.x, this.sim.player.pos.y);
+          if (ev.amount > 0) this.addFloater(iso.x, iso.y - 88, `+${ev.amount}`, '#a8e6a3', 22);
+          this.spawnHealMotes(this.sim.player.pos, 8, C.heal);
+          sfx.play('potion');
+          forceHud = true;
+          break;
+        }
+        case 'guard': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...this.sim.player.pos },
+            radius: 0.95,
+            age: 0,
+            duration: 0.3,
+            color: C.amberBright,
+            width: 2.5,
+            fill: false,
+          });
+          sfx.play('guard');
+          break;
+        }
+        case 'spawn': {
+          this.fx.push({ kind: 'spawn', pos: { ...ev.pos }, age: 0, duration: Math.max(0.35, ev.delay + 0.2) });
+          break;
+        }
+        case 'wave-start': {
+          if (isChapterZoneId(this.sim.zoneId)) {
+            pushBanner('banner.chapterWave', { wave: ev.wave, total: Math.max(1, this.sim.chapterWavesTotal) });
+          } else {
+            pushBanner('banner.wave', { wave: ev.wave });
+          }
+          sfx.play('waveStart');
+          forceHud = true;
+          break;
+        }
+        case 'wave-clear': {
+          if (!isChapterZoneId(this.sim.zoneId)) {
+            recordBestWave(ev.wave);
+            pushBanner('banner.waveClear', { wave: ev.wave });
+          }
+          questEventAction('wave');
+          sfx.play('waveClear');
+          forceHud = true;
+          break;
+        }
+        case 'enemy-strike': {
+          if (ev.kind === 'knightSlam') {
+            this.fx.push({
+              kind: 'ring',
+              pos: { ...ev.pos },
+              radius: ev.radius * 1.04,
+              age: 0,
+              duration: 0.45,
+              color: C.danger,
+              width: 5.5,
+              fill: true,
+            });
+            this.spawnImpactDebris(ev.pos, ev.radius * 0.72, [C.danger, 0x6b3f3c, C.stoneLight, C.slatePale]);
+            this.shake(170, 0.01);
+            sfx.play('enemySlam');
+          } else {
+            this.fx.push({
+              kind: 'enemySlash',
+              pos: { ...ev.pos },
+              facing: { ...ev.facing },
+              radius: ev.radius,
+              arcRad: ev.arcRad,
+              age: 0,
+              duration: 0.24,
+            });
+            this.shake(70, 0.003);
+            if (ev.kind === 'briarSlash') sfx.play('briarhoundBite');
+            else if (ev.kind === 'shrikeCry') sfx.play('shrikeCry');
+            else sfx.play('enemySwing');
+          }
+          break;
+        }
+        case 'notice': {
+          const t = makeT(getUiState().settings.locale);
+          pushToast(NOTICE_KEYS[ev.reason], { resource: t(this.sim.kit.resource.nameKey) });
+          sfx.play('deny');
+          break;
+        }
+        // ------------------------------------------------------------ P2D FX
+        case 'projectile-burst': {
+          const tone = TONE_COLORS[ev.tone] ?? TONE_COLORS.bolt!;
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.projectile === 'venomFlask' ? 1.1 : 0.42,
+            age: 0,
+            duration: 0.2,
+            color: tone.edge,
+            width: 2.2,
+            fill: false,
+          });
+          this.spawnToneMotes(ev.pos, { x: 1, y: 0 }, 4, [tone.core, tone.edge]);
+          // D-6: projectile impact sounds — venom flask shatters, arrows thud (ember bolts use `hit`).
+          if (ev.projectile === 'venomFlask') sfx.play('venomFlask');
+          else if (ev.tone !== 'ember') sfx.play('arrowHit', { gain: 0.85 });
+          break;
+        }
+        case 'mark-apply': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: 0.85,
+            age: 0,
+            duration: 0.34,
+            color: C.teal,
+            width: 2.6,
+            fill: false,
+          });
+          break;
+        }
+        case 'mark-burst': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius * 1.05,
+            age: 0,
+            duration: 0.4,
+            color: C.tealPale,
+            width: 5,
+            fill: true,
+          });
+          this.spawnImpactDebris(ev.pos, ev.radius * 0.6, [C.teal, C.tealPale, C.brassLight, C.white]);
+          this.shake(140, 0.008);
+          sfx.play('detonate');
+          break;
+        }
+        case 'venom-cloud': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius,
+            age: 0,
+            duration: 0.42,
+            color: C.poison,
+            width: 3.2,
+            fill: true,
+          });
+          this.spawnImpactDebris(ev.pos, ev.radius * 0.6, [C.poison, C.poisonDeep, C.thorn, C.teal]);
+          sfx.play('impact');
+          break;
+        }
+        case 'smoke-cloud': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius,
+            age: 0,
+            duration: 0.5,
+            color: C.smoke,
+            width: 4,
+            fill: true,
+          });
+          this.spawnImpactDebris(ev.pos, ev.radius * 0.7, [C.smoke, C.steelDark, C.tealDeep, C.slatePale]);
+          break;
+        }
+        case 'stealth-break': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius,
+            age: 0,
+            duration: 0.34,
+            color: C.tealPale,
+            width: 3,
+            fill: false,
+          });
+          if (ev.stun > 0) {
+            this.spawnImpactDebris(ev.pos, ev.radius * 0.6, [C.smoke, C.teal, C.tealPale]);
+            this.shake(120, 0.006);
+          }
+          break;
+        }
+        case 'frost-nova': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius * 1.03,
+            age: 0,
+            duration: 0.46,
+            color: C.frost,
+            width: 5.5,
+            fill: true,
+          });
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius * 0.7,
+            age: 0,
+            duration: 0.34,
+            color: C.frostPale,
+            width: 2.6,
+            fill: false,
+          });
+          this.spawnImpactDebris(ev.pos, ev.radius * 0.7, [C.frost, C.frostPale, C.frostDeep, C.white]);
+          this.shake(130, 0.007);
+          // frostNova SFX plays on the cast event; no second sweep here.
+          break;
+        }
+        case 'kindle-burst': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius * 1.04,
+            age: 0,
+            duration: 0.4,
+            color: C.ember,
+            width: 5.5,
+            fill: ev.targets > 0,
+          });
+          if (ev.targets > 0) {
+            this.spawnImpactDebris(ev.pos, ev.radius * 0.65, [C.ember, C.amberBright, C.amberDeep, C.frostPale]);
+            this.spawnArcEmbers(ev.pos, { x: 1, y: 0 }, ev.radius, Math.PI * 2, 12 + ev.targets * 4);
+            this.shake(150, 0.008);
+            sfx.play('detonate');
+          }
+          break;
+        }
+        case 'ward-gain': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: 1.25,
+            age: 0,
+            duration: 0.42,
+            color: C.frost,
+            width: 4,
+            fill: true,
+          });
+          this.spawnHealMotes(ev.pos, 8, C.frostPale);
+          // wardGain SFX plays on the cast event.
+          forceHud = true;
+          break;
+        }
+        case 'ward-end': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.burst ? ev.radius * 1.04 : 1.2,
+            age: 0,
+            duration: ev.burst ? 0.46 : 0.28,
+            color: ev.burst ? C.ember : C.frost,
+            width: ev.burst ? 5.5 : 2.6,
+            fill: ev.burst,
+          });
+          if (ev.burst) {
+            this.spawnImpactDebris(ev.pos, ev.radius * 0.65, [C.ember, C.amberPale, C.frost, C.smoke]);
+            this.shake(160, 0.009);
+            sfx.play('impact');
+          }
+          forceHud = true;
+          break;
+        }
+        case 'meteor-sigil': {
+          // meteorWarn SFX plays on the cast event.
+          break;
+        }
+        case 'rift-open': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius,
+            age: 0,
+            duration: 0.55,
+            color: C.violet,
+            width: 4.5,
+            fill: true,
+          });
+          this.spawnImpactDebris(ev.pos, ev.radius * 0.5, [C.violet, C.violetPale, C.gloam, C.ember]);
+          // gloamRift SFX plays on the cast event.
+          break;
+        }
+        case 'volley-wave': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius * (0.84 + 0.04 * ev.wave),
+            age: 0,
+            duration: 0.32,
+            color: C.teal,
+            width: 3.2,
+            fill: true,
+          });
+          this.spawnImpactDebris(ev.pos, ev.radius * 0.6, [C.teal, C.tealPale, C.steel, C.moss]);
+          this.shake(70, 0.004);
+          sfx.play('hitHeavy');
+          break;
+        }
+        // ------------------------------------------------------------ D-5 chapter & boss
+        case 'meteor-impact': {
+          sfx.play('meteorImpact');
+          this.shake(260, 0.016);
+          break;
+        }
+        case 'zone-clear': {
+          const locale = getUiState().settings.locale;
+          const t = makeT(locale);
+          const zoneName = isChapterZoneId(ev.zone) ? t(CHAPTER_ZONES[ev.zone].nameKey) : ev.zone;
+          pushBanner('banner.zoneClear', { name: zoneName });
+          forceHud = true;
+          const nextZone = ev.next as ZoneId | null;
+          if (nextZone) {
+            // Let the zone-clear banner breathe (1.7 s wall-clock, independent of Phaser's rAF clock),
+            // then advance to the next chapter zone; the next GameScene frame rebuilds the sim.
+            window.setTimeout(() => {
+              const cur = getUiState();
+              if (cur.phase === 'playing' && cur.zoneId === ev.zone) setZoneAction(nextZone);
+            }, 1700);
+          }
+          break;
+        }
+        case 'boss-telegraph': {
+          const subtitleKey: LocaleKey =
+            ev.attack === 'slam'
+              ? 'subtitle.boss.slam'
+              : ev.attack === 'volley'
+                ? 'subtitle.boss.volley'
+                : ev.attack === 'nova'
+                  ? 'subtitle.boss.nova'
+                  : 'subtitle.boss.toll';
+          pushSubtitleAction(subtitleKey);
+          if (ev.attack === 'toll') {
+            if (this.visualTime - this.lastBossStrikeAt > 0.35) {
+              this.lastBossStrikeAt = this.visualTime;
+              sfx.play('bellToll', { gain: 0.55 });
+            }
+          } else if (this.visualTime - this.lastSubtitleAt > 0.25) {
+            this.lastSubtitleAt = this.visualTime;
+            sfx.play('bellWarning');
+          }
+          forceHud = true;
+          break;
+        }
+        case 'boss-phase': {
+          sfx.play('bossPhase');
+          pushSubtitleAction(ev.phase === 2 ? 'subtitle.boss.phase2' : 'subtitle.boss.phase3');
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: 3.2,
+            age: 0,
+            duration: 0.62,
+            color: C.violetPale,
+            width: 6,
+            fill: true,
+          });
+          this.spawnImpactDebris(ev.pos, 2.4, [C.violet, C.violetPale, C.brassLight, C.ember]);
+          this.shake(280, 0.016);
+          this.lastBossStrikeAt = this.visualTime;
+          forceHud = true;
+          break;
+        }
+        case 'boss-strike': {
+          const isToll = ev.attack === 'toll';
+          const color = isToll ? C.frost : ev.attack === 'nova' ? C.violetPale : C.danger;
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius * (isToll ? 1.0 : 1.05),
+            age: 0,
+            duration: isToll ? 0.42 : 0.5,
+            color,
+            width: isToll ? 4 : 6,
+            fill: true,
+          });
+          this.spawnImpactDebris(
+            ev.pos,
+            ev.radius * (isToll ? 0.45 : 0.62),
+            isToll ? [C.frost, C.frostPale, C.brassLight] : [C.danger, 0x6b3f3c, C.stoneLight, C.amberPale],
+          );
+          if (!isToll) {
+            const strong = ev.attack === 'nova' || ev.attack === 'slam';
+            this.shake(strong ? 240 : 120, strong ? 0.016 : 0.008);
+            if (strong) this.hitStop = Math.max(this.hitStop, 0.05);
+          }
+          if (this.visualTime - this.lastBossStrikeAt > 0.12) {
+            this.lastBossStrikeAt = this.visualTime;
+            if (isToll) sfx.play('bellToll', { gain: 0.8 });
+            else sfx.play('bossSlam', { gain: ev.attack === 'volley' ? 0.85 : 1 });
+          }
+          break;
+        }
+        case 'boss-defeated': {
+          sfx.play('bellToll');
+          questEventAction('bossKill', 'bellwarden');
+          completeChapterAction();
+          pushBanner('banner.chapterComplete');
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: 4.5,
+            age: 0,
+            duration: 0.9,
+            color: C.amberBright,
+            width: 7,
+            fill: true,
+          });
+          this.shake(420, 0.02);
+          forceHud = true;
+          break;
+        }
+        default:
+          break;
+      }
+    }
+
+    if (forceHud) {
+      this.publishHud(true);
+    }
+  }
+
+  private onEnemyHitFx(
+    ev: Extract<SimEvent, { type: 'hit-enemy' }>,
+    settings: Settings,
+  ): void {
+    const iso = isoProject(ev.pos.x, ev.pos.y);
+    const lift = ev.enemyKind === 'knight' ? 128 : 82;
+    let color = '#ffd58a';
+    let size = 20;
+    switch (ev.kind) {
+      case 'burn':
+        color = '#ffb160';
+        size = 15;
+        break;
+      case 'rivingArc':
+        color = '#ffd27a';
+        size = 22;
+        break;
+      case 'oathfireBrand':
+        color = '#d8b8ff';
+        size = 16;
+        break;
+      case 'cinderSweep':
+      case 'thorns':
+        color = '#ffb160';
+        size = ev.kind === 'thorns' ? 15 : 22;
+        break;
+      case 'unbrokenCounter':
+        color = '#ffcf8a';
+        size = 20;
+        break;
+      case 'gravebreaker':
+        color = '#fff0c8';
+        size = 28;
+        break;
+      case 'brandDetonate':
+        color = '#ffe08a';
+        size = 27;
+        break;
+      case 'talentNova':
+        color = '#ffe4b0';
+        size = 20;
+        break;
+      case 'piercingShot':
+        color = '#b8f2e6';
+        size = 24;
+        break;
+      case 'fanOfThorns':
+        color = '#c8e39a';
+        size = 18;
+        break;
+      case 'huntersMark':
+        color = '#9fe8d8';
+        size = 15;
+        break;
+      case 'venomFlask':
+        color = '#b8f28a';
+        size = 20;
+        break;
+      case 'riftVolley':
+        color = '#b8f2e6';
+        size = 20;
+        break;
+      case 'markExplode':
+        color = '#d6fff6';
+        size = 26;
+        break;
+      case 'poison':
+        color = '#9be36a';
+        size = 14;
+        break;
+      case 'kindle':
+        color = '#ffb36b';
+        size = 25;
+        break;
+      case 'frostveilNova':
+        color = '#aee3ff';
+        size = 21;
+        break;
+      case 'ashenWard':
+        color = '#ffc98a';
+        size = 15;
+        break;
+      case 'meteorSigil':
+        color = '#fff0c8';
+        size = 30;
+        break;
+      case 'gloamRift':
+        color = '#d3b9ff';
+        size = 17;
+        break;
+      default:
+        break;
+    }
+    if (ev.heavy && ev.kind !== 'burn' && ev.kind !== 'brandDetonate' && !ev.crit) size += 2;
+    if (ev.crit) {
+      color = '#fff3c4';
+      size += 4;
+    }
+    const text = ev.crit ? `${ev.amount}!` : String(ev.amount);
+
+    if (settings.damageNumbers) {
+      this.addFloater(iso.x + this.fxRng.range(-13, 13), iso.y - lift + this.fxRng.range(-8, 6), text, color, size);
+    }
+
+    this.spawnHitSparks(ev.pos, ev.kind, ev.heavy);
+
+    if (ev.kind === 'gravebreaker' || ev.kind === 'brandDetonate' || ev.kind === 'meteorSigil' || ev.kind === 'markExplode') {
+      this.hitStop = Math.max(this.hitStop, 0.045);
+      sfx.play('hitHeavy');
+    } else if (
+      ev.kind === 'rivingArc' ||
+      ev.kind === 'bulwark' ||
+      ev.kind === 'cinderSweep' ||
+      ev.kind === 'piercingShot' ||
+      ev.kind === 'riftVolley' ||
+      ev.kind === 'kindle' ||
+      ev.kind === 'venomFlask'
+    ) {
+      this.hitStop = Math.max(this.hitStop, 0.032);
+      this.shake(90, 0.0035);
+      // D-6: arrow hits use the dedicated arrowHit sample; melee / spell impacts keep hitHeavy.
+      if (ev.kind === 'piercingShot') sfx.play('arrowHit');
+      else sfx.play('hitHeavy');
+    } else if (ev.kind === 'basic' || ev.kind === 'fanOfThorns' || ev.kind === 'frostveilNova') {
+      this.hitStop = Math.max(this.hitStop, 0.024);
+      this.shake(55, 0.002);
+      if (ev.kind === 'fanOfThorns' || (ev.kind === 'basic' && this.sim.kit.id === 'gloamhunter')) sfx.play('arrowHit');
+      else sfx.play('hit');
+    } else if (ev.kind === 'unbrokenCounter' || ev.kind === 'talentNova' || ev.kind === 'huntersMark') {
+      sfx.play('hit');
+    } else if (
+      ev.kind === 'burn' ||
+      ev.kind === 'thorns' ||
+      ev.kind === 'poison' ||
+      ev.kind === 'ashenWard' ||
+      ev.kind === 'gloamRift'
+    ) {
+      // DoT ticks can hit several enemies on the same frame; avoid stacking SFX.
+      if (this.visualTime - this.lastBurnSfxTime > 0.09) {
+        this.lastBurnSfxTime = this.visualTime;
+        sfx.play('burnHit');
+      }
+    } else if (ev.kind === 'oathfireBrand') {
+      sfx.play('hit');
+    }
+  }
+
+  /** D-5: place / animate the Bellwarden's phase portrait (boss-p1..p3, 640 px transparent PNG). */
+  private placeBossSprite(
+    id: string,
+    texKey: string,
+    x: number,
+    y: number,
+    depth: number,
+    e: EnemyState,
+    time: number,
+  ): void {
+    let img = this.actorSprites.get(id);
+    if (!img) {
+      img = this.add.image(x, y, texKey);
+      this.actorSprites.set(id, img);
+    }
+    if (img.texture.key !== texKey) img.setTexture(texKey);
+    const display = 214;
+    const src = this.textures.get(texKey).getSourceImage() as { width?: number } | undefined;
+    const natural = Math.max(1, src?.width ?? 640);
+    const bob = e.state === 'chase' ? Math.sin(time * 2.4) * 2.2 : Math.sin(time * 5.2) * 1.2;
+    const windupShake =
+      e.state === 'windup' ? Math.sin(time * 36) * 2.4 : e.state === 'recover' ? Math.sin(time * 26) * 1.2 : 0;
+    img.setOrigin(0.5, 0.94).setScale(display / natural).setDepth(depth).setVisible(true).setAlpha(1);
+    img.setPosition(x + windupShake, y + 10 + bob);
+    if (e.hitFlash > 0) img.setTint(0xffe6d0).setTintMode(Phaser.TintModes.FILL);
+    else if (e.frozenTimer > 0) img.setTint(0xa8dcff).setTintMode(Phaser.TintModes.MULTIPLY);
+    else if (e.state === 'stunned') img.setTint(0xc9b6ff).setTintMode(Phaser.TintModes.MULTIPLY);
+    else if (img.isTinted) img.clearTint();
+  }
+
+  private shake(durationMs: number, intensity: number): void {
+    if (!getUiState().settings.screenShake) return;
+    this.cameras.main.shake(durationMs, intensity, true);
+  }
+
+  // -------------------------------------------------------------------------
+  // FX spawning
+  // -------------------------------------------------------------------------
+
+  private addFloater(x: number, y: number, text: string, color: string, fontSize: number): void {
+    if (this.floaters.length > 48) {
+      const oldest = this.floaters.shift();
+      oldest?.obj.destroy();
+    }
+    const obj = this.add
+      .text(x, y, text, {
+        fontFamily: '"Georgia", "Times New Roman", serif',
+        fontSize: `${fontSize}px`,
+        fontStyle: 'bold',
+        color,
+        stroke: '#120c09',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(3000 + this.floaters.length);
+    this.floaters.push({ obj, age: 0, life: 0.72, vx: this.fxRng.range(-14, 14) });
+  }
+
+  private addParticle(p: Particle): void {
+    if (this.particles.length >= MAX_PARTICLES) this.particles.shift();
+    this.particles.push(p);
+  }
+
+  private spawnHitSparks(pos: Vec2, kind: HitKind, heavy: boolean): void {
+    const palette: number[] = [];
+    let count = 8;
+    let speed = 2.6;
+
+    switch (kind) {
+      case 'basic':
+        palette.push(C.amberPale, C.amberBright, C.steel);
+        count = 8;
+        break;
+      case 'rivingArc':
+      case 'cinderSweep':
+        palette.push(C.amberBright, C.amberDeep, C.amberPale, 0xffe9b0);
+        count = 13;
+        speed = 3.2;
+        break;
+      case 'bulwark':
+        palette.push(C.amberBright, C.steel, C.amberPale);
+        count = 10;
+        speed = 3.0;
+        break;
+      case 'gravebreaker':
+      case 'brandDetonate':
+        palette.push(C.amberPale, C.white, C.amberBright, C.amberDeep);
+        count = 18;
+        speed = 4.0;
+        break;
+      case 'oathfireBrand':
+        palette.push(C.violetPale, C.violet, C.amberPale);
+        count = 10;
+        speed = 2.4;
+        break;
+      case 'unbrokenCounter':
+        palette.push(C.amberDeep, C.amberBright, C.amberPale);
+        count = 12;
+        speed = 3.4;
+        break;
+      case 'talentNova':
+        palette.push(C.amberBright, C.amberPale, C.brassLight);
+        count = 10;
+        speed = 3.0;
+        break;
+      case 'thorns':
+      case 'burn':
+        palette.push(C.amber, C.amberDeep, C.amberBright);
+        count = 3;
+        speed = 1.3;
+        break;
+      case 'piercingShot':
+      case 'riftVolley':
+        palette.push(C.tealPale, C.teal, C.tealDeep, C.white);
+        count = 12;
+        speed = 3.2;
+        break;
+      case 'fanOfThorns':
+        palette.push(C.thorn, C.moss, C.teal, C.mossDark);
+        count = 7;
+        speed = 2.2;
+        break;
+      case 'huntersMark':
+        palette.push(C.tealPale, C.teal, C.brassLight);
+        count = 8;
+        speed = 2.4;
+        break;
+      case 'venomFlask':
+        palette.push(C.poison, C.poisonDeep, C.thorn, C.teal);
+        count = 12;
+        speed = 2.8;
+        break;
+      case 'markExplode':
+        palette.push(C.tealPale, C.white, C.teal, C.brassLight);
+        count = 16;
+        speed = 3.8;
+        break;
+      case 'poison':
+        palette.push(C.poison, C.poisonDeep, C.thorn);
+        count = 3;
+        speed = 1.2;
+        break;
+      case 'kindle':
+        palette.push(C.ember, C.amberBright, C.amberDeep, C.frostPale);
+        count = 15;
+        speed = 3.6;
+        break;
+      case 'frostveilNova':
+        palette.push(C.frost, C.frostPale, C.frostDeep, C.white);
+        count = 10;
+        speed = 2.6;
+        break;
+      case 'ashenWard':
+        palette.push(C.ember, C.amber, C.smoke);
+        count = 4;
+        speed = 1.4;
+        break;
+      case 'meteorSigil':
+        palette.push(C.amberPale, C.white, C.ember, C.amberDeep);
+        count = 20;
+        speed = 4.2;
+        break;
+      case 'gloamRift':
+        palette.push(C.violetPale, C.violet, C.gloam);
+        count = 4;
+        speed = 1.4;
+        break;
+    }
+    if (heavy && kind !== 'burn') count += 4;
+
+    for (let i = 0; i < count; i += 1) {
+      const angle = this.fxRng.range(0, Math.PI * 2);
+      const sp = this.fxRng.range(speed * 0.35, speed);
+      const life = this.fxRng.range(0.24, heavy ? 0.55 : 0.42);
+      this.addParticle({
+        x: pos.x + this.fxRng.range(-0.15, 0.15),
+        y: pos.y + this.fxRng.range(-0.15, 0.15),
+        z: this.fxRng.range(28, 52),
+        vx: Math.cos(angle) * sp,
+        vy: Math.sin(angle) * sp,
+        vz: this.fxRng.range(60, heavy ? 250 : 170),
+        life,
+        maxLife: life,
+        size: this.fxRng.range(1.8, heavy ? 4.4 : 3.4),
+        color: this.fxRng.pick(palette),
+        gravity: 420,
+        drag: 2.4,
+      });
+    }
+  }
+
+  private spawnAshBurst(pos: Vec2, kind: EnemyKind): void {
+    const palette = kind === 'knight' ? [C.violet, C.violetDark, C.slatePale, C.stoneLight, C.iron] : [C.violet, C.clothLight, C.violetDark, C.slate, C.bone];
+    for (let i = 0; i < 16; i += 1) {
+      const angle = this.fxRng.range(0, Math.PI * 2);
+      const sp = this.fxRng.range(0.5, 2.0) * (kind === 'knight' ? 1.25 : 1);
+      const life = this.fxRng.range(0.45, 0.95);
+      this.addParticle({
+        x: pos.x + this.fxRng.range(-0.2, 0.2),
+        y: pos.y + this.fxRng.range(-0.2, 0.2),
+        z: this.fxRng.range(8, kind === 'knight' ? 80 : 52),
+        vx: Math.cos(angle) * sp,
+        vy: Math.sin(angle) * sp,
+        vz: this.fxRng.range(20, 95),
+        life,
+        maxLife: life,
+        size: this.fxRng.range(2.2, kind === 'knight' ? 5.4 : 4.4),
+        color: this.fxRng.pick(palette),
+        gravity: 150,
+        drag: 1.9,
+      });
+    }
+    // A couple of dying embers.
+    for (let i = 0; i < 4; i += 1) {
+      const life = this.fxRng.range(0.5, 0.9);
+      this.addParticle({
+        x: pos.x + this.fxRng.range(-0.1, 0.1),
+        y: pos.y + this.fxRng.range(-0.1, 0.1),
+        z: this.fxRng.range(35, 70),
+        vx: this.fxRng.range(-0.6, 0.6),
+        vy: this.fxRng.range(-0.6, 0.6),
+        vz: this.fxRng.range(50, 120),
+        life,
+        maxLife: life,
+        size: this.fxRng.range(1.6, 2.8),
+        color: this.fxRng.pick([C.amberBright, C.amber]),
+        gravity: -30,
+        drag: 1.2,
+      });
+    }
+  }
+
+  private spawnImpactDebris(pos: Vec2, radius: number, palette?: number[]): void {
+    const colors = palette ?? [C.amberBright, C.amberDeep, C.amberPale, C.stoneLight, C.slatePale, C.steelDark];
+    for (let i = 0; i < 24; i += 1) {
+      const angle = this.fxRng.range(0, Math.PI * 2);
+      const r = this.fxRng.range(0.15, radius * 0.55);
+      const sp = this.fxRng.range(1.2, 4.4);
+      const life = this.fxRng.range(0.35, 0.72);
+      this.addParticle({
+        x: pos.x + Math.cos(angle) * r,
+        y: pos.y + Math.sin(angle) * r,
+        z: this.fxRng.range(4, 22),
+        vx: Math.cos(angle) * sp,
+        vy: Math.sin(angle) * sp,
+        vz: this.fxRng.range(85, 285),
+        life,
+        maxLife: life,
+        size: this.fxRng.range(2.2, 5.2),
+        color: this.fxRng.pick(colors),
+        gravity: 520,
+        drag: 1.6,
+      });
+    }
+  }
+
+  private spawnArcEmbers(
+    pos: Vec2,
+    facing: Vec2,
+    radius: number,
+    arcRad: number,
+    count: number,
+    palette: number[] = [C.amberBright, C.amberDeep, C.amberPale],
+  ): void {
+    const base = Math.atan2(facing.y, facing.x);
+    for (let i = 0; i < count; i += 1) {
+      const a = base + this.fxRng.range(-arcRad / 2, arcRad / 2);
+      const r = this.fxRng.range(radius * 0.45, radius);
+      const life = this.fxRng.range(0.28, 0.52);
+      this.addParticle({
+        x: pos.x + Math.cos(a) * r,
+        y: pos.y + Math.sin(a) * r,
+        z: this.fxRng.range(20, 52),
+        vx: Math.cos(a) * this.fxRng.range(0.4, 1.5),
+        vy: Math.sin(a) * this.fxRng.range(0.4, 1.5),
+        vz: this.fxRng.range(35, 130),
+        life,
+        maxLife: life,
+        size: this.fxRng.range(2, 4),
+        color: this.fxRng.pick(palette),
+        gravity: 260,
+        drag: 1.8,
+      });
+    }
+  }
+
+  /** Small directional burst of class-coloured motes (muzzle sparks, burst rings). */
+  private spawnToneMotes(pos: Vec2, dir: Vec2, count: number, palette: number[]): void {
+    const base = Math.atan2(dir.y, dir.x);
+    for (let i = 0; i < count; i += 1) {
+      const a = base + this.fxRng.range(-0.9, 0.9);
+      const life = this.fxRng.range(0.2, 0.4);
+      this.addParticle({
+        x: pos.x + this.fxRng.range(-0.1, 0.1),
+        y: pos.y + this.fxRng.range(-0.1, 0.1),
+        z: this.fxRng.range(22, 40),
+        vx: Math.cos(a) * this.fxRng.range(0.8, 2.6),
+        vy: Math.sin(a) * this.fxRng.range(0.8, 2.6),
+        vz: this.fxRng.range(30, 110),
+        life,
+        maxLife: life,
+        size: this.fxRng.range(1.6, 3.2),
+        color: this.fxRng.pick(palette),
+        gravity: 180,
+        drag: 2.2,
+      });
+    }
+  }
+
+  private spawnHealMotes(pos: Vec2, count: number, color: number): void {
+    for (let i = 0; i < count; i += 1) {
+      const life = this.fxRng.range(0.5, 0.85);
+      this.addParticle({
+        x: pos.x + this.fxRng.range(-0.3, 0.3),
+        y: pos.y + this.fxRng.range(-0.3, 0.3),
+        z: this.fxRng.range(20, 70),
+        vx: this.fxRng.range(-0.25, 0.25),
+        vy: this.fxRng.range(-0.25, 0.25),
+        vz: this.fxRng.range(35, 85),
+        life,
+        maxLife: life,
+        size: this.fxRng.range(2, 3.6),
+        color: i % 2 === 0 ? color : C.amberPale,
+        gravity: -20,
+        drag: 0.8,
+      });
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // FX updates
+  // -------------------------------------------------------------------------
+
+  private updateFx(dt: number): void {
+    this.burnEmberTimer -= dt;
+    if (this.burnEmberTimer <= 0 && this.sim.burnPatches.length > 0) {
+      this.burnEmberTimer = 0.075;
+      for (const patch of this.sim.burnPatches) {
+        const a = this.fxRng.range(0, Math.PI * 2);
+        const r = Math.sqrt(this.fxRng.next()) * patch.radius * 0.9;
+        const life = this.fxRng.range(0.35, 0.7);
+        this.addParticle({
+          x: patch.pos.x + Math.cos(a) * r,
+          y: patch.pos.y + Math.sin(a) * r,
+          z: 4,
+          vx: this.fxRng.range(-0.2, 0.2),
+          vy: this.fxRng.range(-0.2, 0.2),
+          vz: this.fxRng.range(45, 105),
+          life,
+          maxLife: life,
+          size: this.fxRng.range(1.6, 3.2),
+          color: this.fxRng.pick([C.amberBright, C.amberDeep, C.amber]),
+          gravity: -12,
+          drag: 0.6,
+        });
+      }
+    }
+
+    for (const fx of this.fx) fx.age += dt;
+    this.fx = this.fx.filter((fx) => fx.age < fx.duration);
+
+    for (const p of this.particles) {
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.vz -= p.gravity * dt;
+      const dragFactor = Math.max(0, 1 - p.drag * dt);
+      p.vx *= dragFactor;
+      p.vy *= dragFactor;
+      if (p.z < 0) {
+        p.z = 0;
+        p.vz *= -0.25;
+        p.vx *= 0.55;
+        p.vy *= 0.55;
+      }
+    }
+    this.particles = this.particles.filter((p) => p.life > 0);
+  }
+
+  private updateFloaters(dt: number): void {
+    if (this.floaters.length === 0) return;
+    for (const f of this.floaters) {
+      f.age += dt;
+      f.obj.y -= 54 * dt;
+      f.obj.x += f.vx * dt;
+      const t = clamp(f.age / f.life, 0, 1);
+      f.obj.setAlpha(1 - t * t);
+      f.obj.setScale(0.82 + 0.34 * easeOutCubic(clamp(f.age / 0.14, 0, 1)));
+    }
+    const alive: Floater[] = [];
+    for (const f of this.floaters) {
+      if (f.age >= f.life) f.obj.destroy();
+      else alive.push(f);
+    }
+    this.floaters = alive;
+  }
+
+  // -------------------------------------------------------------------------
+  // Rendering
+  // -------------------------------------------------------------------------
+
+  private renderAll(ui: UiState): void {
+    const sim = this.sim;
+    const time = this.visualTime;
+    const pIso = isoProject(sim.player.pos.x, sim.player.pos.y);
+    this.followTarget.x = pIso.x;
+    this.followTarget.y = pIso.y;
+    // Boss fight: push the hero below centre so the Bellwarden and its telegraphs stay visible above the HUD.
+    const zoom = this.cameras.main.zoom || 1;
+    this.cameras.main.setFollowOffset(0, (sim.boss ? 96 : -64) / zoom);
+
+    this.groundGfx.clear();
+    this.worldFxGfx.clear();
+    this.topGfx.clear();
+
+    this.drawGround(this.groundGfx, time, ui);
+    this.drawWorld(time);
+    this.drawOverlay(this.topGfx);
+  }
+
+  private drawGround(g: G, time: number, ui: UiState): void {
+    const sim = this.sim;
+    const p = sim.player;
+
+    // Warm ambient pools around brazier obstacles.
+    for (const ob of sim.arena.obstacles) {
+      if (ob.kind !== 'brazier') continue;
+      const iso = isoProject(ob.pos.x, ob.pos.y);
+      const base = isoEllipseRadii(ob.footRadius);
+      const pulse = 0.5 + 0.5 * Math.sin(time * 8 + ob.pos.x);
+      g.fillStyle(C.amber, 0.035 + pulse * 0.015);
+      g.fillEllipse(iso.x, iso.y + 4, base.rx * 5.6, base.ry * 5.6);
+      g.fillStyle(C.amberBright, 0.045 + pulse * 0.02);
+      g.fillEllipse(iso.x, iso.y + 2, base.rx * 2.8, base.ry * 2.8);
+    }
+
+    // Aim reticle (ground-projected broken ring).
+    if (ui.phase === 'playing' && !ui.dead && !p.dead) {
+      const pts = groundCircle(sim.aim, 0.56, 28);
+      const pulse = 0.72 + 0.16 * Math.sin(time * 5);
+      for (const [a, b] of [
+        [0, 6],
+        [9, 15],
+        [18, 24],
+      ] as const) {
+        strokeOpen(g, pts.slice(a, b + 1), C.amberPale, 2.2, pulse);
+      }
+      const c = isoProject(sim.aim.x, sim.aim.y);
+      g.fillStyle(C.amberBright, 0.9);
+      g.fillCircle(c.x, c.y, 2.4);
+    }
+
+    // Shadows: obstacles, active enemies, hero.
+    for (const ob of sim.arena.obstacles) {
+      const iso = isoProject(ob.pos.x, ob.pos.y);
+      drawShadow(g, iso.x, iso.y, ob.footRadius * 0.95, 0.46);
+    }
+    for (const e of sim.enemies) {
+      if (e.state === 'spawn') continue;
+      const iso = isoProject(e.pos.x, e.pos.y);
+      const shadowScale =
+        e.kind === 'knight' ? 1.25 : e.kind === 'bellwarden' ? 2.3 : e.kind === 'briarhound' ? 1.2 : e.kind === 'shrike' ? 0.85 : 1.05;
+      drawShadow(g, iso.x, iso.y, e.radius * shadowScale, 0.45);
+    }
+    if (!p.dead) {
+      const iso = isoProject(p.pos.x, p.pos.y);
+      let lift = 0;
+      if (p.action.kind === 'gravebreaker' && !p.action.landed) {
+        lift = Math.sin(clamp(p.action.timer / p.action.jumpDuration, 0, 1) * Math.PI) * 76;
+      }
+      drawShadow(g, iso.x, iso.y, PLAYER.radius * 1.24, 0.5, lift);
+    }
+
+    // Guard ward ring under the hero.
+    if (!p.dead && p.guardTimer > 0) {
+      const guardPts = groundCircle(p.pos, 0.96, 30);
+      const ga = 0.22 + 0.16 * Math.sin(time * 9);
+      fillPath(g, guardPts, C.amberBright, 0.045);
+      strokeClosed(g, guardPts, C.amberBright, 2.2, ga + 0.22);
+    }
+
+    // Unbroken aura: double ember ward ring.
+    if (!p.dead && p.unbrokenTimer > 0) {
+      const outer = groundCircle(p.pos, 1.3, 32);
+      const inner = groundCircle(p.pos, 1.02, 28);
+      const pulse = 0.5 + 0.2 * Math.sin(time * 10);
+      fillPath(g, outer, C.amberDeep, 0.075);
+      strokeClosed(g, outer, C.amberDeep, 3, pulse + 0.2);
+      strokeClosed(g, inner, C.amberBright, 2, 0.72);
+    }
+
+    // Searing Trail: slowed enemies get a frost-pale ring at their feet.
+    for (const e of sim.enemies) {
+      if (e.state === 'spawn' || e.slowTimer <= 0) continue;
+      const ring = groundCircle(e.pos, e.radius + 0.26, 18);
+      strokeClosed(g, ring, 0x86d7d2, 2, 0.7);
+    }
+
+    // Burning ground patches left by Riving Arc.
+    for (const patch of sim.burnPatches) {
+      const fade = clamp(Math.min(patch.remaining / 0.45, (patch.duration - patch.remaining) / 0.15), 0, 1);
+      const flick = 0.82 + 0.18 * Math.sin(time * 11 + patch.pos.x * 3);
+      const circlePts = groundCircle(patch.pos, patch.radius, 36);
+      fillPath(g, circlePts, C.amberDeep, 0.075 * fade * flick);
+      const inner = groundCircle(patch.pos, patch.radius * 0.68, 28);
+      fillPath(g, inner, C.amber, 0.055 * fade * flick);
+      for (let i = 0; i < 36; i += 4) {
+        const seg = [circlePts[i] as Vec2, circlePts[(i + 1) % 36] as Vec2, circlePts[(i + 2) % 36] as Vec2];
+        strokeOpen(g, seg, C.amberBright, 2.1, 0.36 * fade * flick);
+      }
+      // A couple of small flame tufts.
+      for (let k = 0; k < 4; k += 1) {
+        const a = time * 0.7 + k * 1.7 + patch.pos.x;
+        const r = patch.radius * (0.2 + 0.22 * k);
+        const fx = patch.pos.x + Math.cos(a) * r;
+        const fy = patch.pos.y + Math.sin(a * 1.3) * r;
+        const fIso = isoProject(fx, fy);
+        const h = (10 + 5 * Math.sin(time * 14 + k)) * fade;
+        g.fillStyle(C.amberDeep, 0.7 * fade);
+        g.fillTriangle(fIso.x - 4, fIso.y, fIso.x, fIso.y - h, fIso.x + 4, fIso.y);
+        g.fillStyle(C.amberPale, 0.8 * fade);
+        g.fillTriangle(fIso.x - 1.8, fIso.y, fIso.x, fIso.y - h * 0.55, fIso.x + 1.8, fIso.y);
+      }
+    }
+
+    // Spawn portals under emerging enemies.
+    for (const e of sim.enemies) {
+      if (e.state !== 'spawn') continue;
+      const ring = groundCircle(e.pos, e.radius + 0.4, 24);
+      const pulse = 0.72 + 0.28 * Math.sin(time * 9 + e.id);
+      fillPath(g, ring, C.violetDark, 0.26);
+      strokeClosed(g, ring, C.violet, 2.4, 0.55 * pulse);
+      const inner = groundCircle(e.pos, (e.radius + 0.4) * 0.55, 20);
+      fillPath(g, inner, C.gloam, 0.32);
+      const up = isoProject(e.pos.x, e.pos.y);
+      g.lineStyle(2, C.violetPale, 0.35 * pulse);
+      g.lineBetween(up.x, up.y - 14 - pulse * 10, up.x, up.y + 2);
+    }
+
+    // Chest ground glow (closed chests invite interaction).
+    {
+      const chest = sim.chest;
+      const cIso = isoProject(chest.pos.x, chest.pos.y);
+      drawShadow(g, cIso.x, cIso.y, 0.56, 0.44);
+      if (!chest.opened) {
+        const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+        g.fillStyle(C.amber, 0.06 + 0.04 * pulse);
+        g.fillEllipse(cIso.x, cIso.y + 2, 58, 27);
+      }
+    }
+
+    // Ground glows under dropped loot.
+    for (const loot of sim.loot) {
+      const lIso = isoProject(loot.pos.x, loot.pos.y);
+      const color =
+        loot.kind === 'gold'
+          ? C.amberBright
+          : loot.kind === 'material'
+            ? (MATERIAL_COLORS[loot.material] ?? C.steel)
+            : RARITY_COLORS[loot.item.rarity];
+      g.fillStyle(color, loot.kind === 'item' ? 0.12 : 0.07);
+      g.fillEllipse(lIso.x, lIso.y + 1, loot.kind === 'item' ? 32 : 20, loot.kind === 'item' ? 15 : 9);
+    }
+
+    // Enemy attack telegraphs.
+    for (const e of sim.enemies) {
+      if (e.state !== 'windup' || !e.telegraph) continue;
+      const tele = e.telegraph;
+      const progress = clamp(tele.elapsed / Math.max(0.01, tele.duration), 0, 1);
+      if (tele.shape === 'cone') {
+        const sector = groundSector(tele.center, tele.facing, tele.radius, tele.arcRad, 16);
+        fillPath(g, sector, C.danger, 0.07 + 0.075 * progress);
+        strokeClosed(g, sector, C.dangerBright, 2.2, 0.4 + 0.32 * progress);
+        const sweep = groundArcPoints(tele.center, tele.facing, tele.radius * 0.74, tele.arcRad, 12, 0, Math.max(0.03, progress));
+        strokeOpen(g, sweep, C.amberPale, 2.6, 0.65);
+        const innerRing = groundArcPoints(tele.center, tele.facing, tele.radius, tele.arcRad, 16);
+        strokeOpen(g, innerRing, C.dangerBright, 3.4, 0.55 + 0.35 * progress);
+      } else {
+        const circlePts = groundCircle(tele.center, tele.radius, 36);
+        fillPath(g, circlePts, C.danger, 0.07 + 0.065 * progress);
+        strokeClosed(g, circlePts, C.dangerBright, 2.4, 0.45 + 0.32 * progress);
+        const filled = groundCircle(tele.center, Math.max(0.08, tele.radius * progress), 30);
+        fillPath(g, filled, C.dangerBright, 0.11);
+        const cIso = isoProject(tele.center.x, tele.center.y);
+        g.lineStyle(2, C.amberPale, 0.7);
+        g.lineBetween(cIso.x - 7, cIso.y - 3.5, cIso.x + 7, cIso.y + 3.5);
+        g.lineBetween(cIso.x + 7, cIso.y - 3.5, cIso.x - 7, cIso.y + 3.5);
+      }
+    }
+
+    // P2D persistent hazards: smoke, venom clouds, rifts, meteor sigils, volley zones, wards.
+    this.drawHazardsGround(g, time);
+
+    // Ground-projected FX: expanding rings and spawn bursts.
+    for (const fx of this.fx) {
+      const t = clamp(fx.age / fx.duration, 0, 1);
+      if (fx.kind === 'ring') {
+        const r = fx.radius * (0.22 + 0.8 * easeOutCubic(t));
+        const pts = groundCircle(fx.pos, r, 36);
+        const alpha = 1 - smoothstep(t);
+        if (fx.fill) fillPath(g, pts, fx.color, alpha * 0.14);
+        strokeClosed(g, pts, fx.color, Math.max(1, fx.width * (1 - t * 0.7)), alpha * 0.92);
+        if (fx.fill) {
+          const inner = groundCircle(fx.pos, r * 0.62, 30);
+          strokeClosed(g, inner, fx.color, 1.6, alpha * 0.4);
+        }
+      } else if (fx.kind === 'spawn') {
+        const r = 0.45 + 0.4 * easeOutCubic(t);
+        const pts = groundCircle(fx.pos, r, 20);
+        const alpha = (1 - t) * 0.6;
+        strokeClosed(g, pts, C.violetPale, 2, alpha);
+        fillPath(g, pts, C.violetDark, alpha * 0.25);
+      }
+    }
+  }
+
+  private drawWorld(time: number): void {
+    const sim = this.sim;
+    const p = sim.player;
+    const fx = this.worldFxGfx;
+
+    interface Drawable {
+      y: number;
+      vector?: (g: G) => void;
+      sprite?: (depth: number) => void;
+    }
+    const drawables: Drawable[] = [];
+    const usedSprites = new Set<string>();
+
+    for (const ob of sim.arena.obstacles) {
+      const iso = isoProject(ob.pos.x, ob.pos.y);
+      drawables.push({ y: iso.y, vector: (g) => drawObstacle(g, iso.x, iso.y, ob, time) });
+    }
+
+    {
+      const chestIso = isoProject(sim.chest.pos.x, sim.chest.pos.y);
+      drawables.push({ y: chestIso.y - 0.4, vector: (g) => this.drawChest(g, time) });
+    }
+
+    for (const e of sim.enemies) {
+      if (e.state === 'spawn') continue;
+      const iso = isoProject(e.pos.x, e.pos.y);
+      // D-5: the Bellwarden uses its phase portrait (boss-p1..p3) instead of an atlas.
+      if (e.kind === 'bellwarden') {
+        const phase: BossPhase = sim.boss?.phase ?? 1;
+        const bossKey = `boss-p${phase}`;
+        if (this.textures.exists(bossKey)) {
+          const key = `enemy-${e.id}`;
+          drawables.push({
+            y: iso.y,
+            sprite: (depth) => {
+              usedSprites.add(key);
+              this.placeBossSprite(key, bossKey, iso.x, iso.y, depth, e, time);
+            },
+          });
+        } else {
+          drawables.push({ y: iso.y, vector: (g) => drawEnemy(g, iso.x, iso.y, e, time) });
+        }
+        continue;
+      }
+      const def = enemyAtlas(e.kind);
+      if (def && this.atlasesReady.has(def.key)) {
+        const flying = (e.kind as string) === 'shrike';
+        const frame = enemyFrame(def, e.facing, e.movePhase, e.state === 'chase', time, e.id, flying);
+        const hover = flying ? -12 + Math.sin(time * 3.1 + e.id * 1.7) * 4.5 : 0;
+        const bob = !flying && e.state !== 'chase' ? Math.sin(time * 2.1 + e.id) * 0.9 : 0;
+        const flash = e.hitFlash > 0 ? 0xfff0e0 : null;
+        const tint = e.frozenTimer > 0 ? 0xa8dcff : e.state === 'stunned' ? 0xc9b6ff : null;
+        const key = `enemy-${e.id}`;
+        drawables.push({
+          y: iso.y,
+          sprite: (depth) => {
+            usedSprites.add(key);
+            this.placeActorSprite(key, def, frame, iso.x, iso.y + hover + bob, depth, 1, tint, flash);
+          },
+        });
+      } else {
+        drawables.push({ y: iso.y, vector: (g) => drawEnemy(g, iso.x, iso.y, e, time) });
+      }
+    }
+
+    if (!p.dead) {
+      const iso = isoProject(p.pos.x, p.pos.y);
+      let lift = 0;
+      if (p.action.kind === 'gravebreaker' && !p.action.landed) {
+        lift = Math.sin(clamp(p.action.timer / p.action.jumpDuration, 0, 1) * Math.PI) * 76;
+      }
+      const def = classAtlas(sim.kit.id);
+      if (def && this.atlasesReady.has(def.key)) {
+        const moving = Math.abs(p.movePhase - this.lastPlayerMovePhase) > 1e-4;
+        this.lastPlayerMovePhase = p.movePhase;
+        const frame = playerFrame(def, p.facing, p.movePhase, moving, time);
+        const bob = moving ? 0 : Math.sin(time * 2.2) * 1.1;
+        const alpha = p.stealthTimer > 0 ? 0.55 : 1;
+        const flash = p.hitFlash > 0 ? 0xffe2cf : null;
+        drawables.push({
+          y: iso.y + 0.01 - lift * 0.08,
+          sprite: (depth) => {
+            usedSprites.add('player');
+            this.placeActorSprite('player', def, frame, iso.x, iso.y - lift + bob, depth, alpha, null, flash);
+          },
+        });
+      } else {
+        drawables.push({ y: iso.y + 0.01 - lift * 0.08, vector: (g) => drawPlayer(g, iso.x, iso.y, p, time) });
+      }
+    }
+
+    // Draw sorted drawables: vector entries get a pooled Graphics, sprite entries get the same depth slot.
+    drawables.sort((a, b) => a.y - b.y);
+    let poolIndex = 0;
+    let order = 0;
+    for (const d of drawables) {
+      const depth = 100 + order;
+      order += 1;
+      if (d.sprite) {
+        d.sprite(depth);
+      } else if (d.vector) {
+        let g = this.worldPool[poolIndex];
+        if (!g) {
+          g = this.add.graphics();
+          this.worldPool.push(g);
+        }
+        poolIndex += 1;
+        g.clear();
+        g.setVisible(true);
+        g.setDepth(depth);
+        d.vector(g);
+      }
+    }
+    for (let i = poolIndex; i < this.worldPool.length; i += 1) this.worldPool[i].setVisible(false);
+    for (const [key, img] of this.actorSprites) {
+      if (!usedSprites.has(key)) img.setVisible(false);
+    }
+
+    // Player attack crescents (rendered above actors for readability).
+    for (const item of this.fx) {
+      const t = clamp(item.age / item.duration, 0, 1);
+      if (item.kind === 'slash') {
+        const appear = clamp(item.age / 0.05, 0, 1);
+        const fade = 1 - smoothstep(clamp((t - 0.3) / 0.7, 0, 1));
+        const alpha = appear * fade;
+        const outer = item.radius * (0.88 + 0.16 * easeOutCubic(t));
+        const inner = outer * 0.52;
+        const crescent = groundCrescent(item.pos, item.facing, outer, inner, item.arcRad, 18);
+        fillPath(fx, crescent, item.color2, 0.26 * alpha);
+        const edge = groundArcPoints(item.pos, item.facing, outer, item.arcRad, 18);
+        strokeOpen(fx, edge, item.color, 5.4 * (0.5 + 0.5 * alpha), alpha * 0.95);
+        const edgeInner = groundArcPoints(item.pos, item.facing, outer * 0.82, item.arcRad * 0.88, 14, 0.06, 0.94);
+        strokeOpen(fx, edgeInner, C.white, 1.8, alpha * 0.7);
+      } else if (item.kind === 'enemySlash') {
+        const alpha = (1 - smoothstep(clamp((t - 0.25) / 0.75, 0, 1))) * clamp(item.age / 0.04, 0, 1);
+        const outer = item.radius;
+        fillPath(fx, groundCrescent(item.pos, item.facing, outer, outer * 0.55, item.arcRad, 14), C.danger, 0.2 * alpha);
+        const edge = groundArcPoints(item.pos, item.facing, outer, item.arcRad, 14);
+        strokeOpen(fx, edge, C.dangerBright, 4, 0.85 * alpha);
+      } else if (item.kind === 'streak') {
+        const alpha = (1 - smoothstep(clamp(t * 1.2, 0, 1))) * 0.8;
+        const dx = item.dir.x;
+        const dy = item.dir.y;
+        const px = -dy;
+        const py = dx;
+        for (let k = 0; k < 3; k += 1) {
+          const off = (k - 1) * 0.22;
+          const startT = 0.05 * k;
+          const endT = 0.72 - 0.12 * k;
+          const a = { x: item.from.x + dx * item.distance * endT + px * off, y: item.from.y + dy * item.distance * endT + py * off };
+          const b = { x: item.from.x + dx * item.distance * startT + px * off, y: item.from.y + dy * item.distance * startT + py * off };
+          const aIso = isoProject(a.x, a.y);
+          const bIso = isoProject(b.x, b.y);
+          fx.lineStyle(3.5 - k * 0.7, item.color, alpha * (0.7 - k * 0.15));
+          fx.lineBetween(aIso.x, aIso.y - 30, bIso.x, bIso.y - 26);
+        }
+      }
+    }
+
+    // Projectiles (bolts, piercing shots, thorns, flasks, ember bolts).
+    this.drawProjectiles(fx, time);
+
+    // Burst particles.
+    for (const pt of this.particles) {
+      const iso = isoProject(pt.x, pt.y);
+      const a = clamp(pt.life / pt.maxLife, 0, 1);
+      const size = Math.max(0.6, pt.size * (0.45 + 0.55 * a));
+      fx.fillStyle(pt.color, Math.min(1, a * 1.4) * 0.95);
+      fx.fillCircle(iso.x, iso.y - pt.z, size);
+    }
+
+    this.drawLoot(fx, time);
+
+    if (p.dead) {
+      const iso = isoProject(p.pos.x, p.pos.y);
+      this.drawFallenHero(iso.x, iso.y);
+    }
+  }
+
+  private drawChest(g: G, time: number): void {
+    const chest = this.sim.chest;
+    const iso = isoProject(chest.pos.x, chest.pos.y);
+    const x = iso.x;
+    const y = iso.y;
+    const glow = 0.5 + 0.5 * Math.sin(time * 5);
+
+    const body = [
+      { x: x - 20, y: y - 10 },
+      { x: x, y: y - 20 },
+      { x: x + 20, y: y - 10 },
+      { x: x + 20, y: y + 2 },
+      { x: x, y: y + 12 },
+      { x: x - 20, y: y + 2 },
+    ];
+    fillPath(g, body, chest.opened ? 0x2c2118 : 0x3a2a1f, 1);
+    strokeClosed(g, body, C.brass, 1.8, 0.85);
+
+    if (chest.opened) {
+      // Open lid tilted backwards.
+      const lidBack = [
+        { x: x - 20, y: y - 10 },
+        { x: x, y: y - 20 },
+        { x: x, y: y - 36 },
+        { x: x - 20, y: y - 25 },
+      ];
+      fillPath(g, lidBack, 0x4a3526, 1);
+      strokeClosed(g, lidBack, C.brass, 1.6, 0.7);
+      const lidFront = [
+        { x: x, y: y - 20 },
+        { x: x + 20, y: y - 10 },
+        { x: x + 20, y: y - 25 },
+        { x: x, y: y - 36 },
+      ];
+      fillPath(g, lidFront, 0x2f2219, 1);
+      // Faint embers still glowing inside.
+      g.fillStyle(C.amberDeep, 0.22 + 0.12 * glow);
+      g.fillEllipse(x, y - 9, 22, 8);
+    } else {
+      const lid = [
+        { x: x - 20, y: y - 10 },
+        { x: x, y: y - 20 },
+        { x: x + 20, y: y - 10 },
+        { x: x, y: y - 1 },
+      ];
+      fillPath(g, lid, 0x5a4130, 1);
+      strokeClosed(g, lid, C.brassLight, 2, 0.9);
+      g.fillStyle(C.brassLight, 0.95);
+      g.fillRect(x - 3, y - 9, 6, 7);
+      g.fillStyle(C.amberPale, 0.35 + 0.5 * glow);
+      g.fillCircle(x - 22, y - 19 - glow * 3, 1.8);
+      g.fillCircle(x + 18, y - 23 + glow * 2, 1.4);
+    }
+  }
+
+  private drawLoot(g: G, time: number): void {
+    const drawDiamond = (cx: number, cy: number, r: number, color: number, filled: boolean): void => {
+      const trace = (): void => {
+        g.beginPath();
+        g.moveTo(cx, cy - r);
+        g.lineTo(cx + r, cy);
+        g.lineTo(cx, cy + r);
+        g.lineTo(cx - r, cy);
+        g.closePath();
+      };
+      if (filled) {
+        g.fillStyle(color, 0.95);
+        trace();
+        g.fillPath();
+      }
+      trace();
+      g.lineStyle(1.4, C.white, 0.72);
+      g.strokePath();
+    };
+
+    for (const loot of this.sim.loot) {
+      const iso = isoProject(loot.pos.x, loot.pos.y);
+      const bob = Math.sin(time * 2.6 + loot.id * 1.7) * 2;
+
+      if (loot.kind === 'gold') {
+        g.fillStyle(C.amber, 0.95);
+        g.fillEllipse(iso.x - 4, iso.y - 1, 9, 5);
+        g.fillEllipse(iso.x + 3, iso.y - 1, 9, 5);
+        g.fillStyle(C.amberBright, 0.98);
+        g.fillEllipse(iso.x, iso.y - 5, 8, 4.4);
+        g.fillStyle(C.amberPale, 0.9);
+        g.fillCircle(iso.x - 1.5, iso.y - 5.5, 1.1);
+      } else if (loot.kind === 'material') {
+        const col = MATERIAL_COLORS[loot.material] ?? C.steel;
+        const cy = iso.y - 10 + bob * 0.5;
+        drawDiamond(iso.x, cy, 7, col, true);
+        g.fillStyle(C.white, 0.55);
+        g.fillCircle(iso.x - 2, cy - 2, 1.2);
+      } else {
+        const rarity = loot.item.rarity;
+        const col = RARITY_COLORS[rarity] ?? C.steel;
+        const h = rarity === 'legendary' || rarity === 'set' ? 86 : rarity === 'rare' ? 58 : rarity === 'magic' ? 38 : 22;
+        // Light shaft.
+        g.fillStyle(col, 0.1);
+        g.fillRect(iso.x - 6, iso.y - h, 12, h);
+        g.lineStyle(2.4, col, 0.62);
+        g.lineBetween(iso.x, iso.y - 4, iso.x, iso.y - h);
+        g.lineStyle(1.2, C.white, 0.35);
+        g.lineBetween(iso.x, iso.y - 10, iso.x, iso.y - h * 0.82);
+        // Pedestal ring.
+        g.fillStyle(C.ironDark, 0.85);
+        g.fillEllipse(iso.x, iso.y, 18, 8);
+        g.lineStyle(1.8, col, 0.85);
+        g.strokeEllipse(iso.x, iso.y, 18, 8);
+
+        // Shape-coded rarity pips floating above the beam.
+        const px = iso.x;
+        const py = iso.y - h - 8 + bob;
+        if (rarity === 'common') {
+          g.fillStyle(col, 0.95);
+          g.fillCircle(px, py, 3.2);
+        } else if (rarity === 'magic') {
+          drawDiamond(px, py, 4.6, col, true);
+        } else if (rarity === 'rare') {
+          drawDiamond(px - 5, py, 4.2, col, true);
+          drawDiamond(px + 5, py, 4.2, col, true);
+        } else if (rarity === 'legendary') {
+          drawDiamond(px, py, 6, col, true);
+          drawDiamond(px - 9.5, py + 1, 3.4, col, false);
+          drawDiamond(px + 9.5, py + 1, 3.4, col, false);
+        } else {
+          drawDiamond(px - 7, py, 4, col, true);
+          drawDiamond(px, py - 3, 4.6, col, true);
+          drawDiamond(px + 7, py, 4, col, true);
+        }
+      }
+    }
+  }
+
+  private drawFallenHero(sx: number, sy: number): void {
+    const g = this.worldFxGfx;
+    g.fillStyle(C.shadow, 0.55);
+    g.fillEllipse(sx, sy + 2, 68, 28);
+    // Fallen cloak
+    fillPath(
+      g,
+      [
+        { x: sx - 30, y: sy + 2 },
+        { x: sx - 16, y: sy - 13 },
+        { x: sx + 18, y: sy - 12 },
+        { x: sx + 34, y: sy + 1 },
+        { x: sx + 12, y: sy + 9 },
+        { x: sx - 12, y: sy + 8 },
+      ],
+      C.ironLight,
+      0.95,
+    );
+    // Crimson sash
+    fillPath(
+      g,
+      [
+        { x: sx - 12, y: sy - 8 },
+        { x: sx + 16, y: sy - 6 },
+        { x: sx + 18, y: sy + 1 },
+        { x: sx - 10, y: sy - 1 },
+      ],
+      C.crimson,
+      0.9,
+    );
+    // Fallen blade
+    g.lineStyle(8, C.steel, 0.85);
+    g.lineBetween(sx - 42, sy + 9, sx + 44, sy - 7);
+    g.lineStyle(2.4, C.amberBright, 0.45);
+    g.lineBetween(sx - 30, sy + 6, sx + 26, sy - 4);
+    // Fallen tower shield
+    fillPath(
+      g,
+      [
+        { x: sx + 26, y: sy - 12 },
+        { x: sx + 48, y: sy - 10 },
+        { x: sx + 52, y: sy + 1 },
+        { x: sx + 36, y: sy + 8 },
+        { x: sx + 24, y: sy - 1 },
+      ],
+      0x2b323f,
+    );
+    strokeClosed(
+      g,
+      [
+        { x: sx + 26, y: sy - 12 },
+        { x: sx + 48, y: sy - 10 },
+        { x: sx + 52, y: sy + 1 },
+        { x: sx + 36, y: sy + 8 },
+        { x: sx + 24, y: sy - 1 },
+      ],
+      C.brass,
+      2.2,
+      0.85,
+    );
+    // Dying embers
+    for (let i = 0; i < 4; i += 1) {
+      const a = this.visualTime * 2.2 + i * 1.6;
+      g.fillStyle(C.amberBright, 0.55 + 0.35 * Math.sin(this.visualTime * 7 + i));
+      g.fillCircle(sx - 18 + i * 13 + Math.sin(a) * 2, sy - 16 - (i % 2) * 6, 1.8);
+    }
+  }
+
+  private drawOverlay(g: G): void {
+    for (const e of this.sim.enemies) {
+      if (e.state === 'spawn') continue;
+      const iso = isoProject(e.pos.x, e.pos.y);
+      const w = e.kind === 'knight' ? 62 : e.kind === 'bellwarden' ? 84 : e.kind === 'briarhound' ? 48 : e.kind === 'shrike' ? 40 : 42;
+      const h = e.kind === 'knight' ? 132 : e.kind === 'bellwarden' ? 200 : e.kind === 'briarhound' ? 82 : e.kind === 'shrike' ? 92 : 86;
+
+      // The Bellwarden's HP lives in the DOM boss bar; other enemies keep the canvas bar.
+      if (e.kind !== 'bellwarden' && e.hp < e.maxHp) {
+        const x = iso.x - w / 2;
+        const y = iso.y - h;
+        const ratio = clamp(e.hp / e.maxHp, 0, 1);
+        g.fillStyle(0x06070b, 0.82);
+        g.fillRect(x - 1.5, y - 1.5, w + 3, 8);
+        g.fillStyle(e.kind === 'knight' ? 0xa679e3 : 0xc9524c, 1);
+        g.fillRect(x, y, w * ratio, 5);
+        g.fillStyle(C.white, 0.22);
+        g.fillRect(x, y, w * ratio, 1.6);
+        g.lineStyle(1.2, e.kind === 'knight' ? C.brassLight : C.danger, 0.55);
+        g.strokeRect(x - 1.5, y - 1.5, w + 3, 8);
+      }
+
+      // Oathfire Brand mark: pulsing violet diamond above the head (shape, not just colour).
+      if (e.brandTimer > 0) {
+        const pulse = 0.75 + 0.25 * Math.sin(this.visualTime * 9 + e.id);
+        const cx = iso.x;
+        const cy = iso.y - h - 17;
+        const r = 7.5 * (0.9 + 0.1 * pulse);
+        g.fillStyle(C.violetPale, 0.9 * pulse);
+        g.beginPath();
+        g.moveTo(cx, cy - r);
+        g.lineTo(cx + r, cy);
+        g.lineTo(cx, cy + r);
+        g.lineTo(cx - r, cy);
+        g.closePath();
+        g.fillPath();
+        g.fillStyle(C.gloam, 1);
+        g.fillCircle(cx, cy, 2.6);
+        g.lineStyle(1.5, C.white, 0.65 * pulse);
+        g.beginPath();
+        g.moveTo(cx, cy - r);
+        g.lineTo(cx + r, cy);
+        g.lineTo(cx, cy + r);
+        g.lineTo(cx - r, cy);
+        g.closePath();
+        g.strokePath();
+      }
+
+      // Taunted: two upward chevrons flanking the head.
+      if (e.tauntTimer > 0) {
+        const cy = iso.y - h - 6;
+        g.lineStyle(2.2, C.dangerBright, 0.9);
+        for (const dx of [-12, 12]) {
+          g.beginPath();
+          g.moveTo(iso.x + dx - 4, cy + 3);
+          g.lineTo(iso.x + dx, cy - 3);
+          g.lineTo(iso.x + dx + 4, cy + 3);
+          g.strokePath();
+        }
+      }
+
+      // Hunter's Mark: teal ring with an upward notch (shape, not just colour).
+      if (e.markTimer > 0) {
+        const pulse = 0.75 + 0.25 * Math.sin(this.visualTime * 8 + e.id * 1.3);
+        const mx = iso.x - 16;
+        const my = iso.y - h - 18;
+        g.lineStyle(2.2, C.teal, 0.95 * pulse);
+        g.strokeCircle(mx, my, 6.5);
+        g.lineBetween(mx, my - 9, mx, my - 3);
+        g.lineBetween(mx - 3, my - 6, mx, my - 9);
+        g.lineBetween(mx + 3, my - 6, mx, my - 9);
+      }
+      // Poison stacks: green droplets with one pip per stack.
+      if (e.poisonStacks > 0) {
+        for (let i = 0; i < e.poisonStacks; i += 1) {
+          const px = iso.x - ((e.poisonStacks - 1) * 4) + i * 8;
+          const py = iso.y - h - 6;
+          g.fillStyle(C.poison, 0.92);
+          g.fillCircle(px, py, 2.4);
+          g.fillTriangle(px - 2, py - 1, px, py - 6, px + 2, py - 1);
+        }
+      }
+      // Kindle stacks: ember pips over the head.
+      if (e.kindleStacks > 0) {
+        for (let i = 0; i < e.kindleStacks; i += 1) {
+          const kx = iso.x - ((e.kindleStacks - 1) * 4.5) + i * 9;
+          const ky = iso.y - h - 22;
+          g.fillStyle(i % 2 === 0 ? C.ember : C.amberBright, 0.95);
+          g.fillTriangle(kx - 3.4, ky + 2.5, kx, ky - 5, kx + 3.4, ky + 2.5);
+        }
+      }
+      // Chilled: pale blue ring; frozen: ice diamond with cross.
+      if (e.frozenTimer > 0) {
+        const fx = iso.x + 16;
+        const fy = iso.y - h - 18;
+        g.fillStyle(C.frostPale, 0.95);
+        g.fillTriangle(fx, fy - 8, fx + 6, fy, fx, fy + 8);
+        g.fillTriangle(fx, fy - 8, fx - 6, fy, fx, fy + 8);
+        g.lineStyle(1.4, C.frostDeep, 0.9);
+        g.lineBetween(fx - 6, fy, fx + 6, fy);
+        g.lineBetween(fx, fy - 8, fx, fy + 8);
+      } else if (e.chillTimer > 0) {
+        g.lineStyle(2, C.frost, 0.85);
+        g.strokeCircle(iso.x + 16, iso.y - h - 18, 5.5);
+        g.lineBetween(iso.x + 16 - 3, iso.y - h - 18, iso.x + 16 + 3, iso.y - h - 18);
+      }
+    }
+  }
+
+  /** Ground-projected persistent hazards added in P2D. */
+  private drawHazardsGround(g: G, time: number): void {
+    const sim = this.sim;
+    const p = sim.player;
+
+    // Cinderweaver Ashen Ward aura ring under the hero.
+    if (!p.dead && p.ward > 0 && p.wardTimer > 0) {
+      const pts = groundCircle(p.pos, 1.82, 30);
+      const pulse = 0.5 + 0.2 * Math.sin(time * 7);
+      fillPath(g, pts, C.frost, 0.05);
+      strokeClosed(g, pts, C.frost, 2.2, pulse + 0.25);
+    }
+
+    // Gloamhunter Smoke Veil cloud: layered translucent puffs.
+    for (const cloud of sim.smokeClouds) {
+      const fade = clamp(Math.min(cloud.remaining / 0.6, (cloud.duration - cloud.remaining) / 0.2 + 0.2), 0, 1);
+      fillPath(g, groundCircle(cloud.pos, cloud.radius, 30), C.smoke, 0.2 * fade);
+      fillPath(g, groundCircle(cloud.pos, cloud.radius * 0.72, 24), C.steelDark, 0.22 * fade);
+      fillPath(g, groundCircle(cloud.pos, cloud.radius * 0.42, 20), C.tealDeep, 0.16 * fade);
+      for (let k = 0; k < 5; k += 1) {
+        const a = time * 0.5 + k * 1.26;
+        const r = cloud.radius * (0.25 + 0.14 * k);
+        const c = isoProject(cloud.pos.x + Math.cos(a) * r, cloud.pos.y + Math.sin(a) * r);
+        g.fillStyle(C.steelDark, 0.16 * fade);
+        g.fillEllipse(c.x, c.y - 6, 22 + k * 4, 11 + k * 2);
+      }
+    }
+
+    // Venom clouds (Venom Flask).
+    for (const cloud of sim.poisonClouds) {
+      const fade = clamp(Math.min(cloud.remaining / 0.6, (cloud.duration - cloud.remaining) / 0.3 + 0.15), 0, 1);
+      const ring = groundCircle(cloud.pos, cloud.radius, 30);
+      fillPath(g, ring, C.poisonDeep, 0.12 * fade);
+      fillPath(g, groundCircle(cloud.pos, cloud.radius * 0.66, 24), C.poison, 0.09 * fade);
+      for (let i = 0; i < 30; i += 3) {
+        const seg = [ring[i] as Vec2, ring[(i + 1) % 30] as Vec2, ring[(i + 2) % 30] as Vec2];
+        strokeOpen(g, seg, C.poison, 2.2, 0.5 * fade);
+      }
+      for (let k = 0; k < 3; k += 1) {
+        const a = cloud.pos.x * 3 + k * 2.1 + time * 0.6;
+        const r = cloud.radius * (0.3 + 0.2 * k);
+        const b = isoProject(cloud.pos.x + Math.cos(a) * r, cloud.pos.y + Math.sin(a * 1.4) * r);
+        const rise = (time * 22 + k * 13) % 26;
+        g.fillStyle(C.poison, 0.5 * fade);
+        g.fillCircle(b.x, b.y - 10 - rise * fade, 2.4 + (k % 2));
+      }
+    }
+
+    // Rift Volley target zone while waves are incoming / lingering.
+    for (const v of sim.volleys) {
+      const ring = groundCircle(v.pos, v.radius, 34);
+      const pulse = 0.55 + 0.25 * Math.sin(time * 10);
+      fillPath(g, ring, C.tealDeep, 0.1);
+      strokeClosed(g, ring, C.teal, 2.8, pulse);
+      strokeClosed(g, groundCircle(v.pos, v.radius * 0.5, 24), C.tealPale, 1.8, 0.6 * pulse);
+      const c = isoProject(v.pos.x, v.pos.y);
+      g.lineStyle(2, C.tealPale, 0.7);
+      g.lineBetween(c.x - 8, c.y, c.x + 8, c.y);
+      g.lineBetween(c.x, c.y - 4, c.x, c.y + 4);
+    }
+
+    // Gloam Rift: swirl of gloam and ember with rotating arcs.
+    for (const rift of sim.rifts) {
+      const fade = clamp(Math.min(rift.remaining / 0.5, (rift.duration - rift.remaining) / 0.3 + 0.2), 0, 1);
+      const outer = groundCircle(rift.pos, rift.radius, 36);
+      fillPath(g, outer, C.gloam, 0.2 * fade);
+      strokeClosed(g, outer, C.violet, 3, 0.8 * fade);
+      for (let k = 0; k < 3; k += 1) {
+        const rr = rift.radius * (0.32 + 0.24 * k);
+        const pts = groundCircle(rift.pos, rr, 20);
+        const off = Math.floor(time * 14 + k * 5) % 20;
+        const seg = Array.from({ length: 7 }, (_, j) => pts[(j + off) % 20] as Vec2);
+        strokeOpen(g, seg, k % 2 === 0 ? C.violetPale : C.ember, 2.4, 0.65 * fade);
+      }
+      const core = isoProject(rift.pos.x, rift.pos.y);
+      g.fillStyle(C.violetDark, 0.55 * fade);
+      g.fillEllipse(core.x, core.y, 34, 16);
+      g.fillStyle(C.violetPale, 0.8 * fade);
+      g.fillCircle(core.x, core.y - 2, 3.2 + Math.sin(time * 9) * 0.8);
+    }
+
+    // Meteor Sigil telegraphs (ring filling as the meteor falls).
+    for (const b of sim.meteorBlasts) {
+      const progress = clamp(1 - b.timer / Math.max(0.01, b.delay), 0, 1);
+      const circlePts = groundCircle(b.pos, b.radius, 36);
+      fillPath(g, circlePts, C.danger, 0.08 + 0.08 * progress);
+      strokeClosed(g, circlePts, b.twin ? C.ember : C.amberBright, 2.8, 0.5 + 0.4 * progress);
+      const filled = groundCircle(b.pos, Math.max(0.08, b.radius * progress), 30);
+      fillPath(g, filled, C.ember, 0.16);
+      strokeClosed(g, filled, C.amberPale, 2.2, 0.75);
+      const cIso = isoProject(b.pos.x, b.pos.y);
+      g.lineStyle(2.4, C.amberPale, 0.75);
+      g.lineBetween(cIso.x - 9, cIso.y, cIso.x + 9, cIso.y);
+      g.lineBetween(cIso.x, cIso.y - 4.5, cIso.x, cIso.y + 4.5);
+      const fall = 1 - progress;
+      g.lineStyle(3, C.ember, 0.75 * (0.4 + progress));
+      g.lineBetween(cIso.x + 26 * fall, cIso.y - 210 * fall, cIso.x + 4 * fall, cIso.y - 34 * fall);
+    }
+
+    // D-5: Bellwarden attack telegraphs + bell interference sigils (from the boss runtime).
+    const boss = sim.boss;
+    if (boss) {
+      for (const z of boss.zones) {
+        const progress = clamp(1 - z.timer / Math.max(0.01, z.delay), 0, 1);
+        const fill = z.kind === 'toll' ? 0x4a9a9a : z.kind === 'nova' ? 0x7a4fb0 : C.danger;
+        const edge = z.kind === 'toll' ? C.frost : z.kind === 'nova' ? C.violetPale : C.dangerBright;
+        const outer = groundCircle(z.pos, z.radius, 40);
+        fillPath(g, outer, fill, 0.08 + 0.1 * progress);
+        strokeClosed(g, outer, edge, z.kind === 'nova' ? 3.8 : 2.8, 0.5 + 0.4 * progress);
+        const filled = groundCircle(z.pos, Math.max(0.08, z.radius * progress), 34);
+        fillPath(g, filled, fill, 0.16);
+        strokeClosed(g, filled, edge, 2.2, 0.8);
+        const cIso = isoProject(z.pos.x, z.pos.y);
+        g.lineStyle(2.4, edge, 0.8);
+        if (z.kind === 'toll') {
+          // Bell glyph: small bell arc over a clapper dot.
+          g.strokeCircle(cIso.x, cIso.y - 2, 6.5);
+          g.lineBetween(cIso.x - 4, cIso.y + 5, cIso.x + 4, cIso.y + 5);
+          g.fillStyle(edge, 0.9);
+          g.fillCircle(cIso.x, cIso.y + 9, 2.2);
+        } else {
+          g.lineBetween(cIso.x - 9, cIso.y, cIso.x + 9, cIso.y);
+          g.lineBetween(cIso.x, cIso.y - 4.5, cIso.x, cIso.y + 4.5);
+        }
+      }
+    }
+  }
+
+  /** Draw live projectiles above actors. */
+  private drawProjectiles(g: G, time: number): void {
+    for (const proj of this.sim.projectiles) {
+      const tone = TONE_COLORS[proj.tone] ?? TONE_COLORS.bolt!;
+      const iso = isoProject(proj.pos.x, proj.pos.y);
+      if (proj.targetPos) {
+        // Lobbed flask: landing reticle + arcing bottle.
+        const total = Math.max(0.01, proj.totalDistance ?? 0.01);
+        const f = clamp(proj.traveled / total, 0, 1);
+        const arcH = Math.sin(f * Math.PI) * 92;
+        strokeClosed(g, groundCircle(proj.targetPos, 1.1, 20), tone.edge, 2, 0.55);
+        g.fillStyle(tone.glow, 0.75);
+        g.fillCircle(iso.x, iso.y - 28 - arcH, 6.5);
+        g.fillStyle(tone.core, 0.95);
+        g.fillCircle(iso.x - 1.5, iso.y - 30 - arcH, 3);
+        continue;
+      }
+      const back = proj.kind === 'piercingShot' ? 1.15 : 0.55;
+      const tail = isoProject(proj.pos.x - proj.dir.x * back, proj.pos.y - proj.dir.y * back);
+      g.lineStyle(proj.kind === 'piercingShot' ? 5 : 3.4, tone.glow, 0.45);
+      g.lineBetween(tail.x, tail.y - 28, iso.x, iso.y - 28);
+      g.lineStyle(proj.kind === 'piercingShot' ? 2.6 : 1.8, tone.edge, 0.95);
+      g.lineBetween(tail.x, tail.y - 28, iso.x, iso.y - 28);
+      const pulse = 0.75 + 0.25 * Math.sin((time + proj.id) * 22);
+      g.fillStyle(tone.glow, 0.35 * pulse);
+      g.fillCircle(iso.x, iso.y - 28, proj.kind === 'piercingShot' ? 9 : 6.5);
+      g.fillStyle(tone.core, 0.98);
+      g.fillCircle(iso.x, iso.y - 28, proj.kind === 'piercingShot' ? 4.2 : 3.2);
+      g.fillStyle(C.shadow, 0.22);
+      g.fillEllipse(iso.x, iso.y + 2, 10, 5);
+    }
+  }
+}

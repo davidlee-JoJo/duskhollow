@@ -1,0 +1,152 @@
+import { z } from 'zod';
+import type { LocaleKey } from './locales';
+
+export type QuestEventKind = 'kill' | 'wave' | 'chest' | 'equip' | 'enterZone' | 'bossKill' | 'talk';
+
+export interface QuestDef {
+  id: string;
+  nameKey: LocaleKey;
+  descKey: LocaleKey;
+  event: QuestEventKind;
+  target: number;
+  /**
+   * Optional detail filter: the event only counts when its `detail` argument matches
+   * (e.g. enemy kind for kill/bossKill, zone id for enterZone, NPC id for talk).
+   * Quests without `match` count every event of their kind.
+   */
+  match?: string;
+  /** Quest id that must be completed before this one becomes active. */
+  prereq?: string;
+  reward: {
+    gold?: number;
+    xp?: number;
+    emberDust?: number;
+    shard?: number;
+  };
+}
+
+/** Quests whose ids start with this prefix belong to Chapter 1 (HUD shows them only inside chapter zones). */
+export const CHAPTER_QUEST_PREFIX = 'q.ch1.';
+
+/** P2C quest skeleton for the proving ground (Chapter 1 main chain plugs into the same shape in P2D). */
+export const QUESTS: readonly QuestDef[] = [
+  {
+    id: 'q.firstBlood',
+    nameKey: 'quest.firstBlood.name',
+    descKey: 'quest.firstBlood.desc',
+    event: 'kill',
+    target: 8,
+    reward: { gold: 25, xp: 30 },
+  },
+  {
+    id: 'q.dustToDust',
+    nameKey: 'quest.dustToDust.name',
+    descKey: 'quest.dustToDust.desc',
+    event: 'kill',
+    target: 25,
+    prereq: 'q.firstBlood',
+    reward: { gold: 45, xp: 70, emberDust: 2 },
+  },
+  {
+    id: 'q.ironClad',
+    nameKey: 'quest.ironClad.name',
+    descKey: 'quest.ironClad.desc',
+    event: 'equip',
+    target: 1,
+    reward: { gold: 15, xp: 25, emberDust: 1 },
+  },
+  {
+    id: 'q.emberTrial',
+    nameKey: 'quest.emberTrial.name',
+    descKey: 'quest.emberTrial.desc',
+    event: 'chest',
+    target: 1,
+    reward: { gold: 20, xp: 20 },
+  },
+  {
+    id: 'q.holdTheLine',
+    nameKey: 'quest.holdTheLine.name',
+    descKey: 'quest.holdTheLine.desc',
+    event: 'wave',
+    target: 3,
+    prereq: 'q.firstBlood',
+    reward: { gold: 60, xp: 90, shard: 1 },
+  },
+  // ---- D-5: Chapter 1 main chain (Weeping Pines → Sunken Bell Chapel → The Bellwarden) ----
+  {
+    id: 'q.ch1.enter',
+    nameKey: 'quest.ch1Enter.name',
+    descKey: 'quest.ch1Enter.desc',
+    event: 'enterZone',
+    match: 'ch1-a',
+    target: 1,
+    reward: { gold: 30, xp: 40 },
+  },
+  {
+    id: 'q.ch1.briar',
+    nameKey: 'quest.ch1Briar.name',
+    descKey: 'quest.ch1Briar.desc',
+    event: 'kill',
+    match: 'briarhound',
+    target: 3,
+    prereq: 'q.ch1.enter',
+    reward: { gold: 35, xp: 50, emberDust: 1 },
+  },
+  {
+    id: 'q.ch1.chapel',
+    nameKey: 'quest.ch1Chapel.name',
+    descKey: 'quest.ch1Chapel.desc',
+    event: 'enterZone',
+    match: 'ch1-b',
+    target: 1,
+    prereq: 'q.ch1.enter',
+    reward: { gold: 40, xp: 60 },
+  },
+  {
+    id: 'q.ch1.bellwarden',
+    nameKey: 'quest.ch1Bellwarden.name',
+    descKey: 'quest.ch1Bellwarden.desc',
+    event: 'bossKill',
+    match: 'bellwarden',
+    target: 1,
+    prereq: 'q.ch1.chapel',
+    reward: { gold: 120, xp: 180, shard: 1 },
+  },
+];
+
+const questDefSchema = z.object({
+  id: z.string().min(1),
+  nameKey: z.string().min(1),
+  descKey: z.string().min(1),
+  event: z.enum(['kill', 'wave', 'chest', 'equip', 'enterZone', 'bossKill', 'talk']),
+  target: z.number().int().min(1),
+  match: z.string().min(1).optional(),
+  prereq: z.string().optional(),
+  reward: z.object({
+    gold: z.number().int().min(0).optional(),
+    xp: z.number().int().min(0).optional(),
+    emberDust: z.number().int().min(0).optional(),
+    shard: z.number().int().min(0).optional(),
+  }),
+});
+
+z.array(questDefSchema)
+  .min(1)
+  .refine((list) => new Set(list.map((q) => q.id)).size === list.length, 'duplicate quest ids')
+  .refine(
+    (list) => {
+      const ids = new Set(list.map((q) => q.id));
+      return list.every((q) => !q.prereq || ids.has(q.prereq));
+    },
+    'quest prereq must reference an existing quest',
+  )
+  .parse(QUESTS);
+
+export function questById(id: string): QuestDef | undefined {
+  return QUESTS.find((q) => q.id === id);
+}
+
+/** True for Chapter 1 main-chain quests (`q.ch1.*`). */
+export function isChapterQuest(quest: QuestDef): boolean {
+  return quest.id.startsWith(CHAPTER_QUEST_PREFIX);
+}

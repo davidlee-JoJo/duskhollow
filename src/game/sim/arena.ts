@@ -1,0 +1,458 @@
+import { COLS, ROWS } from '../shared/iso';
+import { clamp, dist, type Vec2 } from './math';
+
+export type ObstacleKind = 'pillar' | 'brazier' | 'rubble';
+
+export interface Obstacle {
+  id: string;
+  kind: ObstacleKind;
+  pos: Vec2;
+  radius: number;
+  /** Visual height in tiles; purely presentational. */
+  height: number;
+  /** Visual radius multiplier for the base footprint (ground tiles). */
+  footRadius: number;
+}
+
+export interface ArenaDef {
+  cols: number;
+  rows: number;
+  obstacles: Obstacle[];
+  spawnPoints: Vec2[];
+  playerStart: Vec2;
+  /** D-5: optional chest position (defaults to the proving ground's chest spot). */
+  chestPos?: Vec2;
+}
+
+export const ARENA: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'pillar-nw', kind: 'pillar', pos: { x: 8, y: 7 }, radius: 1.05, height: 2.6, footRadius: 0.95 },
+    { id: 'pillar-ne', kind: 'pillar', pos: { x: 24, y: 7 }, radius: 1.05, height: 2.6, footRadius: 0.95 },
+    { id: 'pillar-sw', kind: 'pillar', pos: { x: 8, y: 19 }, radius: 1.05, height: 2.6, footRadius: 0.95 },
+    { id: 'pillar-se', kind: 'pillar', pos: { x: 24, y: 19 }, radius: 1.05, height: 2.6, footRadius: 0.95 },
+    { id: 'brazier-n', kind: 'brazier', pos: { x: 16, y: 5 }, radius: 0.85, height: 1.15, footRadius: 0.8 },
+    { id: 'brazier-s', kind: 'brazier', pos: { x: 16, y: 21 }, radius: 0.85, height: 1.15, footRadius: 0.8 },
+    { id: 'rubble-w', kind: 'rubble', pos: { x: 12.4, y: 13 }, radius: 0.95, height: 0.7, footRadius: 0.95 },
+    { id: 'rubble-e', kind: 'rubble', pos: { x: 19.6, y: 13 }, radius: 0.95, height: 0.7, footRadius: 0.95 },
+  ],
+  spawnPoints: [
+    { x: 3.6, y: 3.6 },
+    { x: 16, y: 2.8 },
+    { x: 28.4, y: 3.6 },
+    { x: 29.2, y: 13 },
+    { x: 28.4, y: 22.4 },
+    { x: 16, y: 23.2 },
+    { x: 3.6, y: 22.4 },
+    { x: 2.8, y: 13 },
+  ],
+  playerStart: { x: 16, y: 13 },
+};
+
+// ---------------------------------------------------------------------------
+// D-5 — Chapter 1 arenas (same 32×26 grid so the A* navigation cache stays valid)
+// ---------------------------------------------------------------------------
+
+/** ch1-a 泣松林 Weeping Pines: an open forest clearing ringed by waystones and bramble. */
+export const ARENA_CH1_A: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'pine-brazier-nw', kind: 'brazier', pos: { x: 8.4, y: 7.4 }, radius: 0.85, height: 1.15, footRadius: 0.8 },
+    { id: 'pine-brazier-ne', kind: 'brazier', pos: { x: 23.6, y: 7.4 }, radius: 0.85, height: 1.15, footRadius: 0.8 },
+    { id: 'pine-root-sw', kind: 'rubble', pos: { x: 7.6, y: 18.6 }, radius: 0.95, height: 0.7, footRadius: 0.95 },
+    { id: 'pine-root-se', kind: 'rubble', pos: { x: 24.4, y: 18.6 }, radius: 0.95, height: 0.7, footRadius: 0.95 },
+    { id: 'pine-root-c', kind: 'rubble', pos: { x: 16, y: 11.4 }, radius: 0.85, height: 0.55, footRadius: 0.85 },
+  ],
+  spawnPoints: [
+    { x: 4.2, y: 4.2 },
+    { x: 16, y: 3.0 },
+    { x: 27.8, y: 4.2 },
+    { x: 29.2, y: 13 },
+    { x: 27.8, y: 21.8 },
+    { x: 4.2, y: 21.8 },
+    { x: 2.8, y: 13 },
+    { x: 10.5, y: 5.2 },
+    { x: 21.5, y: 5.2 },
+  ],
+  playerStart: { x: 16, y: 20.0 },
+  chestPos: { x: 11.6, y: 21.0 },
+};
+
+/** ch1-b 沉鐘禮拜堂 Sunken Bell Chapel: a pillared nave with two altar braziers. */
+export const ARENA_CH1_B: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'chapel-col-nw', kind: 'pillar', pos: { x: 8.7, y: 8.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'chapel-col-sw', kind: 'pillar', pos: { x: 8.7, y: 15.6 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'chapel-col-ne', kind: 'pillar', pos: { x: 23.3, y: 8.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'chapel-col-se', kind: 'pillar', pos: { x: 23.3, y: 15.6 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'chapel-brazier-nw', kind: 'brazier', pos: { x: 12.4, y: 5.2 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'chapel-brazier-ne', kind: 'brazier', pos: { x: 19.6, y: 5.2 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 3.9 },
+    { x: 5.2, y: 6.5 },
+    { x: 26.8, y: 6.5 },
+    { x: 4.4, y: 13 },
+    { x: 27.6, y: 13 },
+    { x: 5.6, y: 21.4 },
+    { x: 26.4, y: 21.4 },
+  ],
+  playerStart: { x: 16, y: 20.4 },
+  chestPos: { x: 16, y: 11.6 },
+};
+
+/** ch1-boss 鳴鐘塔 Bellwarden's Spire: a ritual dais ringed by four braziers. */
+export const ARENA_CH1_BOSS: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'spire-brazier-nw', kind: 'brazier', pos: { x: 8.2, y: 8.2 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'spire-brazier-ne', kind: 'brazier', pos: { x: 23.8, y: 8.2 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'spire-brazier-sw', kind: 'brazier', pos: { x: 8.2, y: 18.8 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'spire-brazier-se', kind: 'brazier', pos: { x: 23.8, y: 18.8 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 4.6 },
+    { x: 5.2, y: 8.4 },
+    { x: 26.8, y: 8.4 },
+    { x: 4.6, y: 17.2 },
+    { x: 27.4, y: 17.2 },
+    { x: 9.2, y: 22.6 },
+    { x: 22.8, y: 22.6 },
+  ],
+  playerStart: { x: 16, y: 20.2 },
+  chestPos: { x: 25.4, y: 21.0 },
+};
+
+/** Arena override for chapter zones; the proving ground and hub resolve to the classic ARENA. */
+export function arenaForZone(zone: string): ArenaDef {
+  if (zone === 'ch1-a') return ARENA_CH1_A;
+  if (zone === 'ch1-b') return ARENA_CH1_B;
+  if (zone === 'ch1-boss') return ARENA_CH1_BOSS;
+  return ARENA;
+}
+
+/** Walkable floor tiles exclude a one-tile border around the 32x26 map. */
+export function tileWalkable(arena: ArenaDef, tx: number, ty: number): boolean {
+  return tx >= 1 && tx <= arena.cols - 2 && ty >= 1 && ty <= arena.rows - 2;
+}
+
+/** True if a circle at (x, y) overlaps a wall, the abyss border, or an obstacle. */
+export function collides(arena: ArenaDef, x: number, y: number, radius: number): boolean {
+  const samples: [number, number][] = [
+    [x, y],
+    [x + radius, y],
+    [x - radius, y],
+    [x, y + radius],
+    [x, y - radius],
+    [x + radius * 0.7071, y + radius * 0.7071],
+    [x - radius * 0.7071, y + radius * 0.7071],
+    [x + radius * 0.7071, y - radius * 0.7071],
+    [x - radius * 0.7071, y - radius * 0.7071],
+  ];
+  for (const [px, py] of samples) {
+    if (!tileWalkable(arena, Math.floor(px), Math.floor(py))) return true;
+  }
+  for (const ob of arena.obstacles) {
+    if (dist({ x, y }, ob.pos) < radius + ob.radius) return true;
+  }
+  return false;
+}
+
+export function isWalkablePoint(arena: ArenaDef, p: Vec2, radius: number): boolean {
+  return !collides(arena, p.x, p.y, radius);
+}
+
+export interface MoveResult {
+  x: number;
+  y: number;
+  blocked: boolean;
+}
+
+/** Slide a circle against walls/obstacles along ground-space axes. */
+export function moveWithCollision(arena: ArenaDef, pos: Vec2, dx: number, dy: number, radius: number): MoveResult {
+  const total = Math.hypot(dx, dy);
+  if (total < 1e-7) return { x: pos.x, y: pos.y, blocked: false };
+  const steps = Math.max(1, Math.ceil(total / 0.08));
+  const sx = dx / steps;
+  const sy = dy / steps;
+  let x = pos.x;
+  let y = pos.y;
+  let blocked = false;
+
+  for (let i = 0; i < steps; i += 1) {
+    if (!collides(arena, x + sx, y + sy, radius)) {
+      x += sx;
+      y += sy;
+      continue;
+    }
+    blocked = true;
+    if (!collides(arena, x + sx, y, radius)) {
+      x += sx;
+    } else if (!collides(arena, x, y + sy, radius)) {
+      y += sy;
+    } else {
+      break;
+    }
+  }
+  return { x, y, blocked };
+}
+
+export function hasLineOfSight(arena: ArenaDef, a: Vec2, b: Vec2, radius: number): boolean {
+  const d = dist(a, b);
+  if (d < 1e-5) return true;
+  const steps = Math.max(1, Math.ceil(d / 0.22));
+  for (let i = 1; i <= steps; i += 1) {
+    const t = i / steps;
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    if (collides(arena, x, y, radius)) return false;
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// A* navigation on a half-tile grid
+// ---------------------------------------------------------------------------
+
+export const NAV_CELL = 0.5;
+export const NAV_COLS = Math.round(COLS / NAV_CELL);
+export const NAV_ROWS = Math.round(ROWS / NAV_CELL);
+export const NAV_RADIUS = 0.44;
+
+const NAV_COUNT = NAV_COLS * NAV_ROWS;
+const walkCache = new WeakMap<ArenaDef, Uint8Array>();
+
+function navWalkable(arena: ArenaDef): Uint8Array {
+  const cached = walkCache.get(arena);
+  if (cached) return cached;
+  const grid = new Uint8Array(NAV_COUNT);
+  for (let gy = 0; gy < NAV_ROWS; gy += 1) {
+    for (let gx = 0; gx < NAV_COLS; gx += 1) {
+      const x = (gx + 0.5) * NAV_CELL;
+      const y = (gy + 0.5) * NAV_CELL;
+      grid[gy * NAV_COLS + gx] = collides(arena, x, y, NAV_RADIUS) ? 0 : 1;
+    }
+  }
+  walkCache.set(arena, grid);
+  return grid;
+}
+
+function cellCenter(gx: number, gy: number): Vec2 {
+  return { x: (gx + 0.5) * NAV_CELL, y: (gy + 0.5) * NAV_CELL };
+}
+
+function cellOf(p: Vec2): { gx: number; gy: number } {
+  return {
+    gx: clamp(Math.floor(p.x / NAV_CELL), 0, NAV_COLS - 1),
+    gy: clamp(Math.floor(p.y / NAV_CELL), 0, NAV_ROWS - 1),
+  };
+}
+
+function findNearestWalkable(grid: Uint8Array, gx: number, gy: number): number {
+  if (grid[gy * NAV_COLS + gx]) return gy * NAV_COLS + gx;
+  for (let ring = 1; ring <= 10; ring += 1) {
+    let best = -1;
+    let bestDist = Infinity;
+    for (let dy = -ring; dy <= ring; dy += 1) {
+      for (let dx = -ring; dx <= ring; dx += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+        const nx = gx + dx;
+        const ny = gy + dy;
+        if (nx < 0 || ny < 0 || nx >= NAV_COLS || ny >= NAV_ROWS) continue;
+        if (!grid[ny * NAV_COLS + nx]) continue;
+        const d = dx * dx + dy * dy;
+        if (d < bestDist) {
+          bestDist = d;
+          best = ny * NAV_COLS + nx;
+        }
+      }
+    }
+    if (best >= 0) return best;
+  }
+  return -1;
+}
+
+class MinHeap {
+  private items: { idx: number; f: number }[] = [];
+
+  get size(): number {
+    return this.items.length;
+  }
+
+  push(idx: number, f: number): void {
+    const items = this.items;
+    items.push({ idx, f });
+    let i = items.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if ((items[parent] as { f: number }).f <= (items[i] as { f: number }).f) break;
+      const tmp = items[parent] as { idx: number; f: number };
+      items[parent] = items[i] as { idx: number; f: number };
+      items[i] = tmp;
+      i = parent;
+    }
+  }
+
+  pop(): { idx: number; f: number } | undefined {
+    const items = this.items;
+    if (items.length === 0) return undefined;
+    const top = items[0] as { idx: number; f: number };
+    const last = items.pop() as { idx: number; f: number };
+    if (items.length > 0) {
+      items[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let smallest = i;
+        if (l < items.length && (items[l] as { f: number }).f < (items[smallest] as { f: number }).f) smallest = l;
+        if (r < items.length && (items[r] as { f: number }).f < (items[smallest] as { f: number }).f) smallest = r;
+        if (smallest === i) break;
+        const tmp = items[smallest] as { idx: number; f: number };
+        items[smallest] = items[i] as { idx: number; f: number };
+        items[i] = tmp;
+        i = smallest;
+      }
+    }
+    return top;
+  }
+}
+
+const gScore = new Float32Array(NAV_COUNT);
+const fScore = new Float32Array(NAV_COUNT);
+const cameFrom = new Int32Array(NAV_COUNT);
+const closed = new Uint8Array(NAV_COUNT);
+const visitedStamp = new Int32Array(NAV_COUNT);
+let stamp = 0;
+
+const DIRS: readonly [number, number, number][] = [
+  [1, 0, 1],
+  [-1, 0, 1],
+  [0, 1, 1],
+  [0, -1, 1],
+  [1, 1, Math.SQRT2],
+  [1, -1, Math.SQRT2],
+  [-1, 1, Math.SQRT2],
+  [-1, -1, Math.SQRT2],
+];
+
+function octile(ax: number, ay: number, bx: number, by: number): number {
+  const dx = Math.abs(ax - bx);
+  const dy = Math.abs(ay - by);
+  return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy);
+}
+
+/**
+ * Find a ground-space path. Returns an empty array if unreachable.
+ * The final waypoint is the exact goal when the goal is walkable; otherwise
+ * it is the nearest walkable cell center.
+ */
+export function findPath(arena: ArenaDef, start: Vec2, goal: Vec2, radius = NAV_RADIUS): Vec2[] {
+  const grid = navWalkable(arena);
+  const s = cellOf(start);
+  const g = cellOf(goal);
+  const startIdx = findNearestWalkable(grid, s.gx, s.gy);
+  const goalIdx = findNearestWalkable(grid, g.gx, g.gy);
+  if (startIdx < 0 || goalIdx < 0) return [];
+
+  stamp += 1;
+  const heap = new MinHeap();
+  gScore[startIdx] = 0;
+  fScore[startIdx] = 0;
+  cameFrom[startIdx] = -1;
+  visitedStamp[startIdx] = stamp;
+  heap.push(startIdx, 0);
+
+  let found = false;
+  while (heap.size > 0) {
+    const top = heap.pop();
+    if (!top) break;
+    const current = top.idx;
+    if (closed[current] === stamp) continue;
+    closed[current] = stamp;
+    if (current === goalIdx) {
+      found = true;
+      break;
+    }
+    const cx = current % NAV_COLS;
+    const cy = Math.floor(current / NAV_COLS);
+    for (const [dx, dy, cost] of DIRS) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= NAV_COLS || ny >= NAV_ROWS) continue;
+      const nIdx = ny * NAV_COLS + nx;
+      if (!grid[nIdx] || closed[nIdx] === stamp) continue;
+      // Prevent cutting corners between two blocked orthogonal cells.
+      if (dx !== 0 && dy !== 0) {
+        if (!grid[cy * NAV_COLS + nx] || !grid[ny * NAV_COLS + cx]) continue;
+      }
+      const tentative = gScore[current]! + cost;
+      if (visitedStamp[nIdx] !== stamp || tentative < gScore[nIdx]!) {
+        visitedStamp[nIdx] = stamp;
+        gScore[nIdx] = tentative;
+        fScore[nIdx] = tentative + octile(nx, ny, goalIdx % NAV_COLS, Math.floor(goalIdx / NAV_COLS));
+        cameFrom[nIdx] = current;
+        heap.push(nIdx, fScore[nIdx]!);
+      }
+    }
+  }
+
+  if (!found) return [];
+
+  const cells: number[] = [];
+  let cur = goalIdx;
+  while (cur !== -1) {
+    cells.push(cur);
+    cur = cameFrom[cur]!;
+  }
+  cells.reverse();
+
+  const raw: Vec2[] = cells.map((idx) => cellCenter(idx % NAV_COLS, Math.floor(idx / NAV_COLS)));
+  if (raw.length > 0) {
+    // Replace last waypoint with the exact goal if it is safe to stand there.
+    const useExactGoal = !collides(arena, goal.x, goal.y, Math.min(radius, 0.36));
+    if (useExactGoal) raw[raw.length - 1] = { x: goal.x, y: goal.y };
+  }
+
+  // Greedy line-of-sight smoothing.
+  const smoothed: Vec2[] = [];
+  let anchorIdx = 0;
+  if (raw.length === 1) {
+    smoothed.push(raw[0] as Vec2);
+    return smoothed;
+  }
+
+  // Try to skip the first cell-center waypoint using the actor's exact position.
+  let skipTo = -1;
+  for (let j = raw.length - 1; j >= 1; j -= 1) {
+    if (hasLineOfSight(arena, start, raw[j] as Vec2, NAV_RADIUS)) {
+      skipTo = j;
+      break;
+    }
+  }
+  if (skipTo >= 1) {
+    smoothed.push(raw[skipTo] as Vec2);
+    anchorIdx = skipTo;
+  } else {
+    smoothed.push(raw[0] as Vec2);
+    anchorIdx = 0;
+  }
+
+  while (anchorIdx < raw.length - 1) {
+    let furthest = anchorIdx + 1;
+    for (let j = raw.length - 1; j > anchorIdx + 1; j -= 1) {
+      if (hasLineOfSight(arena, raw[anchorIdx] as Vec2, raw[j] as Vec2, NAV_RADIUS)) {
+        furthest = j;
+        break;
+      }
+    }
+    smoothed.push(raw[furthest] as Vec2);
+    anchorIdx = furthest;
+  }
+  return smoothed;
+}
