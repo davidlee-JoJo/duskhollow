@@ -298,22 +298,23 @@ button:focus-visible,
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(12px, 2.2vh, 24px) clamp(14px, 2.8vw, 38px) clamp(8px, 1.4vh, 16px);
+  /* Top bar stays pinned to the top; the bottom dock is pushed down by `.hud__bottom { margin-top: auto }`. */
+  justify-content: flex-start;
+  padding: clamp(12px, 2.2vh, 24px) clamp(14px, 2.8vw, 38px) clamp(6px, 1.2vh, 12px);
   pointer-events: none;
 }
 
-/* Soft scrim behind the bottom HUD: enemies fade under the controls instead of peeking out as stray limbs. */
+/* Soft scrim behind the bottom dock only: the main playfield above stays clean and bright. */
 .hud::before {
   content: '';
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: clamp(170px, 27vh, 255px);
+  height: clamp(138px, 21vh, 196px);
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(5, 6, 10, 0) 0%, rgba(5, 6, 10, 0.42) 46%, rgba(4, 5, 9, 0.82) 100%);
+  background: linear-gradient(180deg, rgba(5, 6, 10, 0) 0%, rgba(5, 6, 10, 0.24) 52%, rgba(4, 5, 9, 0.7) 100%);
 }
 
 .hud__top {
@@ -454,7 +455,8 @@ button:focus-visible,
   gap: clamp(8px, 2vw, 28px);
   width: 100%;
   max-width: 1680px;
-  margin: 0 auto;
+  /* Pin the whole dock (XP, skills, belt, orbs) to the very bottom edge of the screen. */
+  margin: auto auto 0;
 }
 
 .orb-wrap {
@@ -471,7 +473,7 @@ button:focus-visible,
 }
 
 .orb {
-  --orb-size: clamp(94px, 10.6vw, 146px);
+  --orb-size: clamp(84px, 9.4vw, 126px);
   position: relative;
   width: var(--orb-size);
   aspect-ratio: 1;
@@ -629,7 +631,7 @@ button:focus-visible,
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -651,7 +653,7 @@ button:focus-visible,
   display: flex;
   align-items: flex-end;
   gap: clamp(5px, 0.55vw, 8px);
-  padding: 10px 13px 15px;
+  padding: 8px 11px 13px;
   border: 1px solid rgba(156, 122, 60, 0.52);
   border-radius: 5px;
   background: linear-gradient(180deg, rgba(26, 28, 36, 0.94) 0%, rgba(11, 12, 17, 0.96) 100%);
@@ -671,7 +673,7 @@ button:focus-visible,
 
 .slot {
   position: relative;
-  width: clamp(50px, 4.5vw, 64px);
+  width: clamp(46px, 4.1vw, 58px);
   aspect-ratio: 1;
   border-radius: 4px;
   border: 1px solid #705b35;
@@ -748,11 +750,11 @@ button:focus-visible,
 
 .slot__cost {
   position: absolute;
-  top: -7px;
-  right: -7px;
+  top: -6px;
+  right: -6px;
   z-index: 3;
-  min-width: 19px;
-  padding: 1px 5px;
+  min-width: 18px;
+  padding: 1px 4px;
   border-radius: 999px;
   border: 1px solid #5c3711;
   background: linear-gradient(180deg, #ffd78c, #e09136);
@@ -826,9 +828,9 @@ button:focus-visible,
 .belt {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 7px;
-  padding: 5px 10px 4px;
+  gap: 5px;
+  margin-top: 5px;
+  padding: 4px 8px 3px;
   border: 1px solid rgba(156, 122, 60, 0.36);
   border-radius: 4px;
   background: rgba(11, 12, 17, 0.84);
@@ -842,8 +844,8 @@ button:focus-visible,
 
 .belt-slot {
   position: relative;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
   border: 1px solid rgba(156, 122, 60, 0.3);
@@ -854,8 +856,8 @@ button:focus-visible,
 }
 
 .belt-slot svg {
-  width: 19px;
-  height: 19px;
+  width: 17px;
+  height: 17px;
 }
 
 .belt-slot.is-full {
@@ -879,11 +881,11 @@ button:focus-visible,
 }
 
 .hud__hint {
-  margin: 9px 0 0;
+  margin: 5px 0 0;
   text-align: center;
-  font-size: 11.5px;
+  font-size: 11px;
   letter-spacing: 0.05em;
-  color: rgba(233, 221, 196, 0.82);
+  color: rgba(233, 221, 196, 0.72);
   text-shadow: 0 1px 3px #000, 0 0 10px rgba(0, 0, 0, 0.9);
 }
 
@@ -926,7 +928,7 @@ button:focus-visible,
 
 .toast {
   position: absolute;
-  bottom: clamp(186px, 27vh, 284px);
+  bottom: clamp(190px, 27vh, 246px);
   left: 50%;
   padding: 7px 20px;
   border: 1px solid rgba(224, 138, 46, 0.55);
@@ -1588,7 +1590,7 @@ dialog.modal::backdrop {
 
 @media (max-height: 640px) {
   .orb {
-    --orb-size: clamp(78px, 9vw, 112px);
+    --orb-size: clamp(74px, 8.4vw, 104px);
   }
 
   .hud__bottom {
@@ -1596,7 +1598,7 @@ dialog.modal::backdrop {
   }
 
   .slot {
-    width: clamp(44px, 4vw, 54px);
+    width: clamp(42px, 3.9vw, 52px);
   }
 
   .hud__hint {
