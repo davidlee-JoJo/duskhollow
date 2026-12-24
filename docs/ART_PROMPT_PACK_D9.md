@@ -1,9 +1,10 @@
 # D-9 美術補件提示詞包（CH4 敵人四向 sprite 與空殼君王 P2／P3 立繪）
 
 > 給：使用者／外部生圖 AI（貼上即用）
-> 狀態：2026-12-24 建立｜對應進度：D-9 第四章「無光王座」＋三結局已完成並上線
-> **目前遊戲已可完整玩第一～四章與三結局**。第四章的空殼君王 P1 立繪已由 `art/raw/B4_HOLLOW_SOVEREIGN.png` 後製接入（`public/assets/art/boss/sovereign-p1.png`，視覺 QA PASS）；三個結局插畫已由 `art/raw/KEY_ENDING_{REKINDLE,SHATTER,BEAR}.png` 後製接入（`public/assets/art/endings/ending-{rekindle,shatter,bear}.jpg`）。**CH4 兩種新敵人目前是重用 CH1 的 knight atlas 加顏色 tint 佔位**（空殼哨衛＝冷銀紫、日蝕侍僧＝暮蝕紫），空殼君王的 P2／P3 階段目前沿用 P1 立繪。
-> 這份文件只列**現在還缺、補上會直接提升遊戲內畫面**的圖：**2 張敵人四向 sprite 表**＋**2 張 Boss P2／P3 立繪**（共 4 張 P0，全部放 `art/incoming/`）。其他素材（地圖、VFX、物品圖示、UI、音訊 65 檔、CH1–CH3 敵人、B1–B3 立繪、D8 補件 8 張）都已經有了，不要重生。
+> 狀態：**2026-12-24 已交付並接入完成**——使用者已提供 `DUSKHOLLOW_CH4_Art_Pack.zip`（4 張 P0 全數到齊：`B4_HOLLOW_SOVEREIGN_P2.png`、`B4_HOLLOW_SOVEREIGN_P3.png`、`SPR_HOLLOW_SENTINEL.png`、`SPR_ECLIPSE_ACOLYTE.png`；筆記另存 `art/incoming/CH4_notes.md`／`CH4_MANIFEST.json`）。已後製成 `public/assets/art/boss/sovereign-p2.png`／`sovereign-p3.png` 與 `public/assets/art/sprites/hollowSentinel.png`／`eclipseAcolyte.png` 並接入：`BOSS_ART_MAX_PHASE` 四隻 Boss 全 3（空殼君王 P1–P3 每階段換圖）、`ACTOR_ATLASES` 13 筆（CH1–CH4 全部敵人專屬四向 atlas）、`ENEMY_TINTS` 清空、`ENEMY_ATLAS_ALIASES` 只餘 Boss fallback。**本文件保留作規格／提示詞參考**：4 張 P0 提示詞已完成任務，除非要出 `-v2` 微調，否則不需重跑；收件與 QA 紀錄見 [`ART_ASSETS.md`](./ART_ASSETS.md) §3 與 [`HANDOFF.md`](./HANDOFF.md) §0。
+> 對應進度：D-9 第四章「無光王座」＋三結局＋CH4 美術補件（2026-12-24）
+> **目前遊戲已可完整玩第一～四章與三結局，所有 Boss 皆有 P1–P3 立繪、所有 CH1–CH4 敵人皆用專屬四向 sprite**。第四章的空殼君王 P1 立繪由 `art/raw/B4_HOLLOW_SOVEREIGN.png` 後製接入（`public/assets/art/boss/sovereign-p1.png`），P2／P3 由本包後製接入；三個結局插畫由 `art/raw/KEY_ENDING_{REKINDLE,SHATTER,BEAR}.png` 後製接入（`public/assets/art/endings/ending-{rekindle,shatter,bear}.jpg`）。
+> 這份文件原本列出 4 張 P0（2 張敵人四向 sprite 表＋2 張 Boss P2／P3 立繪）；現已全部收件。其他仍屬可選／未來補件：結算插畫 `KEY_CHAPTER_CLEAR_CH1..3`、`SPR_DROWNED-v2`／`SPR_FURNACE_KNIGHT-v2`／`B3_REGENT_P1..P3-v2` 等 `-v2` 微調，以及 `CH4_ENEMY_SHEET`／`CH4_PROPS_SHEET` 等 raw 後製延伸。
 > 相關文件：[`ART_PROMPT_PACK_D8.md`](./ART_PROMPT_PACK_D8.md)（D-8 已交付的 8 張 P0＋相同規格與共用提示詞積木）、[`ART_MISSING_BRIEF.md`](./ART_MISSING_BRIEF.md)、[`ART_ASSETS.md`](./ART_ASSETS.md)、[`HANDOFF.md`](./HANDOFF.md) §0。
 
 ---
