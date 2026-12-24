@@ -9,12 +9,13 @@ import {
   type ChapterZoneId,
 } from '../../content/chapter';
 import { LEVEL_REWARDS, applyXpGain } from '../../content/progression';
+import { ENDING_IDS, isEndingId, type EndingId } from '../../content/endings';
 import { addItemAuto, type ProfileState } from './inventory';
 import { generateItem, type ItemInstance } from './items';
 import { Rng } from './math';
 
 // ---------------------------------------------------------------------------
-// D-5 / D-7 / D-8 — Chapter progress state (persisted additively inside SaveData v4)
+// D-5 / D-7 / D-8 / D-9 — Chapter progress state (persisted additively inside SaveData v4)
 // ---------------------------------------------------------------------------
 
 export interface ChapterState {
@@ -30,10 +31,29 @@ export interface ChapterState {
   ch3Cleared: boolean;
   /** Number of Chapter 3 clears (drives replay rewards). */
   ch3Clears: number;
+  /** True once the Hollow Sovereign has been defeated at least once. */
+  ch4Cleared: boolean;
+  /** Number of Chapter 4 clears (drives replay rewards). */
+  ch4Clears: number;
+  /** D-9: latest ending chosen at the Ashen Throne (null until the player picks one). */
+  ending: EndingId | null;
+  /** D-9: every ending ever chosen on this character (collection; order of first choice). */
+  endings: EndingId[];
 }
 
 export function createDefaultChapterState(): ChapterState {
-  return { ch1Cleared: false, ch1Clears: 0, ch2Cleared: false, ch2Clears: 0, ch3Cleared: false, ch3Clears: 0 };
+  return {
+    ch1Cleared: false,
+    ch1Clears: 0,
+    ch2Cleared: false,
+    ch2Clears: 0,
+    ch3Cleared: false,
+    ch3Clears: 0,
+    ch4Cleared: false,
+    ch4Clears: 0,
+    ending: null,
+    endings: [],
+  };
 }
 
 function normalizeChapterEntry(cleared: unknown, clears: unknown): { cleared: boolean; clears: number } {
@@ -48,6 +68,13 @@ export function normalizeChapterState(raw: unknown): ChapterState {
   const ch1 = normalizeChapterEntry(obj.ch1Cleared, obj.ch1Clears);
   const ch2 = normalizeChapterEntry(obj.ch2Cleared, obj.ch2Clears);
   const ch3 = normalizeChapterEntry(obj.ch3Cleared, obj.ch3Clears);
+  const ch4 = normalizeChapterEntry(obj.ch4Cleared, obj.ch4Clears);
+  const rawEndings = Array.isArray(obj.endings) ? obj.endings : [];
+  const ending: EndingId | null = isEndingId(obj.ending) ? obj.ending : null;
+  const collected = new Set<EndingId>();
+  for (const entry of rawEndings) if (isEndingId(entry)) collected.add(entry);
+  if (ending) collected.add(ending);
+  const endings = ENDING_IDS.filter((id) => collected.has(id));
   return {
     ch1Cleared: ch1.cleared,
     ch1Clears: ch1.clears,
@@ -55,19 +82,46 @@ export function normalizeChapterState(raw: unknown): ChapterState {
     ch2Clears: ch2.clears,
     ch3Cleared: ch3.cleared,
     ch3Clears: ch3.clears,
+    ch4Cleared: ch4.cleared,
+    ch4Clears: ch4.clears,
+    ending,
+    endings,
   };
 }
 
 /** True when a chapter has been cleared at least once (reads the per-chapter flags). */
 export function isChapterCleared(chapter: ChapterState, chapterId: ChapterId): boolean {
+  if (chapterId === 'ch4') return chapter.ch4Cleared;
   if (chapterId === 'ch3') return chapter.ch3Cleared;
   return chapterId === 'ch2' ? chapter.ch2Cleared : chapter.ch1Cleared;
 }
 
-/** Clears recorded for a chapter (reads `ch1Clears` / `ch2Clears` / `ch3Clears`). */
+/** Clears recorded for a chapter (reads `ch1Clears` … `ch4Clears`). */
 export function chapterClearCount(chapter: ChapterState, chapterId: ChapterId): number {
+  if (chapterId === 'ch4') return chapter.ch4Clears;
   if (chapterId === 'ch3') return chapter.ch3Clears;
   return chapterId === 'ch2' ? chapter.ch2Clears : chapter.ch1Clears;
+}
+
+/** D-9: record an ending choice at the Ashen Throne (updates the latest ending + collection). */
+export function recordEnding(chapter: ChapterState, ending: EndingId): ChapterState {
+  const has = chapter.endings.includes(ending);
+  if (chapter.ending === ending && has) return chapter;
+  return {
+    ...chapter,
+    ending,
+    endings: has ? chapter.endings : [...chapter.endings, ending],
+  };
+}
+
+/** D-9: true when this character has chosen the given ending at least once. */
+export function hasEnding(chapter: ChapterState, ending: EndingId): boolean {
+  return chapter.endings.includes(ending);
+}
+
+/** D-9: number of distinct endings collected (0–3). */
+export function endingCount(chapter: ChapterState): number {
+  return chapter.endings.length;
 }
 
 /** True when the chapter's hub gate is unlocked (Chapter 1 is open from the start). */
@@ -142,7 +196,7 @@ export function chapterRewardSeed(characterSeed: number, clears: number, salt = 
   return h >>> 0;
 }
 
-const CHAPTER_REWARD_SALT: Record<ChapterId, number> = { ch1: 0, ch2: 0x7a1d5b3, ch3: 0x3f9a1c7 };
+const CHAPTER_REWARD_SALT: Record<ChapterId, number> = { ch1: 0, ch2: 0x7a1d5b3, ch3: 0x3f9a1c7, ch4: 0x5b2e9d1 };
 
 /** Apply a chapter clear (default Chapter 1): gold, XP, materials and one guaranteed item. */
 export function grantChapterClear(
@@ -188,11 +242,13 @@ export function grantChapterClear(
     inventory: inventory ?? profile.inventory,
   };
   const nextChapter: ChapterState =
-    chapterId === 'ch3'
-      ? { ...chapter, ch3Cleared: true, ch3Clears: prevClears + 1 }
-      : chapterId === 'ch2'
-        ? { ...chapter, ch2Cleared: true, ch2Clears: prevClears + 1 }
-        : { ...chapter, ch1Cleared: true, ch1Clears: prevClears + 1 };
+    chapterId === 'ch4'
+      ? { ...chapter, ch4Cleared: true, ch4Clears: prevClears + 1 }
+      : chapterId === 'ch3'
+        ? { ...chapter, ch3Cleared: true, ch3Clears: prevClears + 1 }
+        : chapterId === 'ch2'
+          ? { ...chapter, ch2Cleared: true, ch2Clears: prevClears + 1 }
+          : { ...chapter, ch1Cleared: true, ch1Clears: prevClears + 1 };
 
   return {
     chapterId,

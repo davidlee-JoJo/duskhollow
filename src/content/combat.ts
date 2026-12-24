@@ -232,6 +232,61 @@ export const ENEMIES = {
       knockback: 1.3,
     },
   },
+  /** D-9 Chapter 4: eclipse-sworn sentinel of the Silent Causeway, swings a heavy blade (knight atlas placeholder, silver-violet tint). */
+  hollowSentinel: {
+    name: 'Hollow Sentinel',
+    hp: 150,
+    speed: 2.7,
+    radius: 0.36,
+    spawnDelay: 0.6,
+    xpLabel: 'hollowSentinel',
+    slash: {
+      triggerRange: 1.8,
+      range: 2.1,
+      arcDeg: 96,
+      windup: 0.46,
+      damage: 19,
+      recover: 0.4,
+      cooldown: 1.05,
+      knockback: 0.5,
+    },
+  },
+  /** D-9 Chapter 4: Hollow Cathedral priest whose eclipse slam marks the ground (knight atlas placeholder, violet tint). */
+  eclipseAcolyte: {
+    name: 'Eclipse Acolyte',
+    hp: 250,
+    speed: 1.85,
+    radius: 0.46,
+    spawnDelay: 0.8,
+    xpLabel: 'eclipseAcolyte',
+    slam: {
+      triggerRange: 6.4,
+      radius: 2.35,
+      windup: 0.95,
+      damage: 28,
+      recover: 0.74,
+      cooldown: 2.0,
+      knockback: 1.35,
+    },
+  },
+  /** D-9 Chapter 4 final boss: the Hollow Sovereign of the Ashen Throne (scripted phases in content/chapter.ts). */
+  sovereign: {
+    name: 'The Hollow Sovereign',
+    hp: 2800,
+    speed: 1.6,
+    radius: 0.84,
+    spawnDelay: 0.9,
+    xpLabel: 'sovereign',
+    slam: {
+      triggerRange: 7.8,
+      radius: 2.6,
+      windup: 1.0,
+      damage: 31,
+      recover: 0.72,
+      cooldown: 2.3,
+      knockback: 1.35,
+    },
+  },
 } as const;
 
 export const WAVES = {
@@ -271,6 +326,9 @@ const HP_SCALE_PER_WAVE: Record<string, number> = {
   slaghusk: 0.065,
   furnaceKnight: 0.075,
   regent: 0,
+  hollowSentinel: 0.07,
+  eclipseAcolyte: 0.085,
+  sovereign: 0,
 };
 
 export function waveHpScale(wave: number, kind: string): number {

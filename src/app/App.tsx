@@ -5,6 +5,7 @@ import { audioDirector } from '../game/audio/AudioDirector';
 import { musicSceneFor } from '../game/audio/musicScenes';
 import { BuildDialog } from '../ui/BuildDialog';
 import { ChapterClearDialog } from '../ui/ChapterClearDialog';
+import { EndingDialog } from '../ui/EndingDialog';
 import { CharacterSelectDialog } from '../ui/CharacterSelectDialog';
 import { DeathDialog } from '../ui/DeathDialog';
 import { HubView } from '../ui/HubView';
@@ -76,6 +77,7 @@ export function App() {
   const bestWave = useUi((s) => s.hud.bestWave);
   const bossPhase = useUi((s) => s.hud.boss?.phase ?? null);
   const chapterClearOpen = useUi((s) => s.chapterClear !== null);
+  const endingOpen = useUi((s) => s.endingOpen);
   const zoneId = useUi((s) => s.zoneId);
   // Character select / create overlay: opened from the title screen or the pause menu.
   const [charSelectOpen, setCharSelectOpen] = useState(false);
@@ -114,10 +116,10 @@ export function App() {
         phase,
         zoneId,
         bossPhase,
-        victoryOpen: chapterClearOpen,
+        victoryOpen: chapterClearOpen || endingOpen,
       }),
     );
-  }, [phase, zoneId, bossPhase, chapterClearOpen]);
+  }, [phase, zoneId, bossPhase, chapterClearOpen, endingOpen]);
 
   // Flush pending autosave work when the tab is hidden or closed.
   useEffect(() => {
@@ -296,6 +298,7 @@ export function App() {
         onRise={handleRestart}
       />
       <ChapterClearDialog />
+      <EndingDialog />
     </div>
   );
 }

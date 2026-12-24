@@ -292,6 +292,91 @@ export const ARENA_CH3_BOSS: ArenaDef = {
   chestPos: { x: 25.2, y: 21.2 },
 };
 
+// ---------------------------------------------------------------------------
+// D-9 — Chapter 4 arenas (same 32×26 grid so the A* navigation cache stays valid)
+// ---------------------------------------------------------------------------
+
+/** ch4-a 寂靜長堤 Silent Causeway: a broken bridge-walk lined with headless statue plinths and fallen rubble. */
+export const ARENA_CH4_A: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'causeway-statue-nw', kind: 'pillar', pos: { x: 9.0, y: 8.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'causeway-statue-ne', kind: 'pillar', pos: { x: 23.0, y: 8.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'causeway-statue-sw', kind: 'pillar', pos: { x: 9.0, y: 17.4 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'causeway-statue-se', kind: 'pillar', pos: { x: 23.0, y: 17.4 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'causeway-rubble-w', kind: 'rubble', pos: { x: 12.6, y: 12.6 }, radius: 0.8, height: 0.55, footRadius: 0.8 },
+    { id: 'causeway-rubble-e', kind: 'rubble', pos: { x: 19.4, y: 12.6 }, radius: 0.8, height: 0.55, footRadius: 0.8 },
+    { id: 'causeway-beacon-n', kind: 'brazier', pos: { x: 16.0, y: 5.2 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 3.4 },
+    { x: 5.0, y: 6.5 },
+    { x: 27.0, y: 6.5 },
+    { x: 4.0, y: 13.0 },
+    { x: 28.0, y: 13.0 },
+    { x: 5.4, y: 21.6 },
+    { x: 26.6, y: 21.6 },
+    { x: 10.4, y: 4.8 },
+  ],
+  playerStart: { x: 16, y: 20.4 },
+  chestPos: { x: 16, y: 13.2 },
+};
+
+/** ch4-b 空殼大教堂 Hollow Cathedral: a broken nave with corner pillars, two rows of pews and cold braziers. */
+export const ARENA_CH4_B: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'cathedral-col-nw', kind: 'pillar', pos: { x: 8.8, y: 8.4 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'cathedral-col-ne', kind: 'pillar', pos: { x: 23.2, y: 8.4 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'cathedral-col-sw', kind: 'pillar', pos: { x: 8.8, y: 17.6 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'cathedral-col-se', kind: 'pillar', pos: { x: 23.2, y: 17.6 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'cathedral-pew-nw', kind: 'rubble', pos: { x: 12.6, y: 11.4 }, radius: 0.85, height: 0.6, footRadius: 0.85 },
+    { id: 'cathedral-pew-ne', kind: 'rubble', pos: { x: 19.4, y: 11.4 }, radius: 0.85, height: 0.6, footRadius: 0.85 },
+    { id: 'cathedral-pew-sw', kind: 'rubble', pos: { x: 12.6, y: 15.0 }, radius: 0.85, height: 0.6, footRadius: 0.85 },
+    { id: 'cathedral-pew-se', kind: 'rubble', pos: { x: 19.4, y: 15.0 }, radius: 0.85, height: 0.6, footRadius: 0.85 },
+    { id: 'cathedral-brazier-nw', kind: 'brazier', pos: { x: 12.4, y: 5.0 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'cathedral-brazier-ne', kind: 'brazier', pos: { x: 19.6, y: 5.0 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 3.8 },
+    { x: 5.2, y: 6.4 },
+    { x: 26.8, y: 6.4 },
+    { x: 4.4, y: 13.0 },
+    { x: 27.6, y: 13.0 },
+    { x: 5.6, y: 21.6 },
+    { x: 26.4, y: 21.6 },
+  ],
+  playerStart: { x: 16, y: 20.6 },
+  chestPos: { x: 16, y: 13.2 },
+};
+
+/** ch4-boss 灰燼王座 Ashen Throne: a sunless dais ringed by four pale braziers and twin broken statues. */
+export const ARENA_CH4_BOSS: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'ashen-brazier-nw', kind: 'brazier', pos: { x: 8.4, y: 8.4 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'ashen-brazier-ne', kind: 'brazier', pos: { x: 23.6, y: 8.4 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'ashen-brazier-sw', kind: 'brazier', pos: { x: 8.4, y: 18.8 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'ashen-brazier-se', kind: 'brazier', pos: { x: 23.6, y: 18.8 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'ashen-statue-w', kind: 'rubble', pos: { x: 5.8, y: 13.2 }, radius: 0.85, height: 0.6, footRadius: 0.85 },
+    { id: 'ashen-statue-e', kind: 'rubble', pos: { x: 26.2, y: 13.2 }, radius: 0.85, height: 0.6, footRadius: 0.85 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 4.4 },
+    { x: 5.4, y: 8.6 },
+    { x: 26.6, y: 8.6 },
+    { x: 5.0, y: 17.6 },
+    { x: 27.0, y: 17.6 },
+    { x: 9.6, y: 22.6 },
+    { x: 22.4, y: 22.6 },
+  ],
+  playerStart: { x: 16, y: 20.4 },
+  chestPos: { x: 25.2, y: 21.2 },
+};
+
 /** Arena override for chapter zones; the proving ground and hub resolve to the classic ARENA. */
 export function arenaForZone(zone: string): ArenaDef {
   if (zone === 'ch1-a') return ARENA_CH1_A;
@@ -303,6 +388,9 @@ export function arenaForZone(zone: string): ArenaDef {
   if (zone === 'ch3-a') return ARENA_CH3_A;
   if (zone === 'ch3-b') return ARENA_CH3_B;
   if (zone === 'ch3-boss') return ARENA_CH3_BOSS;
+  if (zone === 'ch4-a') return ARENA_CH4_A;
+  if (zone === 'ch4-b') return ARENA_CH4_B;
+  if (zone === 'ch4-boss') return ARENA_CH4_BOSS;
   return ARENA;
 }
 

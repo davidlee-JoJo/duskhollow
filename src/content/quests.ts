@@ -32,6 +32,7 @@ export const CHAPTER_QUEST_PREFIXES: Record<ChapterId, string> = {
   ch1: 'q.ch1.',
   ch2: 'q.ch2.',
   ch3: 'q.ch3.',
+  ch4: 'q.ch4.',
 };
 
 /** P2C quest skeleton for the proving ground (Chapter 1 main chain plugs into the same shape in P2D). */
@@ -198,6 +199,46 @@ export const QUESTS: readonly QuestDef[] = [
     prereq: 'q.ch3.forge',
     reward: { gold: 260, xp: 420, shard: 2 },
   },
+  // ---- D-9: Chapter 4 main chain (Silent Causeway → Hollow Cathedral → The Hollow Sovereign) ----
+  {
+    id: 'q.ch4.enter',
+    nameKey: 'quest.ch4Enter.name',
+    descKey: 'quest.ch4Enter.desc',
+    event: 'enterZone',
+    match: 'ch4-a',
+    target: 1,
+    reward: { gold: 90, xp: 160 },
+  },
+  {
+    id: 'q.ch4.sentinel',
+    nameKey: 'quest.ch4Sentinel.name',
+    descKey: 'quest.ch4Sentinel.desc',
+    event: 'kill',
+    match: 'hollowSentinel',
+    target: 4,
+    prereq: 'q.ch4.enter',
+    reward: { gold: 100, xp: 180, emberDust: 2 },
+  },
+  {
+    id: 'q.ch4.cathedral',
+    nameKey: 'quest.ch4Cathedral.name',
+    descKey: 'quest.ch4Cathedral.desc',
+    event: 'enterZone',
+    match: 'ch4-b',
+    target: 1,
+    prereq: 'q.ch4.enter',
+    reward: { gold: 110, xp: 200 },
+  },
+  {
+    id: 'q.ch4.sovereign',
+    nameKey: 'quest.ch4Sovereign.name',
+    descKey: 'quest.ch4Sovereign.desc',
+    event: 'bossKill',
+    match: 'sovereign',
+    target: 1,
+    prereq: 'q.ch4.cathedral',
+    reward: { gold: 320, xp: 560, shard: 3 },
+  },
 ];
 
 const questDefSchema = z.object({
@@ -232,11 +273,12 @@ export function questById(id: string): QuestDef | undefined {
   return QUESTS.find((q) => q.id === id);
 }
 
-/** Chapter a main-chain quest belongs to (`q.ch1.*` / `q.ch2.*` / `q.ch3.*`), or null for proving-ground quests. */
+/** Chapter a main-chain quest belongs to (`q.ch1.*` / `q.ch2.*` / `q.ch3.*` / `q.ch4.*`), or null for proving-ground quests. */
 export function questChapterId(quest: QuestDef): ChapterId | null {
   if (quest.id.startsWith(CHAPTER_QUEST_PREFIXES.ch1)) return 'ch1';
   if (quest.id.startsWith(CHAPTER_QUEST_PREFIXES.ch2)) return 'ch2';
   if (quest.id.startsWith(CHAPTER_QUEST_PREFIXES.ch3)) return 'ch3';
+  if (quest.id.startsWith(CHAPTER_QUEST_PREFIXES.ch4)) return 'ch4';
   return null;
 }
 

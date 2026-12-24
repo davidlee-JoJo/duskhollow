@@ -218,6 +218,9 @@ export const CODEX_MONSTERS: readonly CodexMonsterDef[] = [
   { id: 'slaghusk', nameKey: 'hub.codex.monster.slaghusk.name', descKey: 'hub.codex.monster.slaghusk.desc' },
   { id: 'furnaceKnight', nameKey: 'hub.codex.monster.furnaceKnight.name', descKey: 'hub.codex.monster.furnaceKnight.desc' },
   { id: 'regent', nameKey: 'hub.codex.monster.regent.name', descKey: 'hub.codex.monster.regent.desc' },
+  { id: 'hollowSentinel', nameKey: 'hub.codex.monster.hollowSentinel.name', descKey: 'hub.codex.monster.hollowSentinel.desc' },
+  { id: 'eclipseAcolyte', nameKey: 'hub.codex.monster.eclipseAcolyte.name', descKey: 'hub.codex.monster.eclipseAcolyte.desc' },
+  { id: 'sovereign', nameKey: 'hub.codex.monster.sovereign.name', descKey: 'hub.codex.monster.sovereign.desc' },
 ];
 
 export interface CodexStoryDef {
@@ -234,6 +237,8 @@ export const CODEX_STORY: readonly CodexStoryDef[] = [
   { id: 'tideindex', titleKey: 'hub.codex.story.tideindex.title', textKey: 'hub.codex.story.tideindex.text' },
   { id: 'embergate', titleKey: 'hub.codex.story.embergate.title', textKey: 'hub.codex.story.embergate.text' },
   { id: 'heartforge', titleKey: 'hub.codex.story.heartforge.title', textKey: 'hub.codex.story.heartforge.text' },
+  { id: 'lastbastion', titleKey: 'hub.codex.story.lastbastion.title', textKey: 'hub.codex.story.lastbastion.text' },
+  { id: 'firstflame', titleKey: 'hub.codex.story.firstflame.title', textKey: 'hub.codex.story.firstflame.text' },
 ];
 
 // ---------------------------------------------------------------------------

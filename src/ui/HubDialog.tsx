@@ -15,10 +15,11 @@ import {
 } from '../content/hub';
 import { EQUIP_SLOTS, LEGENDARIES, baseById, type MaterialId } from '../content/items';
 import { QUESTS, isChapterQuest } from '../content/quests';
+import { ENDINGS, ENDING_ORDER } from '../content/endings';
 import type { LocaleKey, TranslateFn } from '../content/locales';
 import { useT } from '../app/i18n';
 import { itemName, rarityLabel, baseSlotLabelKey } from '../app/format';
-import { npcArtUrl, tabIconUrl } from '../app/assets';
+import { endingArtUrl, npcArtUrl, tabIconUrl } from '../app/assets';
 import {
   acceptBountyAction,
   buyShopOfferAction,
@@ -111,6 +112,7 @@ export function HubDialog({
   onTravelChapter,
   onTravelChapter2,
   onTravelChapter3,
+  onTravelChapter4,
 }: {
   npc: HubNpcId | null;
   onClose: () => void;
@@ -118,6 +120,7 @@ export function HubDialog({
   onTravelChapter: () => void;
   onTravelChapter2: () => void;
   onTravelChapter3: () => void;
+  onTravelChapter4: () => void;
 }) {
   const def = npc ? hubNpcById(npc) : null;
   return (
@@ -131,6 +134,7 @@ export function HubDialog({
           onTravelChapter={onTravelChapter}
           onTravelChapter2={onTravelChapter2}
           onTravelChapter3={onTravelChapter3}
+          onTravelChapter4={onTravelChapter4}
         />
       ) : null}
     </Modal>
@@ -144,6 +148,7 @@ function DialogBody({
   onTravelChapter,
   onTravelChapter2,
   onTravelChapter3,
+  onTravelChapter4,
 }: {
   def: HubNpcDef;
   onClose: () => void;
@@ -151,6 +156,7 @@ function DialogBody({
   onTravelChapter: () => void;
   onTravelChapter2: () => void;
   onTravelChapter3: () => void;
+  onTravelChapter4: () => void;
 }) {
   const t = useT();
   const [announce, setAnnounce] = useState('');
@@ -190,6 +196,7 @@ function DialogBody({
             onTravelChapter={onTravelChapter}
             onTravelChapter2={onTravelChapter2}
             onTravelChapter3={onTravelChapter3}
+            onTravelChapter4={onTravelChapter4}
           />
         ) : null}
       </div>
@@ -673,6 +680,7 @@ type PellTab = 'stash' | 'codex';
 function PellService({ t, setAnnounce }: ServiceProps) {
   const profile = useUi((s) => s.profile);
   const hub = useUi((s) => s.hub);
+  const chapter = useUi((s) => s.chapter);
   const [tab, setTab] = useState<PellTab>('stash');
   const panelId = 'hub-pell-panel';
 
@@ -847,6 +855,50 @@ function PellService({ t, setAnnounce }: ServiceProps) {
                 })}
               </div>
             </section>
+
+            <section className="codex__group" aria-label={t('hub.pell.codexEndings')}>
+              <h3 className="section-title">
+                {t('hub.pell.codexEndings')}{' '}
+                <span className="hub-count">
+                  {t('hub.pell.codexCount', { n: chapter.endings.length, total: ENDING_ORDER.length })}
+                </span>
+              </h3>
+              <div className="codex-grid">
+                {ENDING_ORDER.map((id) => {
+                  const def = ENDINGS[id];
+                  const found = chapter.endings.includes(id);
+                  const current = chapter.ending === id;
+                  return (
+                    <article
+                      key={id}
+                      className={`codex-card codex-card--ending${found ? ' is-found' : ' is-locked'}${
+                        current ? ' is-current' : ''
+                      }`}
+                    >
+                      <div className="codex-ending__art-wrap" aria-hidden="true">
+                        {found ? (
+                          <img
+                            className="codex-ending__art"
+                            src={endingArtUrl(id)}
+                            alt=""
+                            loading="lazy"
+                            draggable={false}
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        ) : null}
+                      </div>
+                      <h4>
+                        {found ? t(def.nameKey) : t('hub.pell.codexUnknown')}
+                        {current ? <span className="codex-ending__badge">{t('ending.current')}</span> : null}
+                      </h4>
+                      <p>{found ? t(def.summaryKey) : t('hub.pell.codexEndingLocked')}</p>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
           </div>
         )}
       </div>
@@ -865,11 +917,13 @@ function ElowenService({
   onTravelChapter,
   onTravelChapter2,
   onTravelChapter3,
+  onTravelChapter4,
 }: ServiceProps & {
   onTravel: () => void;
   onTravelChapter: () => void;
   onTravelChapter2: () => void;
   onTravelChapter3: () => void;
+  onTravelChapter4: () => void;
 }) {
   const build = useUi((s) => s.build);
   const profile = useUi((s) => s.profile);
@@ -883,6 +937,8 @@ function ElowenService({
   const ch2Cleared = isChapterCleared(chapter, 'ch2');
   const ch3Unlocked = isChapterUnlocked(chapter, 'ch3');
   const ch3Cleared = isChapterCleared(chapter, 'ch3');
+  const ch4Unlocked = isChapterUnlocked(chapter, 'ch4');
+  const ch4Cleared = isChapterCleared(chapter, 'ch4');
 
   const handleHeal = () => {
     getGameBridge()?.restAtHub();
@@ -923,6 +979,12 @@ function ElowenService({
     if (!ch3Unlocked) return;
     sfx.play('portal');
     onTravelChapter3();
+  };
+
+  const handleTravelChapter4 = () => {
+    if (!ch4Unlocked) return;
+    sfx.play('portal');
+    onTravelChapter4();
   };
 
   const respecDisabled = !canRespec || profile.gold < nextCost;
@@ -986,6 +1048,14 @@ function ElowenService({
               {!ch3Unlocked
                 ? ` · ${t('hub.gate.ch3Locked')}`
                 : ch3Cleared
+                  ? ` · ${t('hub.gate.chapterCleared')}`
+                  : ''}
+            </button>
+            <button type="button" className="btn" disabled={!ch4Unlocked} onClick={handleTravelChapter4}>
+              ✦ {t('hub.elowen.travelChapter4')}
+              {!ch4Unlocked
+                ? ` · ${t('hub.gate.ch4Locked')}`
+                : ch4Cleared
                   ? ` · ${t('hub.gate.chapterCleared')}`
                   : ''}
             </button>

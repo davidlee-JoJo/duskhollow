@@ -52,6 +52,10 @@ export type MusicScene =
   | 'ch3-b'
   | 'ch3-boss'
   | 'ch3-boss-p3'
+  | 'ch4-a'
+  | 'ch4-b'
+  | 'ch4-boss'
+  | 'ch4-boss-p3'
   | 'victory';
 
 export interface MusicSceneDef {
@@ -77,6 +81,11 @@ export const MUSIC_SCENES: Record<MusicScene, MusicSceneDef> = {
   'ch3-b': { music: 'music_ch1_chapel', ambient: 'amb_ch1_chapel' },
   'ch3-boss': { music: 'music_boss_bellwarden', ambient: null },
   'ch3-boss-p3': { music: 'music_ch1_boss_p3', ambient: null },
+  // D-9: Chapter 4 reuses the delivered score/ambience as well (eclipse vaults → hollow cathedral → Ashen Throne).
+  'ch4-a': { music: 'music_ch1_explore', ambient: 'amb_ch1_wind' },
+  'ch4-b': { music: 'music_ch1_chapel', ambient: 'amb_ch1_chapel' },
+  'ch4-boss': { music: 'music_boss_bellwarden', ambient: null },
+  'ch4-boss-p3': { music: 'music_ch1_boss_p3', ambient: null },
   victory: { music: 'music_victory', ambient: null },
 };
 
@@ -113,6 +122,12 @@ export function musicSceneFor(input: MusicSceneInput): MusicScene {
       return 'ch3-b';
     case 'ch3-boss':
       return input.bossPhase === 3 ? 'ch3-boss-p3' : 'ch3-boss';
+    case 'ch4-a':
+      return 'ch4-a';
+    case 'ch4-b':
+      return 'ch4-b';
+    case 'ch4-boss':
+      return input.bossPhase === 3 ? 'ch4-boss-p3' : 'ch4-boss';
     default:
       return 'proving';
   }

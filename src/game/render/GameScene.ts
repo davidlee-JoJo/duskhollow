@@ -1332,7 +1332,12 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'enemy-strike': {
-          if (ev.kind === 'knightSlam' || ev.kind === 'archivistSlam' || ev.kind === 'anvilSlam') {
+          if (
+            ev.kind === 'knightSlam' ||
+            ev.kind === 'archivistSlam' ||
+            ev.kind === 'anvilSlam' ||
+            ev.kind === 'eclipseSlam'
+          ) {
             this.fx.push({
               kind: 'ring',
               pos: { ...ev.pos },
@@ -1618,7 +1623,7 @@ export class GameScene extends Phaser.Scene {
               this.lastBossStrikeAt = this.visualTime;
               sfx.play('bellToll', { gain: 0.55 });
             }
-          } else if (ev.attack === 'tide' || ev.attack === 'forge') {
+          } else if (ev.attack === 'tide' || ev.attack === 'forge' || ev.attack === 'eclipse') {
             if (this.visualTime - this.lastBossStrikeAt > 0.3) {
               this.lastBossStrikeAt = this.visualTime;
               sfx.play('bellWarning', { gain: 0.7 });
@@ -1655,16 +1660,19 @@ export class GameScene extends Phaser.Scene {
           const isToll = ev.attack === 'toll';
           const isTide = ev.attack === 'tide';
           const isForge = ev.attack === 'forge';
-          const isHazardStrike = isToll || isTide || isForge;
+          const isEclipse = ev.attack === 'eclipse';
+          const isHazardStrike = isToll || isTide || isForge || isEclipse;
           const color = isToll
             ? C.frost
             : isTide
               ? C.teal
               : isForge
                 ? C.amberBright
-                : ev.attack === 'nova'
-                  ? C.violetPale
-                  : C.danger;
+                : isEclipse
+                  ? 0xd0c0ff
+                  : ev.attack === 'nova'
+                    ? C.violetPale
+                    : C.danger;
           this.fx.push({
             kind: 'ring',
             pos: { ...ev.pos },
@@ -1684,7 +1692,9 @@ export class GameScene extends Phaser.Scene {
                 ? [C.teal, C.tealPale, C.frost]
                 : isForge
                   ? [C.amberBright, C.amberDeep, 0xffe08a, C.stoneLight]
-                  : [C.danger, 0x6b3f3c, C.stoneLight, C.amberPale],
+                  : isEclipse
+                    ? [0xb59cff, 0x7a5cff, C.frost, 0xd9c8ff]
+                    : [C.danger, 0x6b3f3c, C.stoneLight, C.amberPale],
           );
           if (!isHazardStrike) {
             const strong = ev.attack === 'nova' || ev.attack === 'slam';
@@ -1694,7 +1704,7 @@ export class GameScene extends Phaser.Scene {
           if (this.visualTime - this.lastBossStrikeAt > 0.12) {
             this.lastBossStrikeAt = this.visualTime;
             if (isToll) sfx.play('bellToll', { gain: 0.8 });
-            else sfx.play('bossSlam', { gain: ev.attack === 'volley' || isTide || isForge ? 0.85 : 1 });
+            else sfx.play('bossSlam', { gain: ev.attack === 'volley' || isTide || isForge || isEclipse ? 0.85 : 1 });
           }
           break;
         }
@@ -1736,9 +1746,9 @@ export class GameScene extends Phaser.Scene {
   ): void {
     const iso = isoProject(ev.pos.x, ev.pos.y);
     const lift =
-      ev.enemyKind === 'archivist' || ev.enemyKind === 'furnaceKnight'
+      ev.enemyKind === 'archivist' || ev.enemyKind === 'furnaceKnight' || ev.enemyKind === 'eclipseAcolyte'
         ? 138
-        : ev.enemyKind === 'knight'
+        : ev.enemyKind === 'knight' || ev.enemyKind === 'hollowSentinel'
           ? 128
           : 82;
     let color = '#ffd58a';
@@ -1886,6 +1896,7 @@ export class GameScene extends Phaser.Scene {
   private bossFxPalette(bossId: BossId): { ring: number; debris: number[] } {
     if (bossId === 'curator') return { ring: C.tealPale, debris: [C.teal, C.tealPale, C.frost, 0x8fb8e8] };
     if (bossId === 'regent') return { ring: C.amberPale, debris: [C.amberDeep, C.amberBright, C.amberPale, 0xfff0c8] };
+    if (bossId === 'sovereign') return { ring: 0xd9c8ff, debris: [0x7a5cff, 0xb59cff, 0xd9c8ff, C.ember] };
     return { ring: C.violetPale, debris: [C.violet, C.violetPale, C.brassLight, C.ember] };
   }
 
@@ -2387,7 +2398,11 @@ export class GameScene extends Phaser.Scene {
       const iso = isoProject(e.pos.x, e.pos.y);
       const shadowScale = isBossEnemyKind(e.kind)
         ? 2.3
-        : e.kind === 'knight' || e.kind === 'archivist' || e.kind === 'furnaceKnight'
+        : e.kind === 'knight' ||
+            e.kind === 'archivist' ||
+            e.kind === 'furnaceKnight' ||
+            e.kind === 'hollowSentinel' ||
+            e.kind === 'eclipseAcolyte'
           ? 1.25
           : e.kind === 'briarhound'
             ? 1.2
@@ -2953,11 +2968,11 @@ export class GameScene extends Phaser.Scene {
       // D-8 art pack: dedicated enemy sprites are taller than the old thrall/knight placeholders
       // (drowned ~92px, slaghusk ~104px, archivist ~146px, furnaceKnight ~150px above the feet).
       const w =
-        e.kind === 'knight'
+        e.kind === 'knight' || e.kind === 'hollowSentinel'
           ? 62
           : e.kind === 'furnaceKnight'
             ? 64
-            : e.kind === 'archivist'
+            : e.kind === 'archivist' || e.kind === 'eclipseAcolyte'
               ? 62
               : isBossEnemyKind(e.kind)
                 ? 84
@@ -2971,11 +2986,11 @@ export class GameScene extends Phaser.Scene {
                         ? 48
                         : 42;
       const h =
-        e.kind === 'knight'
+        e.kind === 'knight' || e.kind === 'hollowSentinel'
           ? 132
           : e.kind === 'furnaceKnight'
             ? 150
-            : e.kind === 'archivist'
+            : e.kind === 'archivist' || e.kind === 'eclipseAcolyte'
               ? 146
               : isBossEnemyKind(e.kind)
                 ? 200
@@ -2997,19 +3012,27 @@ export class GameScene extends Phaser.Scene {
         const barColor =
           e.kind === 'knight'
             ? 0xa679e3
-            : e.kind === 'archivist'
-              ? 0x4fb8c6
-              : e.kind === 'furnaceKnight'
-                ? 0xe08a2e
-                : 0xc9524c;
+            : e.kind === 'hollowSentinel'
+              ? 0xc8c6e8
+              : e.kind === 'archivist'
+                ? 0x4fb8c6
+                : e.kind === 'eclipseAcolyte'
+                  ? 0x9a7ce0
+                  : e.kind === 'furnaceKnight'
+                    ? 0xe08a2e
+                    : 0xc9524c;
         const edgeColor =
           e.kind === 'knight'
             ? C.brassLight
-            : e.kind === 'archivist'
-              ? C.tealPale
-              : e.kind === 'furnaceKnight'
-                ? C.amberPale
-                : C.danger;
+            : e.kind === 'hollowSentinel'
+              ? 0xd8d6ff
+              : e.kind === 'archivist'
+                ? C.tealPale
+                : e.kind === 'eclipseAcolyte'
+                  ? 0xd0b8ff
+                  : e.kind === 'furnaceKnight'
+                    ? C.amberPale
+                    : C.danger;
         g.fillStyle(0x06070b, 0.82);
         g.fillRect(x - 1.5, y - 1.5, w + 3, 8);
         g.fillStyle(barColor, 1);
@@ -3218,9 +3241,11 @@ export class GameScene extends Phaser.Scene {
               ? 0x2a8aa0
               : z.kind === 'forge'
                 ? 0x9a4a1c
-                : z.kind === 'nova'
-                  ? 0x7a4fb0
-                  : C.danger;
+                : z.kind === 'eclipse'
+                  ? 0x4a3a8a
+                  : z.kind === 'nova'
+                    ? 0x7a4fb0
+                    : C.danger;
         const edge =
           z.kind === 'toll'
             ? C.frost
@@ -3228,9 +3253,11 @@ export class GameScene extends Phaser.Scene {
               ? C.tealPale
               : z.kind === 'forge'
                 ? C.amberBright
-                : z.kind === 'nova'
-                  ? C.violetPale
-                  : C.dangerBright;
+                : z.kind === 'eclipse'
+                  ? 0xd0c0ff
+                  : z.kind === 'nova'
+                    ? C.violetPale
+                    : C.dangerBright;
         const outer = groundCircle(z.pos, z.radius, 40);
         fillPath(g, outer, fill, 0.08 + 0.1 * progress);
         strokeClosed(g, outer, edge, z.kind === 'nova' ? 3.8 : 2.8, 0.5 + 0.4 * progress);
@@ -3265,6 +3292,14 @@ export class GameScene extends Phaser.Scene {
           g.strokePath();
           g.fillStyle(edge, 0.9);
           g.fillCircle(cIso.x, cIso.y + 1, 2.4);
+        } else if (z.kind === 'eclipse') {
+          // Eclipse glyph: bright crescent (a dark disc bites the right side) with a cold diamond glint.
+          g.fillStyle(edge, 0.94);
+          g.fillCircle(cIso.x, cIso.y, 7.8);
+          g.fillStyle(0x140f28, 0.94);
+          g.fillCircle(cIso.x + 3.4, cIso.y - 1.2, 6.8);
+          g.fillStyle(edge, 0.95);
+          g.fillCircle(cIso.x + 2.0, cIso.y + 1.0, 1.8);
         } else {
           g.lineBetween(cIso.x - 9, cIso.y, cIso.x + 9, cIso.y);
           g.lineBetween(cIso.x, cIso.y - 4.5, cIso.x, cIso.y + 4.5);

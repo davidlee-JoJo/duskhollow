@@ -86,7 +86,7 @@ export function ChapterClearDialog() {
 
           <footer className="chapter-clear__actions">
             <button type="button" className="btn btn--primary" data-autofocus onClick={handleReturn}>
-              {t('chapter.clear.returnHub')}
+              {def.id === 'ch4' ? t('chapter.clear.faceFirstFlame') : t('chapter.clear.returnHub')}
             </button>
           </footer>
         </div>

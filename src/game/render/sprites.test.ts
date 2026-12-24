@@ -20,6 +20,7 @@ import {
   bossArtSrc,
   bossArtUrl,
   classCrestUrl,
+  endingArtUrl,
   itemArtUrl,
   mapArtUrl,
   npcArtUrl,
@@ -116,7 +117,7 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(BOSS_ART_IDS.has('bellwarden')).toBe(true);
     expect(BOSS_ART_IDS.has('curator')).toBe(true);
     expect(BOSS_ART_IDS.has('regent')).toBe(true);
-    expect(BOSS_ART_MAX_PHASE).toEqual({ bellwarden: 3, curator: 3, regent: 3 });
+    expect(BOSS_ART_MAX_PHASE).toEqual({ bellwarden: 3, curator: 3, regent: 3, sovereign: 1 });
     expect(bossArtPhase('curator', 2)).toBe(2);
     expect(bossArtPhase('curator', 3)).toBe(3);
     expect(bossArtSrc('curator', 2)).toContain('assets/art/boss/curator-p2.png');
@@ -125,12 +126,24 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(bossArtSrc('regent', 2)).toContain('assets/art/boss/regent-p2.png');
     expect(bossArtSrc('regent', 3)).toContain('assets/art/boss/regent-p3.png');
     expect(bossArtSrc('curator', 4 as 1 | 2 | 3)).toContain('assets/art/boss/curator-p3.png');
+    // D-9: the Hollow Sovereign has P1 only (raw B4) and reuses it for P2/P3.
+    expect(BOSS_ART_IDS.has('sovereign')).toBe(true);
+    expect(bossArtPhase('sovereign', 3)).toBe(1);
+    expect(bossArtSrc('sovereign', 1)).toContain('assets/art/boss/sovereign-p1.png');
+    expect(bossArtSrc('sovereign', 3)).toContain('assets/art/boss/sovereign-p1.png');
+    expect(bossArtUrl(2, 'sovereign')).toContain('assets/art/boss/sovereign-p2.png');
     expect(mapArtUrl('ch1-boss')).toContain('assets/art/maps/map-ch1-boss.jpg');
     expect(mapArtUrl('ch2-a')).toContain('assets/art/maps/map-ch2-a.jpg');
     expect(mapArtUrl('ch2-boss')).toContain('assets/art/maps/map-ch2-boss.jpg');
     expect(mapArtUrl('ch3-a')).toContain('assets/art/maps/map-ch3-a.jpg');
     expect(mapArtUrl('ch3-b')).toContain('assets/art/maps/map-ch3-b.jpg');
     expect(mapArtUrl('ch3-boss')).toContain('assets/art/maps/map-ch3-boss.jpg');
+    expect(mapArtUrl('ch4-a')).toContain('assets/art/maps/map-ch4-a.jpg');
+    expect(mapArtUrl('ch4-b')).toContain('assets/art/maps/map-ch4-b.jpg');
+    expect(mapArtUrl('ch4-boss')).toContain('assets/art/maps/map-ch4-boss.jpg');
+    expect(endingArtUrl('rekindle')).toContain('assets/art/endings/ending-rekindle.jpg');
+    expect(endingArtUrl('shatter')).toContain('assets/art/endings/ending-shatter.jpg');
+    expect(endingArtUrl('bear')).toContain('assets/art/endings/ending-bear.jpg');
     expect(vfxArtUrl('02')).toContain('assets/art/vfx/vfx-02.png');
   });
 
@@ -156,14 +169,29 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
       expect(enemyAtlas(kind)).toBe(def);
       expect(atlasUrl(def!)).toContain(`assets/art/sprites/${kind}.png`);
     }
-    // Only the bosses' atlas-placeholder fallbacks still alias onto the CH1 knight sheet.
-    expect(ENEMY_ATLAS_ALIASES).toEqual({ curator: 'knight', regent: 'knight' });
+    // Boss atlas fallbacks and the two Chapter 4 placeholder enemies alias onto the CH1 knight sheet.
+    expect(ENEMY_ATLAS_ALIASES).toEqual({
+      curator: 'knight',
+      regent: 'knight',
+      sovereign: 'knight',
+      hollowSentinel: 'knight',
+      eclipseAcolyte: 'knight',
+    });
     expect(enemyAtlas('curator')?.key).toBe('sprite-knight');
     expect(enemyAtlas('regent')?.key).toBe('sprite-knight');
+    expect(enemyAtlas('sovereign')?.key).toBe('sprite-knight');
+    expect(enemyAtlas('hollowSentinel')?.key).toBe('sprite-knight');
+    expect(enemyAtlas('eclipseAcolyte')?.key).toBe('sprite-knight');
     expect(enemyAtlas('drowned')).not.toBe(ACTOR_ATLASES.thrall);
     expect(enemyAtlas('slaghusk')).not.toBe(ACTOR_ATLASES.thrall);
-    expect(Object.keys(ENEMY_TINTS)).toHaveLength(0);
+    // D-9: only the two Chapter 4 placeholder enemies carry a recolouring tint.
+    expect(Object.keys(ENEMY_TINTS).sort()).toEqual(['eclipseAcolyte', 'hollowSentinel']);
+    expect(ENEMY_TINTS.hollowSentinel).toBeGreaterThan(0);
+    expect(ENEMY_TINTS.eclipseAcolyte).toBeGreaterThan(0);
+    expect(ENEMY_TINTS.drowned).toBeUndefined();
+    expect(ENEMY_TINTS.slaghusk).toBeUndefined();
     expect(BOSS_PHASE_TINTS.curator).toHaveLength(3);
     expect(BOSS_PHASE_TINTS.regent).toHaveLength(3);
+    expect(BOSS_PHASE_TINTS.sovereign).toHaveLength(3);
   });
 });

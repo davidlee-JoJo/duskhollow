@@ -4,6 +4,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/process-incoming-art.ps1 --all
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/process-incoming-art.ps1 --sprites --npc --boss
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/process-incoming-art.ps1 --icons --vfx --ui --maps
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/process-incoming-art.ps1 --endings   # D-9: raw KEY_ENDING_* -> art/endings/*.jpg
 #
 # Processing rules:
 #  - Grey-backdrop sprite sheets (#7A7A7A) -> per-cell border-median keying to alpha; every cell of a
@@ -631,6 +632,7 @@ if ($args -contains '--boss') {
   # P2 / P3 are optional incoming files — processed automatically once delivered.
   Write-Output ('  raw B2_TIDEBOUND_CURATOR: ' + [IncomingArt]::CutGreyFigure((Join-Path $raw 'B2_TIDEBOUND_CURATOR.png'), (Join-Path $boss 'curator-p1.png'), 640, 0.05))
   Write-Output ('  raw B3_MOLTEN_REGENT: ' + [IncomingArt]::CutGreyFigure((Join-Path $raw 'B3_MOLTEN_REGENT.png'), (Join-Path $boss 'regent-p1.png'), 640, 0.05))
+  Write-Output ('  raw B4_HOLLOW_SOVEREIGN: ' + [IncomingArt]::CutGreyFigure((Join-Path $raw 'B4_HOLLOW_SOVEREIGN.png'), (Join-Path $boss 'sovereign-p1.png'), 640, 0.05))
   $optBoss = @(
     @{ src = 'B2_CURATOR_P2.png'; out = 'curator-p2.png' },
     @{ src = 'B2_CURATOR_P3.png'; out = 'curator-p3.png' },
@@ -644,6 +646,21 @@ if ($args -contains '--boss') {
     } else {
       Write-Output ('  SKIP (not delivered): ' + $b.src)
     }
+  }
+}
+
+if ($args -contains '--endings') {
+  Write-Output '=== ending key art (raw 2720x1530 -> 1600x900 JPEG q85) ==='
+  $endingsDir = Join-Path $art 'endings'
+  New-Item -ItemType Directory -Force -Path $endingsDir | Out-Null
+  $endingKeys = @('rekindle', 'shatter', 'bear')
+  foreach ($k in $endingKeys) {
+    $src = Join-Path $raw ('KEY_ENDING_' + $k.ToUpper() + '.png')
+    $out = Join-Path $endingsDir ('ending-' + $k + '.jpg')
+    if (-not (Test-Path $src)) { Write-Output ('  MISSING ' + $src); continue }
+    Save-JpegResize -SrcPath $src -OutPath $out -Width 1600 -Height 900 -Quality 85
+    $len = [Math]::Round((Get-Item $out).Length / 1KB, 1)
+    Write-Output ("  KEY_ENDING_{0}.png -> ending-{1}.jpg ({2} KB)" -f $k.ToUpper(), $k, $len)
   }
 }
 

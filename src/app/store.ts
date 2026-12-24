@@ -77,9 +77,11 @@ import {
   grantChapterClear,
   isChapterCleared,
   normalizeChapterState,
+  recordEnding,
   type ChapterReward,
   type ChapterState,
 } from '../game/sim/chapter';
+import type { EndingId } from '../content/endings';
 import { CHAPTER_DEFS, type ChapterId } from '../content/chapter';
 import { difficultyDef } from '../content/difficulty';
 
@@ -186,6 +188,10 @@ export interface UiState {
   chapter: ChapterState;
   /** D-5 / D-7: open settlement summary after defeating a chapter boss (transient). */
   chapterClear: ChapterClearSummary | null;
+  /** D-9: three-ending choice dialog open after the Chapter 4 settlement (transient). */
+  endingOpen: boolean;
+  /** D-9: ending confirmed in the current dialog visit (null while still choosing). */
+  endingChosen: EndingId | null;
   /** D-5: boss telegraph subtitle (transient, event-driven). */
   subtitle: SubtitleState | null;
   save: {
@@ -416,6 +422,8 @@ function createInitialState(): UiState {
     hub: createDefaultHubState(),
     chapter: createDefaultChapterState(),
     chapterClear: null,
+    endingOpen: false,
+    endingChosen: null,
     subtitle: null,
     save: { hydrated: false, lastSavedAt: null, backend: saveBackend.kind },
     toast: null,
@@ -604,9 +612,30 @@ export function completeChapterAction(chapterId: ChapterId = 'ch1'): ChapterClea
   return summary;
 }
 
-/** D-5: close the settlement dialog and return to Cinderhold. */
+/**
+ * D-5 / D-7 / D-9: close the settlement dialog. Chapters 1–3 return straight to Cinderhold;
+ * Chapter 4 opens the three-ending choice at the Ashen Throne first.
+ */
 export function leaveChapterClearAction(): void {
+  const cleared = state.chapterClear;
+  if (cleared?.chapterId === 'ch4') {
+    setState({ ...state, chapterClear: null, subtitle: null, endingOpen: true, endingChosen: null });
+    return;
+  }
   setState({ ...state, chapterClear: null, subtitle: null });
+  setZoneAction('hub');
+}
+
+/** D-9: confirm an ending at the Ashen Throne (records the latest ending + collection and saves). */
+export function chooseEndingAction(ending: EndingId): void {
+  const nextChapter = recordEnding(state.chapter, ending);
+  setState({ ...state, chapter: nextChapter, endingOpen: true, endingChosen: ending });
+  void requestSaveNow();
+}
+
+/** D-9: leave the ending dialog (after confirming or skipping) and return to Cinderhold. */
+export function leaveEndingAction(): void {
+  setState({ ...state, endingOpen: false, endingChosen: null });
   setZoneAction('hub');
 }
 
@@ -813,6 +842,8 @@ export function setZoneAction(zone: ZoneId): void {
     banner: null,
     subtitle: null,
     chapterClear: null,
+    endingOpen: false,
+    endingChosen: null,
   });
   void requestSaveNow();
 }
@@ -981,6 +1012,8 @@ function applySaveData(save: SaveData): void {
     hub,
     chapter: normalizeChapterState(save.chapter),
     chapterClear: null,
+    endingOpen: false,
+    endingChosen: null,
     subtitle: null,
     dead: false,
     pauseOpen: false,
@@ -1147,6 +1180,8 @@ export async function clearCurrentSaveAction(): Promise<void> {
     hub,
     chapter: createDefaultChapterState(),
     chapterClear: null,
+    endingOpen: false,
+    endingChosen: null,
     subtitle: null,
     dead: false,
     pauseOpen: false,

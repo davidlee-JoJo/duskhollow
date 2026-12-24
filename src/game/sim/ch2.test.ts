@@ -105,6 +105,9 @@ describe('D-7 — Chapter 2 zones, arenas & save compatibility', () => {
       'ch3-a',
       'ch3-b',
       'ch3-boss',
+      'ch4-a',
+      'ch4-b',
+      'ch4-boss',
     ]);
     for (const zone of ['ch2-a', 'ch2-b', 'ch2-boss'] as const) {
       expect(normalizeZoneId(zone)).toBe(zone);
@@ -139,6 +142,9 @@ describe('D-7 — Chapter 2 zones, arenas & save compatibility', () => {
       'ch3-a',
       'ch3-b',
       'ch3-boss',
+      'ch4-a',
+      'ch4-b',
+      'ch4-boss',
     ]);
     expect(nextChapterZone('ch2-a')).toBe('ch2-b');
     expect(nextChapterZone('ch2-b')).toBe('ch2-boss');
@@ -147,11 +153,13 @@ describe('D-7 — Chapter 2 zones, arenas & save compatibility', () => {
     expect(nextChapterZone('proving')).toBeNull();
     expect(nextChapterId('ch1')).toBe('ch2');
     expect(nextChapterId('ch2')).toBe('ch3');
-    expect(nextChapterId('ch3')).toBeNull();
+    expect(nextChapterId('ch3')).toBe('ch4');
+    expect(nextChapterId('ch4')).toBeNull();
     // Clearing a boss zone points at the next chapter's start; the final chapter has no successor.
     expect(nextChapterStart('ch1-boss')).toBe('ch2-a');
     expect(nextChapterStart('ch2-boss')).toBe('ch3-a');
-    expect(nextChapterStart('ch3-boss')).toBeNull();
+    expect(nextChapterStart('ch3-boss')).toBe('ch4-a');
+    expect(nextChapterStart('ch4-boss')).toBeNull();
     expect(nextChapterStart('ch1-a')).toBeNull();
     expect(chapterZoneIndex('ch2-a')).toBe(0);
     expect(chapterZoneIndex('ch2-boss')).toBe(2);
@@ -191,6 +199,10 @@ describe('D-7 — Chapter 2 zones, arenas & save compatibility', () => {
       ch2Clears: 0,
       ch3Cleared: false,
       ch3Clears: 0,
+      ch4Cleared: false,
+      ch4Clears: 0,
+      ending: null,
+      endings: [],
     });
     expect(normalizeChapterState(null)).toEqual(fresh);
     expect(normalizeChapterState('bad')).toEqual(fresh);
@@ -472,7 +484,7 @@ describe('D-7 — Chapter 2 quests & settlement', () => {
     expect(activeQuestsForContext(state, 'ch2').map((q) => q.id)).toEqual(['q.ch2.enter']);
     expect(activeQuestsForContext(state, 'ch1').map((q) => q.id)).toEqual(['q.ch1.enter']);
     expect(activeQuestsForContext(state, false).map((q) => q.id)).toEqual(['q.firstBlood', 'q.ironClad', 'q.emberTrial']);
-    expect(activeQuestsForContext(state, true).map((q) => q.id)).toEqual(['q.ch1.enter', 'q.ch2.enter', 'q.ch3.enter']);
+    expect(activeQuestsForContext(state, true).map((q) => q.id)).toEqual(['q.ch1.enter', 'q.ch2.enter', 'q.ch3.enter', 'q.ch4.enter']);
     expect(questChapterId(questById('q.ch2.curator')!)).toBe('ch2');
     expect(questChapterId(questById('q.ch1.enter')!)).toBe('ch1');
     expect(questChapterId(questById('q.firstBlood')!)).toBeNull();

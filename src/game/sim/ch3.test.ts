@@ -106,6 +106,9 @@ describe('D-8 — Chapter 3 zones, arenas & save compatibility', () => {
       'ch3-a',
       'ch3-b',
       'ch3-boss',
+      'ch4-a',
+      'ch4-b',
+      'ch4-boss',
     ]);
     for (const zone of ['ch3-a', 'ch3-b', 'ch3-boss'] as const) {
       expect(normalizeZoneId(zone)).toBe(zone);
@@ -139,15 +142,20 @@ describe('D-8 — Chapter 3 zones, arenas & save compatibility', () => {
       'ch3-a',
       'ch3-b',
       'ch3-boss',
+      'ch4-a',
+      'ch4-b',
+      'ch4-boss',
     ]);
     expect(nextChapterZone('ch3-a')).toBe('ch3-b');
     expect(nextChapterZone('ch3-b')).toBe('ch3-boss');
     expect(nextChapterZone('ch3-boss')).toBeNull();
     expect(nextChapterId('ch2')).toBe('ch3');
-    expect(nextChapterId('ch3')).toBeNull();
-    // Clearing the Chapter 2 boss points at the Chapter 3 start; Chapter 3 has no successor yet.
+    expect(nextChapterId('ch3')).toBe('ch4');
+    expect(nextChapterId('ch4')).toBeNull();
+    // Clearing the Chapter 2 boss points at the Chapter 3 start; clearing Chapter 3 opens Chapter 4.
     expect(nextChapterStart('ch2-boss')).toBe('ch3-a');
-    expect(nextChapterStart('ch3-boss')).toBeNull();
+    expect(nextChapterStart('ch3-boss')).toBe('ch4-a');
+    expect(nextChapterStart('ch4-boss')).toBeNull();
     expect(nextChapterStart('ch3-a')).toBeNull();
     expect(chapterZoneIndex('ch3-a')).toBe(0);
     expect(chapterZoneIndex('ch3-boss')).toBe(2);
@@ -187,6 +195,10 @@ describe('D-8 — Chapter 3 zones, arenas & save compatibility', () => {
       ch2Clears: 0,
       ch3Cleared: false,
       ch3Clears: 0,
+      ch4Cleared: false,
+      ch4Clears: 0,
+      ending: null,
+      endings: [],
     });
     expect(normalizeChapterState(null)).toEqual(fresh);
     expect(normalizeChapterState('bad')).toEqual(fresh);
@@ -217,6 +229,7 @@ describe('D-8 — Chapter 3 zones, arenas & save compatibility', () => {
     if (parsed.ok) {
       expect(parsed.save.zoneId).toBe('ch3-b');
       expect(parsed.save.chapter).toEqual({
+        ...fresh,
         ch1Cleared: true,
         ch1Clears: 1,
         ch2Cleared: true,
@@ -251,8 +264,8 @@ describe('D-8 — Chapter 3 zones, arenas & save compatibility', () => {
   });
 
   it('registers the Chapter 3 codex monsters and stories as known ids', () => {
-    expect(CODEX_MONSTERS).toHaveLength(11);
-    expect(CODEX_STORY).toHaveLength(7);
+    expect(CODEX_MONSTERS).toHaveLength(14);
+    expect(CODEX_STORY).toHaveLength(9);
     const monsterIds = CODEX_MONSTERS.map((m) => m.id);
     expect(monsterIds).toEqual(expect.arrayContaining(['slaghusk', 'furnaceKnight', 'regent']));
     const storyIds = CODEX_STORY.map((s) => s.id);
@@ -472,7 +485,12 @@ describe('D-8 — Chapter 3 quests & settlement', () => {
     let state = createInitialQuestState();
     expect(QUESTS.filter((q) => q.id.startsWith('q.ch3.'))).toHaveLength(4);
     expect(activeQuestsForContext(state, 'ch3').map((q) => q.id)).toEqual(['q.ch3.enter']);
-    expect(activeQuestsForContext(state, true).map((q) => q.id)).toEqual(['q.ch1.enter', 'q.ch2.enter', 'q.ch3.enter']);
+    expect(activeQuestsForContext(state, true).map((q) => q.id)).toEqual([
+      'q.ch1.enter',
+      'q.ch2.enter',
+      'q.ch3.enter',
+      'q.ch4.enter',
+    ]);
 
     // Chapter 2 progress never advances Chapter 3 quests.
     state = applyQuestEvent(state, 'enterZone', 'ch2-a').quests;

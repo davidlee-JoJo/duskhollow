@@ -3,15 +3,16 @@ import type { Vec2 } from '../game/sim/math';
 import type { BossAttackKind, BossHazardKind, BossId, EnemyKind } from '../game/sim/types';
 
 // ---------------------------------------------------------------------------
-// D-5 / D-7 / D-8 — Campaign chapters (data only):
+// D-5 / D-7 / D-8 / D-9 — Campaign chapters (data only):
 //   Chapter 1: Weeping Pines → Sunken Bell Chapel → The Bellwarden
 //   Chapter 2: Misttide Marsh → The Drowned Archive → The Tidebound Curator
 //   Chapter 3: Cindervein Mines → Undermount Forge → The Molten Regent
+//   Chapter 4: Silent Causeway → Hollow Cathedral → The Hollow Sovereign (three endings)
 // Zones, encounters, boss tuning and clear rewards are all defined here so the
 // simulation / UI stay data-driven.
 // ---------------------------------------------------------------------------
 
-export const CHAPTER_IDS = ['ch1', 'ch2', 'ch3'] as const;
+export const CHAPTER_IDS = ['ch1', 'ch2', 'ch3', 'ch4'] as const;
 export type ChapterId = (typeof CHAPTER_IDS)[number];
 
 export const CHAPTER_ZONE_IDS = [
@@ -24,6 +25,9 @@ export const CHAPTER_ZONE_IDS = [
   'ch3-a',
   'ch3-b',
   'ch3-boss',
+  'ch4-a',
+  'ch4-b',
+  'ch4-boss',
 ] as const;
 export type ChapterZoneId = (typeof CHAPTER_ZONE_IDS)[number];
 
@@ -146,6 +150,43 @@ export const CHAPTER_ZONES: Record<ChapterZoneId, ChapterZoneDef> = {
     tint: null,
     shadeColor: 0x120a08,
   },
+  // D-9 Chapter 4: 無光王座 The Sunless Throne (midnight indigo / eclipse black / dry gold palette).
+  'ch4-a': {
+    id: 'ch4-a',
+    chapter: 'ch4',
+    nameKey: 'zone.ch4-a.name',
+    subKey: 'zone.ch4-a.sub',
+    objectiveKey: 'zone.ch4-a.objective',
+    // MAP_CH4_A WARN (diagonal causeway band, cloud/bridge-arch corners): heavy midnight-indigo shade as mood backdrop.
+    mapId: 'ch4-a',
+    shade: 0.42,
+    tint: 0x0d1226,
+    shadeColor: 0x0a0e1e,
+  },
+  'ch4-b': {
+    id: 'ch4-b',
+    chapter: 'ch4',
+    nameKey: 'zone.ch4-b.name',
+    subKey: 'zone.ch4-b.sub',
+    objectiveKey: 'zone.ch4-b.objective',
+    // MAP_CH4_B PASS: flat cathedral nave with a 2:1 star axis; light indigo shade keeps the floor readable.
+    mapId: 'ch4-b',
+    shade: 0.3,
+    tint: null,
+    shadeColor: 0x0d1024,
+  },
+  'ch4-boss': {
+    id: 'ch4-boss',
+    chapter: 'ch4',
+    nameKey: 'zone.ch4-boss.name',
+    subKey: 'zone.ch4-boss.sub',
+    objectiveKey: 'zone.ch4-boss.objective',
+    // MAP_CH4_BOSS WARN (painted cracks + pseudo rune ring): heavy eclipse-black shade hides the baked FX.
+    mapId: 'ch4-boss',
+    shade: 0.42,
+    tint: null,
+    shadeColor: 0x0b0a12,
+  },
 };
 
 export const CHAPTER_ZONE_ORDER: readonly ChapterZoneId[] = CHAPTER_ZONE_IDS;
@@ -210,6 +251,18 @@ export const CHAPTER_ENCOUNTERS: Record<ChapterZoneId, readonly EncounterWave[]>
     { enemies: [{ kind: 'furnaceKnight', count: 3 }, { kind: 'slaghusk', count: 4 }, { kind: 'briarhound', count: 2 }] },
   ],
   'ch3-boss': [{ enemies: [{ kind: 'regent', count: 1 }] }],
+  // D-9 Chapter 4: Silent Causeway → Hollow Cathedral → Ashen Throne
+  'ch4-a': [
+    { enemies: [{ kind: 'hollowSentinel', count: 3 }, { kind: 'shrike', count: 2 }] },
+    { enemies: [{ kind: 'hollowSentinel', count: 3 }, { kind: 'eclipseAcolyte', count: 2 }, { kind: 'briarhound', count: 2 }] },
+    { enemies: [{ kind: 'hollowSentinel', count: 4 }, { kind: 'eclipseAcolyte', count: 2 }, { kind: 'shrike', count: 2 }] },
+  ],
+  'ch4-b': [
+    { enemies: [{ kind: 'eclipseAcolyte', count: 2 }, { kind: 'hollowSentinel', count: 3 }] },
+    { enemies: [{ kind: 'eclipseAcolyte', count: 2 }, { kind: 'hollowSentinel', count: 4 }, { kind: 'shrike', count: 2 }] },
+    { enemies: [{ kind: 'eclipseAcolyte', count: 3 }, { kind: 'hollowSentinel', count: 4 }, { kind: 'briarhound', count: 2 }] },
+  ],
+  'ch4-boss': [{ enemies: [{ kind: 'sovereign', count: 1 }] }],
 };
 
 /** How long to wait between waves inside a chapter zone. */
@@ -234,7 +287,7 @@ export interface BossAttackDef {
 }
 
 export interface BossHazardDef {
-  /** Zone kind emitted for the fixed-point arena hazard (`toll` = bell sigils, `tide` = tide pools, `forge` = forge vents). */
+  /** Zone kind emitted for the fixed-point arena hazard (`toll` = bell sigils, `tide` = tide pools, `forge` = forge vents, `eclipse` = eclipse marks). */
   kind: BossHazardKind;
   radius: number;
   damage: number;
@@ -426,20 +479,71 @@ export const REGENT: BossDef = {
   },
 };
 
+/** Chapter 4 boss: the Hollow Sovereign of the Ashen Throne (final boss; 6-circle volley, eclipse hazard). */
+export const HOLLOW_SOVEREIGN: BossDef = {
+  id: 'sovereign',
+  kind: 'sovereign',
+  chapterId: 'ch4',
+  nameKey: 'boss.sovereign.name',
+  titleKey: 'boss.sovereign.title',
+  spawnPos: { x: 16, y: 8.4 },
+  phaseThresholds: [0.66, 0.33],
+  speed: [1.6, 1.95, 2.4],
+  attackCooldown: [2.3, 1.75, 1.35],
+  phaseShift: 1.15,
+  slam: { kind: 'slam', triggerRange: 7.8, radius: 2.6, windup: 1.0, damage: 31, recover: 0.72, knockback: 1.35 },
+  volley: {
+    kind: 'volley',
+    triggerRange: 8.8,
+    radius: 2.0,
+    count: 6,
+    spread: 1.6,
+    windup: 1.1,
+    damage: 23,
+    recover: 0.84,
+    knockback: 0.9,
+  },
+  nova: { kind: 'nova', triggerRange: 4.5, radius: 4.5, windup: 1.35, damage: 34, recover: 0.95, knockback: 1.75 },
+  hazards: {
+    kind: 'eclipse',
+    radius: 1.8,
+    damage: 16,
+    warn: 1.0,
+    interval: [0, 4.8, 3.6],
+    points: [
+      { x: 9.4, y: 10.6 },
+      { x: 22.6, y: 10.6 },
+      { x: 16.0, y: 15.4 },
+      { x: 10.6, y: 19.0 },
+      { x: 21.4, y: 19.0 },
+    ],
+  },
+  p3Adds: [{ kind: 'hollowSentinel', count: 2 }],
+  subtitleKeys: {
+    slam: 'subtitle.sovereign.slam',
+    volley: 'subtitle.sovereign.volley',
+    nova: 'subtitle.sovereign.nova',
+    hazard: 'subtitle.sovereign.eclipse',
+    phase2: 'subtitle.sovereign.phase2',
+    phase3: 'subtitle.sovereign.phase3',
+  },
+};
+
 export const BOSSES: Record<BossId, BossDef> = {
   bellwarden: BELLWARDEN,
   curator: CURATOR,
   regent: REGENT,
+  sovereign: HOLLOW_SOVEREIGN,
 };
 
 /** True for enemy kinds that run the scripted boss state machine. */
 export function isBossEnemyKind(kind: string): kind is EnemyKind {
-  return kind === 'bellwarden' || kind === 'curator' || kind === 'regent';
+  return kind === 'bellwarden' || kind === 'curator' || kind === 'regent' || kind === 'sovereign';
 }
 
 /** True for the boss arena zones (they spawn their chapter boss instead of a wave table). */
-export function isBossZone(zone: string): zone is 'ch1-boss' | 'ch2-boss' | 'ch3-boss' {
-  return zone === 'ch1-boss' || zone === 'ch2-boss' || zone === 'ch3-boss';
+export function isBossZone(zone: string): zone is 'ch1-boss' | 'ch2-boss' | 'ch3-boss' | 'ch4-boss' {
+  return zone === 'ch1-boss' || zone === 'ch2-boss' || zone === 'ch3-boss' || zone === 'ch4-boss';
 }
 
 /** Chapter that owns a zone (null for hub / proving ground / unknown ids). */
@@ -452,6 +556,7 @@ export function bossDefForZone(zone: string): BossDef | null {
   if (zone === 'ch1-boss') return BELLWARDEN;
   if (zone === 'ch2-boss') return CURATOR;
   if (zone === 'ch3-boss') return REGENT;
+  if (zone === 'ch4-boss') return HOLLOW_SOVEREIGN;
   return null;
 }
 
@@ -460,6 +565,7 @@ export function bossDefForEnemyKind(kind: string): BossDef | null {
   if (kind === 'bellwarden') return BELLWARDEN;
   if (kind === 'curator') return CURATOR;
   if (kind === 'regent') return REGENT;
+  if (kind === 'sovereign') return HOLLOW_SOVEREIGN;
   return null;
 }
 
@@ -482,6 +588,7 @@ export const CHAPTER_REWARDS: Record<ChapterId, ChapterRewardDef> = {
   ch1: { gold: 150, xp: 260, emberDust: 6, shard: 2, itemIlvl: 8, convertedGold: 100 },
   ch2: { gold: 240, xp: 420, emberDust: 9, shard: 4, itemIlvl: 12, convertedGold: 160 },
   ch3: { gold: 360, xp: 640, emberDust: 12, shard: 6, itemIlvl: 16, convertedGold: 220 },
+  ch4: { gold: 520, xp: 920, emberDust: 16, shard: 9, itemIlvl: 22, convertedGold: 300 },
 };
 
 /** Chapter 1 clear settlement rewards (kept as a named export for D-5 callers/tests). */
@@ -563,5 +670,22 @@ export const CHAPTER_DEFS: Record<ChapterId, ChapterDef> = {
     codexStory: ['embergate', 'heartforge'],
     requires: 'ch2',
     gateKeys: { label: 'hub.gate.ch3', sub: 'hub.gate.ch3Sub' },
+  },
+  ch4: {
+    id: 'ch4',
+    order: 3,
+    zones: ['ch4-a', 'ch4-b', 'ch4-boss'],
+    boss: HOLLOW_SOVEREIGN,
+    reward: CHAPTER_REWARDS.ch4,
+    clearCopy: {
+      eyebrowKey: 'chapter.ch4.clear.eyebrow',
+      titleKey: 'chapter.ch4.clear.title',
+      subKey: 'chapter.ch4.clear.sub',
+      storyKey: 'chapter.ch4.clear.story',
+    },
+    bannerKey: 'banner.ch4Complete',
+    codexStory: ['lastbastion', 'firstflame'],
+    requires: 'ch3',
+    gateKeys: { label: 'hub.gate.ch4', sub: 'hub.gate.ch4Sub' },
   },
 };

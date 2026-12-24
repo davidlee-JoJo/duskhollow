@@ -49,27 +49,29 @@ export function classAtlas(classId: string): ActorAtlasDef | undefined {
 
 /**
  * Fallback aliases for enemies that have no dedicated four-direction sprite sheet of their own.
- * D-7 / D-8 enemy placeholders (`drowned`, `archivist`, `slaghusk`, `furnaceKnight`) were replaced by
- * their own D-8 art pack atlases, so only bosses without a delivered portrait texture still alias
- * here (the Curator and the Molten Regent use `boss-<id>-p<phase>` portraits first; the alias only
- * backs the rare atlas-placeholder path).
+ * Chapter 2–3 enemies use their D-8 art pack atlases. D-9 adds two Chapter 4 enemies
+ * (`hollowSentinel`, `eclipseAcolyte`) that reuse the CH1 knight atlas with recolouring multiply
+ * tints until dedicated sheets arrive, plus boss atlas fallbacks (portraits are always tried first).
  */
 export const ENEMY_ATLAS_ALIASES: Record<string, string> = {
   curator: 'knight',
   regent: 'knight',
+  sovereign: 'knight',
+  hollowSentinel: 'knight',
+  eclipseAcolyte: 'knight',
 };
 
-/**
- * Multiply tints for enemies that still reuse another atlas (see `ENEMY_ATLAS_ALIASES`).
- * Empty since the D-8 art pack delivered dedicated sheets for all Chapter 2–3 enemies; boss
- * fallbacks use the phase-dependent `BOSS_PHASE_TINTS` instead.
- */
-export const ENEMY_TINTS: Record<string, number> = {};
+/** Multiply tints for enemies that still reuse another atlas (see `ENEMY_ATLAS_ALIASES`). */
+export const ENEMY_TINTS: Record<string, number> = {
+  hollowSentinel: 0xc8c6e8,
+  eclipseAcolyte: 0x9a7ce0,
+};
 
 /** Placeholder boss tints per phase (used only when a boss has no dedicated portrait texture). */
 export const BOSS_PHASE_TINTS: Record<string, readonly [number, number, number]> = {
   curator: [0x79c9d6, 0x5fa8e8, 0xb183ff],
   regent: [0xd98a5a, 0xff9a4a, 0xffd27a],
+  sovereign: [0x9a8cff, 0xb08cff, 0xe0c8ff],
 };
 
 export function enemyAtlas(kind: string): ActorAtlasDef | undefined {
