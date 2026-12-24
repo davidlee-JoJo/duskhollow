@@ -2965,8 +2965,8 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.sim.enemies) {
       if (e.state === 'spawn') continue;
       const iso = isoProject(e.pos.x, e.pos.y);
-      // D-8 art pack: dedicated enemy sprites are taller than the old thrall/knight placeholders
-      // (drowned ~92px, slaghusk ~104px, archivist ~146px, furnaceKnight ~150px above the feet).
+      // D-8 / CH4 art packs: dedicated enemy sprites are taller than the old thrall/knight placeholders
+      // (drowned ~92px, slaghusk ~104px, archivist/eclipseAcolyte ~146px, furnaceKnight ~150px; hollowSentinel ~132px above the feet).
       const w =
         e.kind === 'knight' || e.kind === 'hollowSentinel'
           ? 62

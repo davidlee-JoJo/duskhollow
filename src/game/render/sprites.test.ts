@@ -117,7 +117,7 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(BOSS_ART_IDS.has('bellwarden')).toBe(true);
     expect(BOSS_ART_IDS.has('curator')).toBe(true);
     expect(BOSS_ART_IDS.has('regent')).toBe(true);
-    expect(BOSS_ART_MAX_PHASE).toEqual({ bellwarden: 3, curator: 3, regent: 3, sovereign: 1 });
+    expect(BOSS_ART_MAX_PHASE).toEqual({ bellwarden: 3, curator: 3, regent: 3, sovereign: 3 });
     expect(bossArtPhase('curator', 2)).toBe(2);
     expect(bossArtPhase('curator', 3)).toBe(3);
     expect(bossArtSrc('curator', 2)).toContain('assets/art/boss/curator-p2.png');
@@ -126,11 +126,15 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(bossArtSrc('regent', 2)).toContain('assets/art/boss/regent-p2.png');
     expect(bossArtSrc('regent', 3)).toContain('assets/art/boss/regent-p3.png');
     expect(bossArtSrc('curator', 4 as 1 | 2 | 3)).toContain('assets/art/boss/curator-p3.png');
-    // D-9: the Hollow Sovereign has P1 only (raw B4) and reuses it for P2/P3.
+    // CH4 art pack: the Hollow Sovereign now has P1 (raw B4) + P2/P3 (DUSKHOLLOW_CH4_Art_Pack.zip) — every phase switches portraits.
     expect(BOSS_ART_IDS.has('sovereign')).toBe(true);
-    expect(bossArtPhase('sovereign', 3)).toBe(1);
+    expect(bossArtPhase('sovereign', 1)).toBe(1);
+    expect(bossArtPhase('sovereign', 2)).toBe(2);
+    expect(bossArtPhase('sovereign', 3)).toBe(3);
     expect(bossArtSrc('sovereign', 1)).toContain('assets/art/boss/sovereign-p1.png');
-    expect(bossArtSrc('sovereign', 3)).toContain('assets/art/boss/sovereign-p1.png');
+    expect(bossArtSrc('sovereign', 2)).toContain('assets/art/boss/sovereign-p2.png');
+    expect(bossArtSrc('sovereign', 3)).toContain('assets/art/boss/sovereign-p3.png');
+    expect(bossArtSrc('sovereign', 4 as 1 | 2 | 3)).toContain('assets/art/boss/sovereign-p3.png');
     expect(bossArtUrl(2, 'sovereign')).toContain('assets/art/boss/sovereign-p2.png');
     expect(mapArtUrl('ch1-boss')).toContain('assets/art/maps/map-ch1-boss.jpg');
     expect(mapArtUrl('ch2-a')).toContain('assets/art/maps/map-ch2-a.jpg');
@@ -147,12 +151,14 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(vfxArtUrl('02')).toContain('assets/art/vfx/vfx-02.png');
   });
 
-  it('gives Chapter 2–3 enemies their own D-8 art pack atlases (no aliases or placeholder tints)', () => {
+  it('gives Chapter 2–4 enemies their own art pack atlases (no aliases or placeholder tints)', () => {
     const expected: Array<[string, string, number, number]> = [
       ['drowned', 'sprite-drowned', 0.4902, 0.9573],
       ['archivist', 'sprite-archivist', 0.5, 0.9943],
       ['slaghusk', 'sprite-slaghusk', 0.4989, 0.9945],
       ['furnaceKnight', 'sprite-furnaceKnight', 0.5, 0.9954],
+      ['hollowSentinel', 'sprite-hollowSentinel', 0.5, 0.9584],
+      ['eclipseAcolyte', 'sprite-eclipseAcolyte', 0.4989, 0.9949],
     ];
     for (const [kind, key, anchorX, anchorY] of expected) {
       const def = ACTOR_ATLASES[kind];
@@ -169,25 +175,25 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
       expect(enemyAtlas(kind)).toBe(def);
       expect(atlasUrl(def!)).toContain(`assets/art/sprites/${kind}.png`);
     }
-    // Boss atlas fallbacks and the two Chapter 4 placeholder enemies alias onto the CH1 knight sheet.
+    // Only boss atlas fallbacks remain; all CH1–CH4 regular enemies resolve to dedicated atlases.
     expect(ENEMY_ATLAS_ALIASES).toEqual({
       curator: 'knight',
       regent: 'knight',
       sovereign: 'knight',
-      hollowSentinel: 'knight',
-      eclipseAcolyte: 'knight',
     });
     expect(enemyAtlas('curator')?.key).toBe('sprite-knight');
     expect(enemyAtlas('regent')?.key).toBe('sprite-knight');
     expect(enemyAtlas('sovereign')?.key).toBe('sprite-knight');
-    expect(enemyAtlas('hollowSentinel')?.key).toBe('sprite-knight');
-    expect(enemyAtlas('eclipseAcolyte')?.key).toBe('sprite-knight');
+    expect(enemyAtlas('hollowSentinel')).toBe(ACTOR_ATLASES.hollowSentinel);
+    expect(enemyAtlas('eclipseAcolyte')).toBe(ACTOR_ATLASES.eclipseAcolyte);
+    expect(enemyAtlas('hollowSentinel')?.key).toBe('sprite-hollowSentinel');
+    expect(enemyAtlas('eclipseAcolyte')?.key).toBe('sprite-eclipseAcolyte');
     expect(enemyAtlas('drowned')).not.toBe(ACTOR_ATLASES.thrall);
     expect(enemyAtlas('slaghusk')).not.toBe(ACTOR_ATLASES.thrall);
-    // D-9: only the two Chapter 4 placeholder enemies carry a recolouring tint.
-    expect(Object.keys(ENEMY_TINTS).sort()).toEqual(['eclipseAcolyte', 'hollowSentinel']);
-    expect(ENEMY_TINTS.hollowSentinel).toBeGreaterThan(0);
-    expect(ENEMY_TINTS.eclipseAcolyte).toBeGreaterThan(0);
+    // CH4 art pack replaces the last two placeholder tints — no enemy reuses another atlas with a tint now.
+    expect(ENEMY_TINTS).toEqual({});
+    expect(ENEMY_TINTS.hollowSentinel).toBeUndefined();
+    expect(ENEMY_TINTS.eclipseAcolyte).toBeUndefined();
     expect(ENEMY_TINTS.drowned).toBeUndefined();
     expect(ENEMY_TINTS.slaghusk).toBeUndefined();
     expect(BOSS_PHASE_TINTS.curator).toHaveLength(3);

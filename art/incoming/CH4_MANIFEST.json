@@ -1,0 +1,48 @@
+{
+  "project": "DUSKHOLLOW: Oath of the Last Ember",
+  "pack_name": "DUSKHOLLOW_CH4_Art_Pack",
+  "generated_utc": "2026-12-24T04:41:51.601199+00:00",
+  "total_images": 4,
+  "assets": [
+    {
+      "asset_id": "B4_HOLLOW_SOVEREIGN_P2",
+      "path": "art/incoming/B4_HOLLOW_SOVEREIGN_P2.png",
+      "type": "Boss P2",
+      "resolution": "2048x2048",
+      "background_spec": "#7A7A7A",
+      "reference_assets": "B4_HOLLOW_SOVEREIGN.png",
+      "description": "The Hollow Sovereign Phase 2 portrait (violet spirit-flame crown, wider molten armor cracks, wilder violet tendrils)",
+      "size_bytes": 4964630
+    },
+    {
+      "asset_id": "B4_HOLLOW_SOVEREIGN_P3",
+      "path": "art/incoming/B4_HOLLOW_SOVEREIGN_P3.png",
+      "type": "Boss P3",
+      "resolution": "2048x2048",
+      "background_spec": "#7A7A7A",
+      "reference_assets": "B4_HOLLOW_SOVEREIGN.png",
+      "description": "The Hollow Sovereign Phase 3 final portrait (eclipse halo, blazing crown, floating chains, shattered blazing greatsword)",
+      "size_bytes": 5186606
+    },
+    {
+      "asset_id": "SPR_HOLLOW_SENTINEL",
+      "path": "art/incoming/SPR_HOLLOW_SENTINEL.png",
+      "type": "Enemy 4x4",
+      "resolution": "2048x2048",
+      "background_spec": "#7A7A7A",
+      "reference_assets": "None (original design)",
+      "description": "CH4 Hollow Sentinel 4x4 4-directional sprite sheet (headless silver-plate sentinel with two-handed greatsword)",
+      "size_bytes": 4189862
+    },
+    {
+      "asset_id": "SPR_ECLIPSE_ACOLYTE",
+      "path": "art/incoming/SPR_ECLIPSE_ACOLYTE.png",
+      "type": "Enemy 4x4",
+      "resolution": "2048x2048",
+      "background_spec": "#7A7A7A",
+      "reference_assets": "None (original design)",
+      "description": "CH4 Eclipse Acolyte 4x4 4-directional sprite sheet (miter-hooded void priest cradling eclipse censer)",
+      "size_bytes": 3946808
+    }
+  ]
+}

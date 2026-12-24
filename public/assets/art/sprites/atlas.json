@@ -38,6 +38,15 @@
                        "anchorY":  0.9573
                    },
                    {
+                       "key":  "eclipseAcolyte",
+                       "file":  "art/sprites/eclipseAcolyte.png",
+                       "cols":  4,
+                       "rows":  4,
+                       "cell":  256,
+                       "anchorX":  0.4989,
+                       "anchorY":  0.9949
+                   },
+                   {
                        "key":  "furnaceKnight",
                        "file":  "art/sprites/furnaceKnight.png",
                        "cols":  4,
@@ -54,6 +63,15 @@
                        "cell":  256,
                        "anchorX":  0.5,
                        "anchorY":  0.9944
+                   },
+                   {
+                       "key":  "hollowSentinel",
+                       "file":  "art/sprites/hollowSentinel.png",
+                       "cols":  4,
+                       "rows":  4,
+                       "cell":  256,
+                       "anchorX":  0.5,
+                       "anchorY":  0.9584
                    },
                    {
                        "key":  "ironbound",

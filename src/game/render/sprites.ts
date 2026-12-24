@@ -37,6 +37,9 @@ export const ACTOR_ATLASES: Record<string, ActorAtlasDef> = {
   archivist: { key: 'sprite-archivist', file: 'art/sprites/archivist.png', cols: 4, rows: 4, cell: 256, anchorX: 0.5, anchorY: 0.9943, display: 144 },
   slaghusk: { key: 'sprite-slaghusk', file: 'art/sprites/slaghusk.png', cols: 4, rows: 4, cell: 256, anchorX: 0.4989, anchorY: 0.9945, display: 102 },
   furnaceKnight: { key: 'sprite-furnaceKnight', file: 'art/sprites/furnaceKnight.png', cols: 4, rows: 4, cell: 256, anchorX: 0.5, anchorY: 0.9954, display: 146 },
+  // CH4 art pack (DUSKHOLLOW_CH4_Art_Pack.zip): dedicated Chapter 4 enemy sheets (anchors from atlas.json).
+  hollowSentinel: { key: 'sprite-hollowSentinel', file: 'art/sprites/hollowSentinel.png', cols: 4, rows: 4, cell: 256, anchorX: 0.5, anchorY: 0.9584, display: 142 },
+  eclipseAcolyte: { key: 'sprite-eclipseAcolyte', file: 'art/sprites/eclipseAcolyte.png', cols: 4, rows: 4, cell: 256, anchorX: 0.4989, anchorY: 0.9949, display: 144 },
 };
 
 export function atlasUrl(def: ActorAtlasDef): string {
@@ -49,23 +52,18 @@ export function classAtlas(classId: string): ActorAtlasDef | undefined {
 
 /**
  * Fallback aliases for enemies that have no dedicated four-direction sprite sheet of their own.
- * Chapter 2–3 enemies use their D-8 art pack atlases. D-9 adds two Chapter 4 enemies
- * (`hollowSentinel`, `eclipseAcolyte`) that reuse the CH1 knight atlas with recolouring multiply
- * tints until dedicated sheets arrive, plus boss atlas fallbacks (portraits are always tried first).
+ * All CH1–CH4 regular enemies now use dedicated atlases (CH4: `hollowSentinel`, `eclipseAcolyte`
+ * from `DUSKHOLLOW_CH4_Art_Pack.zip`), so only boss atlas fallbacks remain (portraits are always
+ * tried first; the alias sheet is used only when a boss portrait texture is missing).
  */
 export const ENEMY_ATLAS_ALIASES: Record<string, string> = {
   curator: 'knight',
   regent: 'knight',
   sovereign: 'knight',
-  hollowSentinel: 'knight',
-  eclipseAcolyte: 'knight',
 };
 
-/** Multiply tints for enemies that still reuse another atlas (see `ENEMY_ATLAS_ALIASES`). */
-export const ENEMY_TINTS: Record<string, number> = {
-  hollowSentinel: 0xc8c6e8,
-  eclipseAcolyte: 0x9a7ce0,
-};
+/** Multiply tints for enemies that still reuse another atlas (see `ENEMY_ATLAS_ALIASES`); none remain. */
+export const ENEMY_TINTS: Record<string, number> = {};
 
 /** Placeholder boss tints per phase (used only when a boss has no dedicated portrait texture). */
 export const BOSS_PHASE_TINTS: Record<string, readonly [number, number, number]> = {

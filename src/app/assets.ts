@@ -62,16 +62,16 @@ export function npcArtUrl(id: 'mara' | 'orrin' | 'oldPell' | 'elowen'): string {
  * Highest delivered portrait phase per boss (`art/boss/<boss>-p1..p{max}.png`).
  * Bellwarden has P1–P3; the Curator and the Molten Regent have P1 (from art/raw B2/B3) plus
  * P2/P3 from the D-8 art pack (`DUSKHOLLOW_D8_Art_Pack.zip` → `B2_CURATOR_P2/P3.png`,
- * `B3_REGENT_P2/P3.png`), so those three bosses switch portraits every phase. D-9 adds the
- * Hollow Sovereign with P1 only (raw `B4_HOLLOW_SOVEREIGN.png` → `sovereign-p1.png`), so phases
- * 2–3 reuse P1 until dedicated P2/P3 portraits arrive. Bosses not listed at all fall back to
- * atlas placeholders + a glyph (sigil) in the UI.
+ * `B3_REGENT_P2/P3.png`); the Hollow Sovereign has P1 (raw `B4_HOLLOW_SOVEREIGN.png` → `sovereign-p1.png`)
+ * plus P2/P3 from the CH4 art pack (`DUSKHOLLOW_CH4_Art_Pack.zip` → `B4_HOLLOW_SOVEREIGN_P2/P3.png`
+ * → `sovereign-p2/p3.png`), so all four bosses switch portraits every phase. Bosses not listed at
+ * all fall back to atlas placeholders + a glyph (sigil) in the UI.
  */
 export const BOSS_ART_MAX_PHASE: Record<string, 1 | 2 | 3> = {
   bellwarden: 3,
   curator: 3,
   regent: 3,
-  sovereign: 1,
+  sovereign: 3,
 };
 
 /** Boss ids that have at least one delivered phase portrait. */

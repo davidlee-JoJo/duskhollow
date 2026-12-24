@@ -249,8 +249,22 @@ public static class IncomingArt {
 
   /// Cut a single figure out of a grey-backdrop image -> square transparent PNG.
   public static string CutGreyFigure(string src, string outPng, int outSide, double padFrac) {
+    return CutGreyFigure(src, outPng, outSide, padFrac, false);
+  }
+
+  /// cleanCorners: overwrite the four sheet-corner pixels with their inward neighbour before keying
+  /// (the delivered B4 Hollow Sovereign P1–P3 raws carry a single dark pixel snapped to (2047,2047)).
+  public static string CutGreyFigure(string src, string outPng, int outSide, double padFrac, bool cleanCorners) {
     int W, H, stride;
     byte[] bgr = Load24(src, out W, out H, out stride);
+    if (cleanCorners) {
+      int[,] corners = new int[,] { { 0, 0, 1, 1 }, { W - 1, 0, W - 2, 1 }, { 0, H - 1, 1, H - 2 }, { W - 1, H - 1, W - 2, H - 2 } };
+      for (int k = 0; k < 4; k++) {
+        int cx = corners[k, 0], cy = corners[k, 1], nx = corners[k, 2], ny = corners[k, 3];
+        int ci = cy * stride + cx * 3, ni = ny * stride + nx * 3;
+        bgr[ci] = bgr[ni]; bgr[ci + 1] = bgr[ni + 1]; bgr[ci + 2] = bgr[ni + 2];
+      }
+    }
     int bgR, bgG, bgB;
     byte[] rgba = KeyGreyRegion(bgr, stride, 0, 0, W, H, 15, 38, out bgR, out bgG, out bgB);
     // bbox ignores faint vignette / 1px border noise: require alpha >= 160 (diff > ~24)
@@ -601,12 +615,14 @@ if ($args -contains '--sprites') {
   Export-SpriteSheet -Src (Join-Path $incoming 'SPR_KNIGHT.png') -Key 'knight'
   Export-SpriteSheet -Src (Join-Path $incoming 'SPR_BRIARHOUND.png') -Key 'briarhound'
   Export-SpriteSheet -Src (Join-Path $incoming 'SPR_SHRIKE.png') -Key 'shrike'
-  # D-7 / D-8: optional four-direction sheets for Chapter 2 & 3 enemies (skipped until delivered).
+  # D-7 / D-8 / D-9: optional four-direction sheets for Chapter 2–4 enemies (skipped until delivered).
   $optSprites = @(
     @{ src = 'SPR_DROWNED.png'; key = 'drowned' },
     @{ src = 'SPR_ARCHIVIST.png'; key = 'archivist' },
     @{ src = 'SPR_SLAGHUSK.png'; key = 'slaghusk' },
-    @{ src = 'SPR_FURNACE_KNIGHT.png'; key = 'furnaceKnight' }
+    @{ src = 'SPR_FURNACE_KNIGHT.png'; key = 'furnaceKnight' },
+    @{ src = 'SPR_HOLLOW_SENTINEL.png'; key = 'hollowSentinel' },
+    @{ src = 'SPR_ECLIPSE_ACOLYTE.png'; key = 'eclipseAcolyte' }
   )
   foreach ($s in $optSprites) {
     $srcPath = Join-Path $incoming $s.src
@@ -632,17 +648,20 @@ if ($args -contains '--boss') {
   # P2 / P3 are optional incoming files — processed automatically once delivered.
   Write-Output ('  raw B2_TIDEBOUND_CURATOR: ' + [IncomingArt]::CutGreyFigure((Join-Path $raw 'B2_TIDEBOUND_CURATOR.png'), (Join-Path $boss 'curator-p1.png'), 640, 0.05))
   Write-Output ('  raw B3_MOLTEN_REGENT: ' + [IncomingArt]::CutGreyFigure((Join-Path $raw 'B3_MOLTEN_REGENT.png'), (Join-Path $boss 'regent-p1.png'), 640, 0.05))
-  Write-Output ('  raw B4_HOLLOW_SOVEREIGN: ' + [IncomingArt]::CutGreyFigure((Join-Path $raw 'B4_HOLLOW_SOVEREIGN.png'), (Join-Path $boss 'sovereign-p1.png'), 640, 0.05))
+  Write-Output ('  raw B4_HOLLOW_SOVEREIGN: ' + [IncomingArt]::CutGreyFigure((Join-Path $raw 'B4_HOLLOW_SOVEREIGN.png'), (Join-Path $boss 'sovereign-p1.png'), 640, 0.05, $true))
   $optBoss = @(
     @{ src = 'B2_CURATOR_P2.png'; out = 'curator-p2.png' },
     @{ src = 'B2_CURATOR_P3.png'; out = 'curator-p3.png' },
     @{ src = 'B3_REGENT_P2.png'; out = 'regent-p2.png' },
-    @{ src = 'B3_REGENT_P3.png'; out = 'regent-p3.png' }
+    @{ src = 'B3_REGENT_P3.png'; out = 'regent-p3.png' },
+    @{ src = 'B4_HOLLOW_SOVEREIGN_P2.png'; out = 'sovereign-p2.png'; cleanCorners = $true },
+    @{ src = 'B4_HOLLOW_SOVEREIGN_P3.png'; out = 'sovereign-p3.png'; cleanCorners = $true }
   )
   foreach ($b in $optBoss) {
     $srcPath = Join-Path $incoming $b.src
     if (Test-Path $srcPath) {
-      Write-Output ('  ' + $b.src + ': ' + [IncomingArt]::CutGreyFigure($srcPath, (Join-Path $boss $b.out), 640, 0.05))
+      $clean = [bool]$b.cleanCorners
+      Write-Output ('  ' + $b.src + ': ' + [IncomingArt]::CutGreyFigure($srcPath, (Join-Path $boss $b.out), 640, 0.05, $clean))
     } else {
       Write-Output ('  SKIP (not delivered): ' + $b.src)
     }
