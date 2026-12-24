@@ -77,7 +77,7 @@ function killEnemy(sim: GameSim, enemy: EnemyState): SimEvent[] {
 
 describe('D-5 — Chapter 1 zones, arenas & save compatibility', () => {
   it('extends ZoneId with the three chapter zones and keeps unknown ids falling back to the hub', () => {
-    expect(ZONE_IDS).toEqual(['hub', 'proving', 'ch1-a', 'ch1-b', 'ch1-boss']);
+    expect(ZONE_IDS).toEqual(['hub', 'proving', 'ch1-a', 'ch1-b', 'ch1-boss', 'ch2-a', 'ch2-b', 'ch2-boss']);
     for (const zone of CHAPTER_ZONE_IDS) {
       expect(normalizeZoneId(zone)).toBe(zone);
       expect(isChapterZoneId(zone)).toBe(true);
@@ -115,31 +115,50 @@ describe('D-5 — Chapter 1 zones, arenas & save compatibility', () => {
   });
 
   it('normalizes chapter progress and migrates older saves additively inside v4', () => {
-    expect(createDefaultChapterState()).toEqual({ ch1Cleared: false, ch1Clears: 0 });
-    expect(normalizeChapterState(null)).toEqual({ ch1Cleared: false, ch1Clears: 0 });
-    expect(normalizeChapterState({ ch1Cleared: true, ch1Clears: 2.9 })).toEqual({ ch1Cleared: true, ch1Clears: 2 });
-    expect(normalizeChapterState({ ch1Clears: 1 })).toEqual({ ch1Cleared: true, ch1Clears: 1 });
-    expect(normalizeChapterState({ ch1Cleared: true })).toEqual({ ch1Cleared: true, ch1Clears: 1 });
-    expect(normalizeChapterState('bad')).toEqual({ ch1Cleared: false, ch1Clears: 0 });
+    const fresh = { ch1Cleared: false, ch1Clears: 0, ch2Cleared: false, ch2Clears: 0 };
+    expect(createDefaultChapterState()).toEqual(fresh);
+    expect(normalizeChapterState(null)).toEqual(fresh);
+    expect(normalizeChapterState({ ch1Cleared: true, ch1Clears: 2.9 })).toEqual({
+      ch1Cleared: true,
+      ch1Clears: 2,
+      ch2Cleared: false,
+      ch2Clears: 0,
+    });
+    expect(normalizeChapterState({ ch1Clears: 1 })).toEqual({
+      ch1Cleared: true,
+      ch1Clears: 1,
+      ch2Cleared: false,
+      ch2Clears: 0,
+    });
+    expect(normalizeChapterState({ ch1Cleared: true })).toEqual({
+      ch1Cleared: true,
+      ch1Clears: 1,
+      ch2Cleared: false,
+      ch2Clears: 0,
+    });
+    expect(normalizeChapterState('bad')).toEqual(fresh);
 
     // A v4 save written before D-5 has no `chapter` field: it migrates to defaults, still version 4.
     const legacy = makeSaveData({ zoneId: 'proving', hub: createDefaultHubState() });
     expect(legacy.version).toBe(SAVE_VERSION);
-    expect(legacy.chapter).toEqual({ ch1Cleared: false, ch1Clears: 0 });
+    expect(legacy.chapter).toEqual(fresh);
     const rawLegacy = JSON.parse(serializeSave(legacy)) as Record<string, unknown>;
     delete rawLegacy.chapter;
     const migrated = migrateSave(rawLegacy);
     expect(migrated?.version).toBe(4);
-    expect(migrated?.chapter).toEqual({ ch1Cleared: false, ch1Clears: 0 });
+    expect(migrated?.chapter).toEqual(fresh);
     expect(migrated?.zoneId).toBe('proving');
 
     // A chapter-zone save keeps its zone + chapter progress through serialize → parseImport.
-    const inChapter = makeSaveData({ zoneId: 'ch1-b', chapter: { ch1Cleared: true, ch1Clears: 2 } });
+    const inChapter = makeSaveData({
+      zoneId: 'ch1-b',
+      chapter: { ch1Cleared: true, ch1Clears: 2, ch2Cleared: false, ch2Clears: 0 },
+    });
     const parsed = parseImport(JSON.stringify(inChapter));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.save.zoneId).toBe('ch1-b');
-      expect(parsed.save.chapter).toEqual({ ch1Cleared: true, ch1Clears: 2 });
+      expect(parsed.save.chapter).toEqual({ ch1Cleared: true, ch1Clears: 2, ch2Cleared: false, ch2Clears: 0 });
     }
   });
 });
@@ -285,7 +304,7 @@ describe('D-5 — Chapter 1 quests & settlement', () => {
   it('filters matched quests by event detail and tracks the chapter chain', () => {
     let state = createInitialQuestState();
     expect(QUESTS.filter((q) => q.id.startsWith('q.ch1.'))).toHaveLength(4);
-    expect(activeQuestsForContext(state, true).map((q) => q.id)).toEqual(['q.ch1.enter']);
+    expect(activeQuestsForContext(state, 'ch1').map((q) => q.id)).toEqual(['q.ch1.enter']);
     expect(activeQuestsForContext(state, false).map((q) => q.id)).toEqual(['q.firstBlood', 'q.ironClad', 'q.emberTrial']);
 
     // Entering the proving ground does not advance the chapter quest.
@@ -295,7 +314,7 @@ describe('D-5 — Chapter 1 quests & settlement', () => {
     const enter = applyQuestEvent(state, 'enterZone', 'ch1-a');
     expect(enter.completed.map((q) => q.id)).toEqual(['q.ch1.enter']);
     state = enter.quests;
-    expect(activeQuestsForContext(state, true).map((q) => q.id)).toEqual(['q.ch1.briar', 'q.ch1.chapel']);
+    expect(activeQuestsForContext(state, 'ch1').map((q) => q.id)).toEqual(['q.ch1.briar', 'q.ch1.chapel']);
 
     // Only briarhound kills advance the briar quest.
     state = applyQuestEvent(state, 'kill', 'thrall').quests;
@@ -310,7 +329,7 @@ describe('D-5 — Chapter 1 quests & settlement', () => {
     const chapel = applyQuestEvent(state, 'enterZone', 'ch1-b');
     expect(chapel.completed.map((q) => q.id)).toEqual(['q.ch1.chapel']);
     state = chapel.quests;
-    expect(activeQuestsForContext(state, true).map((q) => q.id)).toEqual(['q.ch1.bellwarden']);
+    expect(activeQuestsForContext(state, 'ch1').map((q) => q.id)).toEqual(['q.ch1.bellwarden']);
 
     // bossKill only counts for the matching boss.
     state = applyQuestEvent(state, 'bossKill', 'knight').quests;
@@ -318,7 +337,7 @@ describe('D-5 — Chapter 1 quests & settlement', () => {
     const bossDone = applyQuestEvent(state, 'bossKill', 'bellwarden');
     expect(bossDone.completed.map((q) => q.id)).toEqual(['q.ch1.bellwarden']);
     expect(questById('q.ch1.bellwarden')?.reward.shard).toBe(1);
-    expect(activeQuestsForContext(bossDone.quests, true)).toHaveLength(0);
+    expect(activeQuestsForContext(bossDone.quests, 'ch1')).toHaveLength(0);
   });
 
   it('grants deterministic chapter clear rewards (rare on first clear, magic on replays)', () => {
@@ -330,7 +349,7 @@ describe('D-5 — Chapter 1 quests & settlement', () => {
     const dustBefore = profile.materials.emberDust;
     const shardBefore = profile.materials.shard;
     const first = grantChapterClear(build, profile, chapter, 123456, 1);
-    expect(first.chapter).toEqual({ ch1Cleared: true, ch1Clears: 1 });
+    expect(first.chapter).toEqual({ ch1Cleared: true, ch1Clears: 1, ch2Cleared: false, ch2Clears: 0 });
     expect(first.reward.gold).toBe(150);
     expect(first.reward.xp).toBe(260);
     expect(first.reward.emberDust).toBe(6);
@@ -349,7 +368,7 @@ describe('D-5 — Chapter 1 quests & settlement', () => {
     expect(first.build.skillPoints).toBe(build.skillPoints + 2);
 
     const second = grantChapterClear(first.build, first.profile, first.chapter, 123456, 1);
-    expect(second.chapter).toEqual({ ch1Cleared: true, ch1Clears: 2 });
+    expect(second.chapter).toEqual({ ch1Cleared: true, ch1Clears: 2, ch2Cleared: false, ch2Clears: 0 });
     expect(second.reward.item?.rarity).toBe('magic');
     expect(second.profile.inventory.items).toHaveLength(bagBefore + 2);
     // Deterministic: re-running with the same seed & clear count yields the same item base.

@@ -3,7 +3,15 @@ import type { MaterialId, Rarity } from '../../content/items';
 import type { ItemInstance } from './items';
 
 export type ControlScheme = 'modern' | 'classic';
-export type EnemyKind = 'thrall' | 'knight' | 'briarhound' | 'shrike' | 'bellwarden';
+export type EnemyKind =
+  | 'thrall'
+  | 'knight'
+  | 'briarhound'
+  | 'shrike'
+  | 'bellwarden'
+  | 'drowned'
+  | 'archivist'
+  | 'curator';
 export type EnemyAttackKind =
   | 'thrallSlash'
   | 'knightCleave'
@@ -13,12 +21,18 @@ export type EnemyAttackKind =
   | 'bellSlam'
   | 'bellVolley'
   | 'bellNova'
-  | 'bellToll';
+  | 'bellToll'
+  | 'drownedSlash'
+  | 'archivistSlam';
 
-/** D-5 — Bellwarden boss runtime (see GameSim.updateBoss). */
+/** D-5 / D-7 — Boss ids (definitions live in content/chapter.ts `BOSSES`). */
+export type BossId = 'bellwarden' | 'curator';
+/** D-5 — Boss runtime phases (see GameSim.updateBoss). */
 export type BossPhase = 1 | 2 | 3;
 export type BossAttackKind = 'slam' | 'volley' | 'nova';
-export type BossZoneKind = BossAttackKind | 'toll';
+/** Fixed-point arena hazards: `toll` = bell sigils (Bellwarden), `tide` = tide pools (Curator). */
+export type BossHazardKind = 'toll' | 'tide';
+export type BossZoneKind = BossAttackKind | BossHazardKind;
 
 /** Ground-projected telegraph/damage circle owned by the boss encounter. */
 export interface BossZone {
@@ -36,6 +50,8 @@ export interface BossZone {
 }
 
 export interface BossRuntime {
+  /** Which boss definition (content/chapter.ts `BOSSES`) drives this encounter. */
+  bossId: BossId;
   enemyId: number;
   phase: BossPhase;
   /** Reeling timer after a phase transition (no movement / new attacks). */
@@ -510,10 +526,18 @@ export type SimEvent =
   // ---- D-5 events (Chapter 1, boss, meteor impact) ----
   | { type: 'meteor-impact'; pos: Vec2; radius: number }
   | { type: 'zone-clear'; zone: string; next: string | null }
-  | { type: 'boss-telegraph'; attack: BossZoneKind; phase: BossPhase; pos: Vec2; radius: number; windup: number }
-  | { type: 'boss-phase'; phase: BossPhase; pos: Vec2 }
-  | { type: 'boss-strike'; attack: BossZoneKind; pos: Vec2; radius: number; hit: boolean }
-  | { type: 'boss-defeated'; pos: Vec2 };
+  | {
+      type: 'boss-telegraph';
+      boss: BossId;
+      attack: BossZoneKind;
+      phase: BossPhase;
+      pos: Vec2;
+      radius: number;
+      windup: number;
+    }
+  | { type: 'boss-phase'; boss: BossId; phase: BossPhase; pos: Vec2 }
+  | { type: 'boss-strike'; boss: BossId; attack: BossZoneKind; pos: Vec2; radius: number; hit: boolean }
+  | { type: 'boss-defeated'; boss: BossId; pos: Vec2 };
 
 export type ActionNotice = NoticeReason;
 

@@ -29,8 +29,17 @@ import { addItemAuto, removeItem, type ProfileState } from './inventory';
 // Zones & hub state (persisted in SaveData v4)
 // ---------------------------------------------------------------------------
 
-// D-5: chapter zones (ch1-a / ch1-b / ch1-boss) join the hub and the proving ground.
-export const ZONE_IDS = ['hub', 'proving', 'ch1-a', 'ch1-b', 'ch1-boss'] as const;
+// D-5 / D-7: chapter zones (Chapter 1 & 2: a / b / boss) join the hub and the proving ground.
+export const ZONE_IDS = [
+  'hub',
+  'proving',
+  'ch1-a',
+  'ch1-b',
+  'ch1-boss',
+  'ch2-a',
+  'ch2-b',
+  'ch2-boss',
+] as const;
 export type ZoneId = (typeof ZONE_IDS)[number];
 
 /** Unknown / missing zone ids fall back to the hub (v3 saves migrate into Cinderhold). */

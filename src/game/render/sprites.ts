@@ -42,8 +42,24 @@ export function classAtlas(classId: string): ActorAtlasDef | undefined {
   return ACTOR_ATLASES[classId];
 }
 
+/**
+ * D-7: Chapter 2 enemies have no dedicated sprite sheets yet, so they reuse delivered Chapter 1
+ * atlases with a recolouring multiply tint (see `ENEMY_TINTS`). Swap these aliases if new art arrives.
+ */
+export const ENEMY_ATLAS_ALIASES: Record<string, string> = {
+  drowned: 'thrall',
+  archivist: 'knight',
+  curator: 'knight',
+};
+
+/** Multiply tints that give the placeholder Chapter 2 enemies their tide-touched look. */
+export const ENEMY_TINTS: Record<string, number> = {
+  drowned: 0x7fd4cc,
+  archivist: 0x67bfd6,
+};
+
 export function enemyAtlas(kind: string): ActorAtlasDef | undefined {
-  return ACTOR_ATLASES[kind];
+  return ACTOR_ATLASES[kind] ?? ACTOR_ATLASES[ENEMY_ATLAS_ALIASES[kind] ?? ''];
 }
 
 /**

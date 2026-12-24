@@ -122,6 +122,61 @@ export const ENEMIES = {
       knockback: 1.3,
     },
   },
+  /** D-7 Chapter 2: tide-swollen husk that strikes with a broad, slow slash (reuses the thrall atlas, tinted teal). */
+  drowned: {
+    name: 'Tide-Drowned',
+    hp: 92,
+    speed: 2.9,
+    radius: 0.34,
+    spawnDelay: 0.55,
+    xpLabel: 'drowned',
+    slash: {
+      triggerRange: 1.7,
+      range: 2.0,
+      arcDeg: 92,
+      windup: 0.46,
+      damage: 13,
+      recover: 0.38,
+      cooldown: 1.05,
+      knockback: 0.35,
+    },
+  },
+  /** D-7 Chapter 2: heavy archive wraith whose tome-slam marks the ground before it lands (reuses the knight atlas). */
+  archivist: {
+    name: 'Drowned Archivist',
+    hp: 185,
+    speed: 1.95,
+    radius: 0.46,
+    spawnDelay: 0.75,
+    xpLabel: 'archivist',
+    slam: {
+      triggerRange: 6.0,
+      radius: 2.15,
+      windup: 0.92,
+      damage: 23,
+      recover: 0.72,
+      cooldown: 1.9,
+      knockback: 1.25,
+    },
+  },
+  /** D-7 Chapter 2 boss: the Tidebound Curator of the Drowned Archive (scripted phases in content/chapter.ts). */
+  curator: {
+    name: 'The Tidebound Curator',
+    hp: 1680,
+    speed: 1.75,
+    radius: 0.8,
+    spawnDelay: 0.9,
+    xpLabel: 'curator',
+    slam: {
+      triggerRange: 7.5,
+      radius: 2.4,
+      windup: 1.0,
+      damage: 26,
+      recover: 0.72,
+      cooldown: 2.4,
+      knockback: 1.2,
+    },
+  },
 } as const;
 
 export const WAVES = {
@@ -155,6 +210,9 @@ const HP_SCALE_PER_WAVE: Record<string, number> = {
   briarhound: 0.06,
   shrike: 0.055,
   bellwarden: 0,
+  drowned: 0.06,
+  archivist: 0.07,
+  curator: 0,
 };
 
 export function waveHpScale(wave: number, kind: string): number {

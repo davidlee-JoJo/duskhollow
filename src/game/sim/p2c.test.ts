@@ -114,9 +114,15 @@ describe('P2C — attributes', () => {
 describe('P2C — quest state machine', () => {
   it('tracks kill / equip / chest / wave objectives and unlocks follow-up quests', () => {
     let state = createInitialQuestState();
-    // 5 proving-ground quests + 4 Chapter 1 main-chain quests (D-5).
-    expect(QUESTS).toHaveLength(9);
-    expect(activeQuests(state).map((q) => q.id)).toEqual(['q.firstBlood', 'q.ironClad', 'q.emberTrial', 'q.ch1.enter']);
+    // 5 proving-ground quests + 4 Chapter 1 main-chain quests (D-5) + 4 Chapter 2 main-chain quests (D-7).
+    expect(QUESTS).toHaveLength(13);
+    expect(activeQuests(state).map((q) => q.id)).toEqual([
+      'q.firstBlood',
+      'q.ironClad',
+      'q.emberTrial',
+      'q.ch1.enter',
+      'q.ch2.enter',
+    ]);
 
     for (let i = 0; i < 7; i += 1) {
       const res = applyQuestEvent(state, 'kill');
@@ -136,6 +142,7 @@ describe('P2C — quest state machine', () => {
       'q.emberTrial',
       'q.holdTheLine',
       'q.ch1.enter',
+      'q.ch2.enter',
     ]);
 
     // The same event must not double-count for a quest that just became active.

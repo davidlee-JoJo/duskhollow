@@ -88,6 +88,9 @@ const ENEMY_XP_BASE: Record<string, number> = {
   briarhound: 20,
   shrike: 18,
   bellwarden: 160,
+  drowned: 26,
+  archivist: 44,
+  curator: 240,
 };
 
 /** XP dropped by a slain enemy (scales gently with the wave). */

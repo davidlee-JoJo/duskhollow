@@ -1,23 +1,31 @@
 import type { LocaleKey } from './locales';
-import type { EnemyKind } from '../game/sim/types';
+import type { Vec2 } from '../game/sim/math';
+import type { BossAttackKind, BossHazardKind, BossId, EnemyKind } from '../game/sim/types';
 
 // ---------------------------------------------------------------------------
-// D-5 — Chapter 1: Weeping Pines → Sunken Bell Chapel → The Bellwarden
-// Data-only definitions (zones, encounters, boss tuning, clear rewards).
+// D-5 / D-7 — Campaign chapters (data only):
+//   Chapter 1: Weeping Pines → Sunken Bell Chapel → The Bellwarden
+//   Chapter 2: Misttide Marsh → The Drowned Archive → The Tidebound Curator
+// Zones, encounters, boss tuning and clear rewards are all defined here so the
+// simulation / UI stay data-driven.
 // ---------------------------------------------------------------------------
 
-export const CHAPTER_ZONE_IDS = ['ch1-a', 'ch1-b', 'ch1-boss'] as const;
+export const CHAPTER_IDS = ['ch1', 'ch2'] as const;
+export type ChapterId = (typeof CHAPTER_IDS)[number];
+
+export const CHAPTER_ZONE_IDS = ['ch1-a', 'ch1-b', 'ch1-boss', 'ch2-a', 'ch2-b', 'ch2-boss'] as const;
 export type ChapterZoneId = (typeof CHAPTER_ZONE_IDS)[number];
 
 export interface ChapterZoneDef {
   id: ChapterZoneId;
+  chapter: ChapterId;
   /** Short zone title shown in the HUD and settlement dialog. */
   nameKey: LocaleKey;
   subKey: LocaleKey;
   /** Objective line under the zone title. */
   objectiveKey: LocaleKey;
   /** Backdrop plate id (`mapArtUrl(id)`) or null for the procedural arena plate. */
-  mapId: 'ch1-a' | 'ch1-b' | 'ch1-boss' | null;
+  mapId: string | null;
   /** Shade colour; when set it also overrides the dark overlay colour (e.g. cold chapel blue). */
   shadeColor?: number;
   /** Darkening overlay alpha placed over the backdrop plate for actor readability. */
@@ -29,6 +37,7 @@ export interface ChapterZoneDef {
 export const CHAPTER_ZONES: Record<ChapterZoneId, ChapterZoneDef> = {
   'ch1-a': {
     id: 'ch1-a',
+    chapter: 'ch1',
     nameKey: 'zone.ch1-a.name',
     subKey: 'zone.ch1-a.sub',
     objectiveKey: 'zone.ch1-a.objective',
@@ -38,6 +47,7 @@ export const CHAPTER_ZONES: Record<ChapterZoneId, ChapterZoneDef> = {
   },
   'ch1-b': {
     id: 'ch1-b',
+    chapter: 'ch1',
     nameKey: 'zone.ch1-b.name',
     subKey: 'zone.ch1-b.sub',
     objectiveKey: 'zone.ch1-b.objective',
@@ -50,11 +60,45 @@ export const CHAPTER_ZONES: Record<ChapterZoneId, ChapterZoneDef> = {
   },
   'ch1-boss': {
     id: 'ch1-boss',
+    chapter: 'ch1',
     nameKey: 'zone.ch1-boss.name',
     subKey: 'zone.ch1-boss.sub',
     objectiveKey: 'zone.ch1-boss.objective',
     mapId: 'ch1-boss',
     shade: 0.3,
+    tint: null,
+  },
+  'ch2-a': {
+    id: 'ch2-a',
+    chapter: 'ch2',
+    nameKey: 'zone.ch2-a.name',
+    subKey: 'zone.ch2-a.sub',
+    objectiveKey: 'zone.ch2-a.objective',
+    mapId: 'ch2-a',
+    shade: 0.34,
+    tint: null,
+  },
+  'ch2-b': {
+    id: 'ch2-b',
+    chapter: 'ch2',
+    nameKey: 'zone.ch2-b.name',
+    subKey: 'zone.ch2-b.sub',
+    objectiveKey: 'zone.ch2-b.objective',
+    // MAP_CH2_B (WARN): pure-black corners and a central hall cut by four water basins, so it is
+    // used as a mood backdrop under a heavy deep-teal shade instead of a readable floor.
+    mapId: 'ch2-b',
+    shade: 0.46,
+    tint: 0x071820,
+    shadeColor: 0x06141c,
+  },
+  'ch2-boss': {
+    id: 'ch2-boss',
+    chapter: 'ch2',
+    nameKey: 'zone.ch2-boss.name',
+    subKey: 'zone.ch2-boss.sub',
+    objectiveKey: 'zone.ch2-boss.objective',
+    mapId: 'ch2-boss',
+    shade: 0.28,
     tint: null,
   },
 };
@@ -96,57 +140,300 @@ export const CHAPTER_ENCOUNTERS: Record<ChapterZoneId, readonly EncounterWave[]>
     { enemies: [{ kind: 'thrall', count: 4 }, { kind: 'knight', count: 2 }] },
     { enemies: [{ kind: 'shrike', count: 4 }, { kind: 'briarhound', count: 3 }, { kind: 'knight', count: 2 }] },
   ],
-  // The boss zone spawns the Bellwarden instead of a wave roster.
+  // Boss zones spawn their chapter boss instead of a wave roster.
   'ch1-boss': [{ enemies: [{ kind: 'bellwarden', count: 1 }] }],
+  'ch2-a': [
+    { enemies: [{ kind: 'drowned', count: 3 }, { kind: 'briarhound', count: 2 }] },
+    { enemies: [{ kind: 'drowned', count: 3 }, { kind: 'shrike', count: 2 }, { kind: 'archivist', count: 1 }] },
+    { enemies: [{ kind: 'drowned', count: 4 }, { kind: 'archivist', count: 2 }, { kind: 'shrike', count: 2 }] },
+  ],
+  'ch2-b': [
+    { enemies: [{ kind: 'shrike', count: 3 }, { kind: 'drowned', count: 3 }] },
+    { enemies: [{ kind: 'archivist', count: 2 }, { kind: 'drowned', count: 4 }] },
+    { enemies: [{ kind: 'archivist', count: 2 }, { kind: 'drowned', count: 4 }, { kind: 'shrike', count: 2 }] },
+  ],
+  'ch2-boss': [{ enemies: [{ kind: 'curator', count: 1 }] }],
 };
 
 /** How long to wait between waves inside a chapter zone. */
 export const CHAPTER_INTERMISSION = 2.2;
 
 // ---------------------------------------------------------------------------
-// The Bellwarden (3 phases)
+// Boss definitions (3 phases, data-driven attack tables consumed by GameSim)
 // ---------------------------------------------------------------------------
 
-export const BELLWARDEN = {
-  nameKey: 'boss.bellwarden.name' as LocaleKey,
-  titleKey: 'boss.bellwarden.title' as LocaleKey,
+export interface BossAttackDef {
+  kind: BossAttackKind;
+  /** Distance at which this attack may be chosen (slam / volley); nova uses its radius. */
+  triggerRange: number;
+  radius: number;
+  windup: number;
+  damage: number;
+  recover: number;
+  knockback: number;
+  /** Volley only: number of circles and ground-unit spacing perpendicular to the boss→hero line. */
+  count?: number;
+  spread?: number;
+}
+
+export interface BossHazardDef {
+  /** Zone kind emitted for the fixed-point arena hazard (`toll` = bell sigils, `tide` = tide pools). */
+  kind: BossHazardKind;
+  radius: number;
+  damage: number;
+  warn: number;
+  /** Seconds between hazards per phase (phase 1 = 0 means no hazards yet). */
+  interval: readonly [number, number, number];
+  /** Fixed hazard spawn points; phase 2 cycles the first two, phase 3 cycles all of them. */
+  points: readonly Vec2[];
+}
+
+export interface BossSubtitleKeys {
+  slam: LocaleKey;
+  volley: LocaleKey;
+  nova: LocaleKey;
+  hazard: LocaleKey;
+  phase2: LocaleKey;
+  phase3: LocaleKey;
+}
+
+export interface BossDef {
+  id: BossId;
+  /** Enemy kind spawned for this boss (`ENEMIES[kind]` supplies HP / radius / spawn delay). */
+  kind: EnemyKind;
+  chapterId: ChapterId;
+  nameKey: LocaleKey;
+  titleKey: LocaleKey;
   /** Relative spawn position inside the boss arena. */
-  spawnPos: { x: 16, y: 8.6 },
+  spawnPos: Vec2;
   /** HP fraction thresholds: above 0.66 = phase 1, above 0.33 = phase 2, else phase 3. */
-  phaseThresholds: [0.66, 0.33] as const,
-  speed: [1.8, 2.15, 2.65] as const,
-  attackCooldown: [2.3, 1.8, 1.4] as const,
+  phaseThresholds: readonly [number, number];
+  speed: readonly [number, number, number];
+  attackCooldown: readonly [number, number, number];
   /** Pause after a phase transition where the boss reels and cannot start a new attack. */
+  phaseShift: number;
+  slam: BossAttackDef;
+  volley: BossAttackDef;
+  nova: BossAttackDef;
+  /** Arena interference from phase 2 onwards. */
+  hazards: BossHazardDef;
+  /** Phase 3 reinforcement wave (spawned once when the final phase begins). */
+  p3Adds: readonly WaveEntry[];
+  subtitleKeys: BossSubtitleKeys;
+}
+
+/** Chapter 1 boss: the Bellwarden of the Sunken Bell Chapel. */
+export const BELLWARDEN: BossDef = {
+  id: 'bellwarden',
+  kind: 'bellwarden',
+  chapterId: 'ch1',
+  nameKey: 'boss.bellwarden.name',
+  titleKey: 'boss.bellwarden.title',
+  spawnPos: { x: 16, y: 8.6 },
+  phaseThresholds: [0.66, 0.33],
+  speed: [1.8, 2.15, 2.65],
+  attackCooldown: [2.3, 1.8, 1.4],
   phaseShift: 1.05,
-  phaseHpPct: [1, 0.66, 0.33] as const,
-  slam: { radius: 2.3, windup: 1.0, damage: 24, recover: 0.72, knockback: 1.3 },
-  volley: { radius: 1.9, count: 3, spread: 1.9, windup: 1.05, damage: 20, recover: 0.82, knockback: 0.9 },
-  nova: { radius: 4.15, windup: 1.3, damage: 28, recover: 0.95, knockback: 1.7 },
-  /** Arena bell interference: from phase 2 the chapel bells toll at fixed points. */
+  slam: { kind: 'slam', triggerRange: 7.5, radius: 2.3, windup: 1.0, damage: 24, recover: 0.72, knockback: 1.3 },
+  volley: {
+    kind: 'volley',
+    triggerRange: 8.4,
+    radius: 1.9,
+    count: 3,
+    spread: 1.9,
+    windup: 1.05,
+    damage: 20,
+    recover: 0.82,
+    knockback: 0.9,
+  },
+  nova: { kind: 'nova', triggerRange: 4.15, radius: 4.15, windup: 1.3, damage: 28, recover: 0.95, knockback: 1.7 },
   hazards: {
+    kind: 'toll',
     radius: 1.6,
     damage: 12,
     warn: 0.9,
-    interval: [0, 5.6, 4.1] as const,
+    interval: [0, 5.6, 4.1],
     points: [
       { x: 9.2, y: 10.2 },
       { x: 22.8, y: 10.2 },
       { x: 16, y: 15.6 },
     ],
   },
-  /** Phase 3 reinforcement wave (spawned once when the final phase begins). */
-  p3Adds: [{ kind: 'shrike' as EnemyKind, count: 2 }],
-} as const;
+  p3Adds: [{ kind: 'shrike', count: 2 }],
+  subtitleKeys: {
+    slam: 'subtitle.boss.slam',
+    volley: 'subtitle.boss.volley',
+    nova: 'subtitle.boss.nova',
+    hazard: 'subtitle.boss.toll',
+    phase2: 'subtitle.boss.phase2',
+    phase3: 'subtitle.boss.phase3',
+  },
+};
 
-/** Chapter clear settlement rewards (granted once per clear by the store). */
-export const CHAPTER_CLEAR_REWARD = {
-  gold: 150,
-  xp: 260,
-  emberDust: 6,
-  shard: 2,
+/** Chapter 2 boss: the Tidebound Curator of the Drowned Archive. */
+export const CURATOR: BossDef = {
+  id: 'curator',
+  kind: 'curator',
+  chapterId: 'ch2',
+  nameKey: 'boss.curator.name',
+  titleKey: 'boss.curator.title',
+  spawnPos: { x: 16, y: 8.4 },
+  phaseThresholds: [0.66, 0.33],
+  speed: [1.7, 2.05, 2.5],
+  attackCooldown: [2.4, 1.85, 1.45],
+  phaseShift: 1.1,
+  slam: { kind: 'slam', triggerRange: 7.5, radius: 2.4, windup: 1.0, damage: 26, recover: 0.72, knockback: 1.2 },
+  volley: {
+    kind: 'volley',
+    triggerRange: 8.4,
+    radius: 1.85,
+    count: 4,
+    spread: 1.75,
+    windup: 1.05,
+    damage: 19,
+    recover: 0.8,
+    knockback: 0.85,
+  },
+  nova: { kind: 'nova', triggerRange: 4.0, radius: 4.0, windup: 1.25, damage: 27, recover: 0.9, knockback: 1.5 },
+  hazards: {
+    kind: 'tide',
+    radius: 1.7,
+    damage: 13,
+    warn: 0.95,
+    interval: [0, 5.2, 3.9],
+    points: [
+      { x: 9.4, y: 10.6 },
+      { x: 22.6, y: 10.6 },
+      { x: 10.8, y: 18.0 },
+      { x: 21.2, y: 18.0 },
+    ],
+  },
+  p3Adds: [{ kind: 'drowned', count: 2 }],
+  subtitleKeys: {
+    slam: 'subtitle.curator.slam',
+    volley: 'subtitle.curator.volley',
+    nova: 'subtitle.curator.nova',
+    hazard: 'subtitle.curator.tide',
+    phase2: 'subtitle.curator.phase2',
+    phase3: 'subtitle.curator.phase3',
+  },
+};
+
+export const BOSSES: Record<BossId, BossDef> = {
+  bellwarden: BELLWARDEN,
+  curator: CURATOR,
+};
+
+/** True for enemy kinds that run the scripted boss state machine. */
+export function isBossEnemyKind(kind: string): kind is EnemyKind {
+  return kind === 'bellwarden' || kind === 'curator';
+}
+
+/** True for the boss arena zones (they spawn their chapter boss instead of a wave table). */
+export function isBossZone(zone: string): zone is 'ch1-boss' | 'ch2-boss' {
+  return zone === 'ch1-boss' || zone === 'ch2-boss';
+}
+
+/** Chapter that owns a zone (null for hub / proving ground / unknown ids). */
+export function chapterIdOfZone(zone: string): ChapterId | null {
+  return isChapterZoneId(zone) ? CHAPTER_ZONES[zone].chapter : null;
+}
+
+/** Boss definition for a boss zone (null outside boss arenas). */
+export function bossDefForZone(zone: string): BossDef | null {
+  if (zone === 'ch1-boss') return BELLWARDEN;
+  if (zone === 'ch2-boss') return CURATOR;
+  return null;
+}
+
+/** Boss definition for a boss enemy kind (null for regular enemies). */
+export function bossDefForEnemyKind(kind: string): BossDef | null {
+  if (kind === 'bellwarden') return BELLWARDEN;
+  if (kind === 'curator') return CURATOR;
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Chapter clear settlement rewards
+// ---------------------------------------------------------------------------
+
+export interface ChapterRewardDef {
+  gold: number;
+  xp: number;
+  emberDust: number;
+  shard: number;
   /** Item level of the guaranteed clear reward (rare on first clear, magic on replays). */
-  itemIlvl: 8,
-} as const;
+  itemIlvl: number;
+  /** Extra gold granted when the bag was full and the reward item could not be delivered. */
+  convertedGold: number;
+}
 
-export const CHAPTER_IDS = ['ch1'] as const;
-export type ChapterId = (typeof CHAPTER_IDS)[number];
+export const CHAPTER_REWARDS: Record<ChapterId, ChapterRewardDef> = {
+  ch1: { gold: 150, xp: 260, emberDust: 6, shard: 2, itemIlvl: 8, convertedGold: 100 },
+  ch2: { gold: 240, xp: 420, emberDust: 9, shard: 4, itemIlvl: 12, convertedGold: 160 },
+};
+
+/** Chapter 1 clear settlement rewards (kept as a named export for D-5 callers/tests). */
+export const CHAPTER_CLEAR_REWARD = CHAPTER_REWARDS.ch1;
+
+export interface ChapterClearCopy {
+  eyebrowKey: LocaleKey;
+  titleKey: LocaleKey;
+  subKey: LocaleKey;
+  storyKey: LocaleKey;
+}
+
+export interface ChapterDef {
+  id: ChapterId;
+  order: number;
+  /** Zones in play order: exploration A → exploration B → boss arena. */
+  zones: readonly [ChapterZoneId, ChapterZoneId, ChapterZoneId];
+  boss: BossDef;
+  reward: ChapterRewardDef;
+  clearCopy: ChapterClearCopy;
+  /** Banner pushed when this chapter's boss is defeated. */
+  bannerKey: LocaleKey;
+  /** Codex story ids unlocked when this chapter is cleared. */
+  codexStory: readonly string[];
+  /** Chapter that must be cleared before this one unlocks (null = open from the start). */
+  requires: ChapterId | null;
+  /** Hub gate copy (bottom travel bar). */
+  gateKeys: { label: LocaleKey; sub: LocaleKey };
+}
+
+export const CHAPTER_DEFS: Record<ChapterId, ChapterDef> = {
+  ch1: {
+    id: 'ch1',
+    order: 0,
+    zones: ['ch1-a', 'ch1-b', 'ch1-boss'],
+    boss: BELLWARDEN,
+    reward: CHAPTER_REWARDS.ch1,
+    clearCopy: {
+      eyebrowKey: 'chapter.clear.eyebrow',
+      titleKey: 'chapter.clear.title',
+      subKey: 'chapter.clear.sub',
+      storyKey: 'chapter.clear.story',
+    },
+    bannerKey: 'banner.chapterComplete',
+    codexStory: ['bell', 'cinderhold'],
+    requires: null,
+    gateKeys: { label: 'hub.gate.chapter', sub: 'hub.gate.chapterSub' },
+  },
+  ch2: {
+    id: 'ch2',
+    order: 1,
+    zones: ['ch2-a', 'ch2-b', 'ch2-boss'],
+    boss: CURATOR,
+    reward: CHAPTER_REWARDS.ch2,
+    clearCopy: {
+      eyebrowKey: 'chapter.ch2.clear.eyebrow',
+      titleKey: 'chapter.ch2.clear.title',
+      subKey: 'chapter.ch2.clear.sub',
+      storyKey: 'chapter.ch2.clear.story',
+    },
+    bannerKey: 'banner.ch2Complete',
+    codexStory: ['saltmere', 'tideindex'],
+    requires: 'ch1',
+    gateKeys: { label: 'hub.gate.ch2', sub: 'hub.gate.ch2Sub' },
+  },
+};

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ACTOR_ATLASES,
+  ENEMY_ATLAS_ALIASES,
+  ENEMY_TINTS,
   atlasUrl,
   classAtlas,
   enemyAtlas,
@@ -10,6 +12,7 @@ import {
   playerFrame,
 } from './sprites';
 import {
+  BOSS_ART_IDS,
   ITEM_ART_IDS,
   bossArtUrl,
   classCrestUrl,
@@ -103,7 +106,23 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(tabIconUrl('attributes')).toContain('assets/art/ui/tab-attributes.png');
     expect(npcArtUrl('oldPell')).toContain('assets/art/npc/oldPell.png');
     expect(bossArtUrl(2)).toContain('assets/art/boss/bellwarden-p2.png');
+    expect(bossArtUrl(2, 'curator')).toContain('assets/art/boss/curator-p2.png');
+    expect(BOSS_ART_IDS.has('bellwarden')).toBe(true);
+    expect(BOSS_ART_IDS.has('curator')).toBe(false);
     expect(mapArtUrl('ch1-boss')).toContain('assets/art/maps/map-ch1-boss.jpg');
+    expect(mapArtUrl('ch2-a')).toContain('assets/art/maps/map-ch2-a.jpg');
+    expect(mapArtUrl('ch2-boss')).toContain('assets/art/maps/map-ch2-boss.jpg');
     expect(vfxArtUrl('02')).toContain('assets/art/vfx/vfx-02.png');
+  });
+
+  it('aliases Chapter 2 placeholder enemies onto delivered atlases with tide tints', () => {
+    expect(ENEMY_ATLAS_ALIASES).toEqual({ drowned: 'thrall', archivist: 'knight', curator: 'knight' });
+    expect(enemyAtlas('drowned')?.key).toBe('sprite-thrall');
+    expect(enemyAtlas('archivist')?.key).toBe('sprite-knight');
+    expect(enemyAtlas('curator')?.key).toBe('sprite-knight');
+    expect(enemyAtlas('drowned')).toBe(ACTOR_ATLASES.thrall);
+    expect(ENEMY_TINTS.drowned).toBeGreaterThan(0);
+    expect(ENEMY_TINTS.archivist).toBeGreaterThan(0);
+    expect(ENEMY_TINTS.curator).toBeUndefined(); // boss tint is phase-dependent in GameScene
   });
 });

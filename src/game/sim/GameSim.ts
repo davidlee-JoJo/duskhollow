@@ -1,9 +1,15 @@
 ﻿import { ENEMIES, PLAYER, WAVES, waveComposition, waveDamageScale, waveHpScale } from '../../content/combat';
 import {
   BELLWARDEN,
+  BOSSES,
   CHAPTER_ENCOUNTERS,
   CHAPTER_INTERMISSION,
+  bossDefForEnemyKind,
+  bossDefForZone,
+  isBossEnemyKind,
+  isBossZone,
   isChapterZoneId,
+  type BossDef,
 } from '../../content/chapter';
 import { nextChapterZone } from './chapter';
 import type { ZoneId } from './hub';
@@ -115,6 +121,8 @@ function enemyAttackSpec(attack: EnemyAttackKind): EnemyAttackSpec {
   if (attack === 'knightSlam') return ENEMIES.knight.slam;
   if (attack === 'briarSlash') return ENEMIES.briarhound.bite;
   if (attack === 'shrikeCry') return ENEMIES.shrike.cry;
+  if (attack === 'drownedSlash') return ENEMIES.drowned.slash;
+  if (attack === 'archivistSlam') return ENEMIES.archivist.slam;
   if (attack === 'bellSlam') return ENEMIES.bellwarden.slam;
   // Boss volley / nova / toll zones are resolved by the BossRuntime; these specs only feed recover timings.
   if (attack === 'bellVolley') {
@@ -148,6 +156,11 @@ function enemyAttackSpec(attack: EnemyAttackKind): EnemyAttackSpec {
     knockback: 0.4,
     radius: BELLWARDEN.hazards.radius,
   };
+}
+
+/** Enemy attacks that resolve as a ground circle (telegraphed at the hero's position) instead of a cone. */
+function isCircleAttack(attack: EnemyAttackKind): boolean {
+  return attack === 'knightSlam' || attack === 'archivistSlam';
 }
 
 interface ClassicState {
@@ -1836,8 +1849,8 @@ export class GameSim {
       enemy.slamCenter = null;
       this.kills += 1;
     } else {
-      // D-5: crossing 66% / 33% HP advances the Bellwarden to its next phase.
-      if (enemy.kind === 'bellwarden') this.updateBossPhase(enemy);
+      // D-5 / D-7: crossing 66% / 33% HP advances the boss to its next phase.
+      if (isBossEnemyKind(enemy.kind)) this.updateBossPhase(enemy);
       if (opts.stun > 0) this.stunEnemy(enemy, opts.stun);
       if (opts.knockback > 0) {
         let dir = opts.knockDir;
@@ -1845,7 +1858,7 @@ export class GameSim {
           dir = normalize(sub(enemy.pos, this.player.pos));
           if (length(dir) < 0.05) dir = this.player.facing;
         }
-        const kb = enemy.kind === 'bellwarden' ? opts.knockback * 0.12 : opts.knockback;
+        const kb = isBossEnemyKind(enemy.kind) ? opts.knockback * 0.12 : opts.knockback;
         const moved = moveWithCollision(
           this.arena,
           enemy.pos,
@@ -1872,12 +1885,16 @@ export class GameSim {
 
     if (killed) {
       this.emit({ type: 'enemy-died', enemyId: enemy.id, kind: enemy.kind, pos: { ...enemy.pos } });
-      if (enemy.kind === 'bellwarden') {
-        // D-5: boss defeat ends the encounter; rewards are granted by the store through the
+      if (isBossEnemyKind(enemy.kind)) {
+        // D-5 / D-7: boss defeat ends the encounter; rewards are granted by the store through the
         // `boss-defeated` event (no ground loot that could be left behind).
+        const bossId =
+          this.boss && this.boss.enemyId === enemy.id
+            ? this.boss.bossId
+            : (bossDefForEnemyKind(enemy.kind)?.id ?? 'bellwarden');
         if (this.boss && this.boss.enemyId === enemy.id) this.boss = null;
         this.encounterCleared = true;
-        this.emit({ type: 'boss-defeated', pos: { ...enemy.pos } });
+        this.emit({ type: 'boss-defeated', boss: bossId, pos: { ...enemy.pos } });
       } else {
         if (this.mods.burnSpread && !isDot) this.tryBurnSpread(enemy);
         if (kitId === 'gloamhunter') this.onGloamKill(enemy);
@@ -1949,8 +1966,8 @@ export class GameSim {
 
   private stunEnemy(enemy: EnemyState, duration: number): void {
     if (enemy.dead || enemy.state === 'spawn') return;
-    // The Bellwarden is only briefly staggered by crowd control (prevents stun-locking the boss).
-    const effDuration = enemy.kind === 'bellwarden' ? Math.min(duration, 0.4) : duration;
+    // Bosses are only briefly staggered by crowd control (prevents stun-locking the boss).
+    const effDuration = isBossEnemyKind(enemy.kind) ? Math.min(duration, 0.4) : duration;
     const remaining = enemy.state === 'stunned' ? enemy.stateTimer : 0;
     enemy.state = 'stunned';
     enemy.stateTimer = Math.max(remaining, effDuration);
@@ -1977,10 +1994,11 @@ export class GameSim {
     this.waveState = 'active';
     this.emit({ type: 'wave-start', wave });
 
-    // D-5: chapter zones use scripted wave tables; the boss arena spawns the Bellwarden.
+    // D-5 / D-7: chapter zones use scripted wave tables; boss arenas spawn their chapter boss.
     if (isChapterZoneId(this.zoneId)) {
-      if (this.zoneId === 'ch1-boss') {
-        if (!this.boss) this.spawnBoss({ ...BELLWARDEN.spawnPos });
+      if (isBossZone(this.zoneId)) {
+        const def = bossDefForZone(this.zoneId);
+        if (def && !this.boss) this.spawnBoss({ ...def.spawnPos }, def);
         return;
       }
       const table = CHAPTER_ENCOUNTERS[this.zoneId];
@@ -2018,10 +2036,11 @@ export class GameSim {
     });
   }
 
-  /** D-5: spawn the Bellwarden and initialise its phase/attack runtime. */
-  private spawnBoss(pos: Vec2): EnemyState {
-    const boss = this.spawnEnemy('bellwarden', pos, 1, ENEMIES.bellwarden.spawnDelay, true);
+  /** D-5 / D-7: spawn a chapter boss and initialise its phase/attack runtime from its data definition. */
+  private spawnBoss(pos: Vec2, def: BossDef): EnemyState {
+    const boss = this.spawnEnemy(def.kind, pos, 1, ENEMIES[def.kind].spawnDelay, true);
     this.boss = {
+      bossId: def.id,
       enemyId: boss.id,
       phase: 1,
       phaseShift: 0,
@@ -2031,7 +2050,7 @@ export class GameSim {
       actionWindup: 0,
       actionRecover: 0,
       zones: [],
-      hazardTimer: BELLWARDEN.hazards.interval[1],
+      hazardTimer: def.hazards.interval[1],
       hazardIndex: 0,
       addsSpawned: false,
       nextZoneId: 1,
@@ -2046,8 +2065,8 @@ export class GameSim {
 
     const cleared = this.wave;
     if (isChapterZoneId(this.zoneId)) {
-      // The boss arena ends through boss-defeated (see damageEnemy), not through an empty wave.
-      if (this.zoneId === 'ch1-boss') return;
+      // Boss arenas end through boss-defeated (see damageEnemy), not through an empty wave.
+      if (isBossZone(this.zoneId)) return;
       const total = CHAPTER_ENCOUNTERS[this.zoneId].length;
       if (this.encounterCleared) return;
       const p = this.player;
@@ -2176,8 +2195,8 @@ export class GameSim {
       return;
     }
 
-    // ---- D-5: the Bellwarden runs its own phase / telegraph / hazard state machine ----
-    if (e.kind === 'bellwarden') {
+    // ---- D-5 / D-7: bosses run their own phase / telegraph / hazard state machine ----
+    if (isBossEnemyKind(e.kind)) {
       this.updateBoss(e, dt);
       return;
     }
@@ -2194,6 +2213,11 @@ export class GameSim {
           this.beginEnemyAttack(e, 'thrallSlash');
           return;
         }
+      } else if (e.kind === 'drowned') {
+        if (d <= ENEMIES.drowned.slash.triggerRange) {
+          this.beginEnemyAttack(e, 'drownedSlash');
+          return;
+        }
       } else if (e.kind === 'briarhound') {
         if (d <= ENEMIES.briarhound.bite.triggerRange) {
           this.beginEnemyAttack(e, 'briarSlash');
@@ -2202,6 +2226,11 @@ export class GameSim {
       } else if (e.kind === 'shrike') {
         if (d <= ENEMIES.shrike.cry.triggerRange) {
           this.beginEnemyAttack(e, 'shrikeCry');
+          return;
+        }
+      } else if (e.kind === 'archivist') {
+        if (d <= ENEMIES.archivist.slam.triggerRange) {
+          this.beginEnemyAttack(e, 'archivistSlam');
           return;
         }
       } else {
@@ -2328,7 +2357,7 @@ export class GameSim {
     e.attackKind = attackKind;
     e.path = [];
 
-    if (attackKind === 'knightSlam') {
+    if (isCircleAttack(attackKind)) {
       const center = { x: p.pos.x, y: p.pos.y };
       e.slamCenter = center;
       e.telegraph = {
@@ -2357,7 +2386,7 @@ export class GameSim {
     const p = this.player;
     const spec = enemyAttackSpec(attackKind);
 
-    if (attackKind === 'knightSlam') {
+    if (isCircleAttack(attackKind)) {
       const center = e.slamCenter ?? e.pos;
       const radius = spec.radius ?? 2;
       const inRange = dist(p.pos, center) <= radius + p.radius * 0.5;
@@ -2390,39 +2419,40 @@ export class GameSim {
   }
 
   // -------------------------------------------------------------------------
-  // D-5 — The Bellwarden boss encounter
+  // D-5 / D-7 — Data-driven chapter boss encounter (Bellwarden, Tidebound Curator, …)
   // -------------------------------------------------------------------------
 
-  private bossPhaseForRatio(ratio: number): BossPhase {
-    if (ratio > BELLWARDEN.phaseThresholds[0]) return 1;
-    if (ratio > BELLWARDEN.phaseThresholds[1]) return 2;
+  private bossPhaseForRatio(def: BossDef, ratio: number): BossPhase {
+    if (ratio > def.phaseThresholds[0]) return 1;
+    if (ratio > def.phaseThresholds[1]) return 2;
     return 3;
   }
 
-  /** Called from damageEnemy whenever the boss survives a hit; promotes phase at 66% / 33% HP. */
+  /** Called from damageEnemy whenever a boss survives a hit; promotes phase at its HP thresholds. */
   private updateBossPhase(e: EnemyState): void {
     const rt = this.boss;
     if (!rt || rt.enemyId !== e.id || e.dead) return;
-    const phase = this.bossPhaseForRatio(e.hp / Math.max(1, e.maxHp));
+    const def = BOSSES[rt.bossId];
+    const phase = this.bossPhaseForRatio(def, e.hp / Math.max(1, e.maxHp));
     if (phase <= rt.phase) return;
     rt.phase = phase;
-    rt.phaseShift = BELLWARDEN.phaseShift;
+    rt.phaseShift = def.phaseShift;
     rt.action = null;
     rt.actionTimer = 0;
     rt.zones = [];
     rt.cooldown = Math.max(rt.cooldown, 1.0);
-    rt.hazardTimer = this.bossHazardInterval(phase);
+    rt.hazardTimer = this.bossHazardInterval(def, phase);
     rt.hazardIndex = 0;
     e.telegraph = null;
     e.attackKind = null;
     e.state = 'chase';
     e.stateTimer = 0;
-    this.emit({ type: 'boss-phase', phase, pos: { ...e.pos } });
+    this.emit({ type: 'boss-phase', boss: def.id, phase, pos: { ...e.pos } });
     if (phase === 3 && !rt.addsSpawned) {
       rt.addsSpawned = true;
       const pts = this.arena.spawnPoints;
       let addIndex = 0;
-      for (const add of BELLWARDEN.p3Adds) {
+      for (const add of def.p3Adds) {
         for (let i = 0; i < add.count; i += 1) {
           const base = pts[(addIndex * 2 + 1) % pts.length] as Vec2;
           this.spawnEnemy(add.kind, { ...base }, 1, 0.65 + addIndex * 0.2, true);
@@ -2432,22 +2462,23 @@ export class GameSim {
     }
   }
 
-  /** Seconds between chapel bell tolls for a phase (0 = no tolls yet). */
-  private bossHazardInterval(phase: BossPhase): number {
-    return BELLWARDEN.hazards.interval[phase - 1] ?? BELLWARDEN.hazards.interval[2];
+  /** Seconds between fixed-point arena hazards for a phase (0 = no hazards yet). */
+  private bossHazardInterval(def: BossDef, phase: BossPhase): number {
+    return def.hazards.interval[phase - 1] ?? def.hazards.interval[2];
   }
 
   private beginBossAttack(e: EnemyState, rt: BossRuntime, attack: BossAttackKind): void {
+    const def = BOSSES[rt.bossId];
     const p = this.player;
     const phaseIdx = rt.phase - 1;
     const dirRaw = sub(p.pos, e.pos);
     const dir = length(dirRaw) > 0.05 ? normalize(dirRaw) : { ...p.facing };
     const base = { timer: 0, delay: 0, damage: 0, knockback: 0, heavy: false };
     let primaryPos: Vec2 = { ...p.pos };
-    let primaryRadius: number = BELLWARDEN.slam.radius;
+    let primaryRadius: number = def.slam.radius;
 
     if (attack === 'slam') {
-      const s = BELLWARDEN.slam;
+      const s = def.slam;
       rt.zones.push({
         ...base,
         id: rt.nextZoneId++,
@@ -2465,10 +2496,12 @@ export class GameSim {
       primaryPos = { ...p.pos };
       primaryRadius = s.radius;
     } else if (attack === 'volley') {
-      const v = BELLWARDEN.volley;
+      const v = def.volley;
+      const count = v.count ?? 3;
+      const spread = v.spread ?? 1.9;
       const perp = { x: -dir.y, y: dir.x };
-      for (let i = 0; i < v.count; i += 1) {
-        const off = (i - (v.count - 1) / 2) * v.spread;
+      for (let i = 0; i < count; i += 1) {
+        const off = (i - (count - 1) / 2) * spread;
         const pos = {
           x: clamp(p.pos.x + perp.x * off, 2.4, this.arena.cols - 2.4),
           y: clamp(p.pos.y + perp.y * off, 2.4, this.arena.rows - 2.4),
@@ -2492,7 +2525,7 @@ export class GameSim {
       primaryPos = { ...p.pos };
       primaryRadius = v.radius;
     } else {
-      const n = BELLWARDEN.nova;
+      const n = def.nova;
       rt.zones.push({
         ...base,
         id: rt.nextZoneId++,
@@ -2513,9 +2546,10 @@ export class GameSim {
 
     rt.action = attack;
     rt.actionTimer = rt.actionWindup;
-    rt.cooldown = (BELLWARDEN.attackCooldown[phaseIdx] ?? BELLWARDEN.attackCooldown[0]) + rt.actionWindup + rt.actionRecover;
+    rt.cooldown = (def.attackCooldown[phaseIdx] ?? def.attackCooldown[0]) + rt.actionWindup + rt.actionRecover;
     this.emit({
       type: 'boss-telegraph',
+      boss: def.id,
       attack,
       phase: rt.phase,
       pos: primaryPos,
@@ -2528,9 +2562,10 @@ export class GameSim {
   private updateBoss(e: EnemyState, dt: number): void {
     const rt = this.boss;
     if (!rt || rt.enemyId !== e.id) return;
+    const def = BOSSES[rt.bossId];
     const p = this.player;
 
-    // Resolve telegraph circles whose timers ran out (attack zones + bell hazards).
+    // Resolve telegraph circles whose timers ran out (attack zones + fixed-point hazards).
     for (let i = rt.zones.length - 1; i >= 0; i -= 1) {
       const z = rt.zones[i] as BossZone;
       z.timer -= dt;
@@ -2539,7 +2574,7 @@ export class GameSim {
       if (p.dead) continue;
       const inside = dist(p.pos, z.pos) <= z.radius + p.radius * 0.35;
       const hit = inside ? this.hitPlayer(z.damage, z.pos, z.knockback, z.heavy) : false;
-      this.emit({ type: 'boss-strike', attack: z.kind, pos: { ...z.pos }, radius: z.radius, hit });
+      this.emit({ type: 'boss-strike', boss: def.id, attack: z.kind, pos: { ...z.pos }, radius: z.radius, hit });
     }
     if (e.state !== 'chase' || p.dead) return;
     const toPlayer = sub(p.pos, e.pos);
@@ -2551,19 +2586,19 @@ export class GameSim {
       return;
     }
 
-    // Arena bell interference: from phase 2 the chapel bells toll at fixed points.
-    const interval = this.bossHazardInterval(rt.phase);
+    // Arena hazard: from phase 2 onward the boss's hazard kind strikes fixed points.
+    const interval = this.bossHazardInterval(def, rt.phase);
     if (interval > 0) {
       rt.hazardTimer -= dt;
       if (rt.hazardTimer <= 0) {
-        const pts = BELLWARDEN.hazards.points;
-        const activeCount = rt.phase === 3 ? pts.length : 2;
+        const hz = def.hazards;
+        const pts = hz.points;
+        const activeCount = rt.phase === 3 ? pts.length : Math.min(2, pts.length);
         const pt = pts[rt.hazardIndex % activeCount] as Vec2;
         rt.hazardIndex += 1;
-        const hz = BELLWARDEN.hazards;
         rt.zones.push({
           id: rt.nextZoneId++,
-          kind: 'toll',
+          kind: hz.kind,
           pos: { ...pt },
           radius: hz.radius,
           timer: hz.warn,
@@ -2572,7 +2607,15 @@ export class GameSim {
           knockback: 0.4,
           heavy: false,
         });
-        this.emit({ type: 'boss-telegraph', attack: 'toll', phase: rt.phase, pos: { ...pt }, radius: hz.radius, windup: hz.warn });
+        this.emit({
+          type: 'boss-telegraph',
+          boss: def.id,
+          attack: hz.kind,
+          phase: rt.phase,
+          pos: { ...pt },
+          radius: hz.radius,
+          windup: hz.warn,
+        });
         rt.hazardTimer = interval;
       }
     }
@@ -2595,11 +2638,11 @@ export class GameSim {
     if (rt.cooldown <= 0 && p.stealthTimer <= 0) {
       let choice: BossAttackKind | null = null;
       const roll = this.rng.next();
-      if (rt.phase === 3 && d <= BELLWARDEN.nova.radius - 0.5) {
+      if (rt.phase === 3 && d <= def.nova.radius - 0.5) {
         choice = roll < 0.42 ? 'nova' : roll < 0.74 ? 'volley' : 'slam';
-      } else if (rt.phase >= 2 && d <= 8.4) {
+      } else if (rt.phase >= 2 && d <= def.volley.triggerRange) {
         choice = roll < 0.55 ? 'volley' : 'slam';
-      } else if (d <= ENEMIES.bellwarden.slam.triggerRange) {
+      } else if (d <= def.slam.triggerRange) {
         choice = 'slam';
       }
       if (choice) {
@@ -2611,7 +2654,7 @@ export class GameSim {
     // Advance toward the hero (braziers only sit at the arena corners, so direct steering suffices).
     if (d <= e.radius + p.radius + 0.1) return;
     const dir = normalize(toPlayer);
-    const speed = (BELLWARDEN.speed[rt.phase - 1] ?? BELLWARDEN.speed[0]) * (e.slowTimer > 0 ? e.slowMult : 1) * (p.stealthTimer > 0 ? 0.6 : 1);
+    const speed = (def.speed[rt.phase - 1] ?? def.speed[0]) * (e.slowTimer > 0 ? e.slowMult : 1) * (p.stealthTimer > 0 ? 0.6 : 1);
     const step = speed * dt;
     const moved = moveWithCollision(this.arena, e.pos, dir.x * step, dir.y * step, e.radius);
     const actuallyMoved = dist(e.pos, { x: moved.x, y: moved.y });
@@ -3855,7 +3898,7 @@ export class GameSim {
   }
 
   private dropLootFor(enemy: EnemyState): void {
-    const isKnight = enemy.kind === 'knight';
+    const isKnight = enemy.kind === 'knight' || enemy.kind === 'archivist';
     const rewardMult = this.difficulty.rewardMult;
     this.emit({ type: 'xp-gain', amount: Math.round(enemyXp(enemy.kind, this.wave) * rewardMult), pos: { ...enemy.pos } });
     const waveScale = 1 + 0.06 * Math.max(0, this.wave - 1);

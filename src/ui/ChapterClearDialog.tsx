@@ -1,18 +1,21 @@
-import { bossArtUrl } from '../app/assets';
+import { BOSS_ART_IDS, bossArtUrl } from '../app/assets';
 import { itemName, rarityLabel } from '../app/format';
 import { useT } from '../app/i18n';
 import { leaveChapterClearAction, useUi } from '../app/store';
+import { CHAPTER_DEFS } from '../content/chapter';
 import { sfx } from '../game/audio/Sfx';
 import { Modal } from './Modal';
 
 /**
- * D-5 — Chapter 1 settlement dialog (DOM). Opens when the Bellwarden falls and lists the
- * granted rewards (gold, XP, materials, guaranteed item). Its only action returns to Cinderhold.
+ * D-5 / D-7 — Chapter settlement dialog (DOM). Opens when a chapter boss falls and lists the
+ * granted rewards (gold, XP, materials, guaranteed item). Copy and boss art come from
+ * `CHAPTER_DEFS[clear.chapterId]`; its only action returns to Cinderhold.
  */
 export function ChapterClearDialog() {
   const t = useT();
   const clear = useUi((s) => s.chapterClear);
   const open = clear !== null;
+  const def = clear ? CHAPTER_DEFS[clear.chapterId] : null;
 
   const handleReturn = () => {
     sfx.unlock();
@@ -22,26 +25,30 @@ export function ChapterClearDialog() {
 
   return (
     <Modal open={open} labelledBy="chapter-clear-title" dismissible onClose={handleReturn} className="modal--chapter-clear">
-      {clear ? (
-        <div className="chapter-clear">
+      {clear && def ? (
+        <div className="chapter-clear" data-chapter={def.id}>
           <header className="chapter-clear__head">
             <span className="chapter-clear__art-wrap" aria-hidden="true">
-              <img
-                className="chapter-clear__art"
-                src={bossArtUrl(3)}
-                alt=""
-                draggable={false}
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                }}
-              />
+              {BOSS_ART_IDS.has(def.boss.id) ? (
+                <img
+                  className="chapter-clear__art"
+                  src={bossArtUrl(3, def.boss.id)}
+                  alt=""
+                  draggable={false}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
+              ) : (
+                <span className="chapter-clear__sigil">✦</span>
+              )}
             </span>
             <div className="chapter-clear__head-text">
-              <p className="eyebrow">{t('chapter.clear.eyebrow')}</p>
+              <p className="eyebrow">{t(def.clearCopy.eyebrowKey)}</p>
               <h2 id="chapter-clear-title" className="modal__title">
-                {t('chapter.clear.title')}
+                {t(def.clearCopy.titleKey)}
               </h2>
-              <p className="chapter-clear__sub">{t('chapter.clear.sub')}</p>
+              <p className="chapter-clear__sub">{t(def.clearCopy.subKey)}</p>
             </div>
           </header>
 
@@ -69,11 +76,13 @@ export function ChapterClearDialog() {
               </p>
             ) : null}
             {!clear.reward.item && clear.reward.convertedGold > 0 ? (
-              <p className="chapter-clear__note">{t('chapter.clear.itemConverted')}</p>
+              <p className="chapter-clear__note">
+                {t('chapter.clear.itemConverted', { n: clear.reward.convertedGold })}
+              </p>
             ) : null}
           </section>
 
-          <p className="chapter-clear__story">{t('chapter.clear.story')}</p>
+          <p className="chapter-clear__story">{t(def.clearCopy.storyKey)}</p>
 
           <footer className="chapter-clear__actions">
             <button type="button" className="btn btn--primary" data-autofocus onClick={handleReturn}>

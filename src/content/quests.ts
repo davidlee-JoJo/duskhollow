@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ChapterId } from './chapter';
 import type { LocaleKey } from './locales';
 
 export type QuestEventKind = 'kill' | 'wave' | 'chest' | 'equip' | 'enterZone' | 'bossKill' | 'talk';
@@ -25,8 +26,12 @@ export interface QuestDef {
   };
 }
 
-/** Quests whose ids start with this prefix belong to Chapter 1 (HUD shows them only inside chapter zones). */
+/** Quests whose ids start with `q.<chapter>.` belong to that chapter (the HUD tracks them per chapter context). */
 export const CHAPTER_QUEST_PREFIX = 'q.ch1.';
+export const CHAPTER_QUEST_PREFIXES: Record<ChapterId, string> = {
+  ch1: 'q.ch1.',
+  ch2: 'q.ch2.',
+};
 
 /** P2C quest skeleton for the proving ground (Chapter 1 main chain plugs into the same shape in P2D). */
 export const QUESTS: readonly QuestDef[] = [
@@ -112,6 +117,46 @@ export const QUESTS: readonly QuestDef[] = [
     prereq: 'q.ch1.chapel',
     reward: { gold: 120, xp: 180, shard: 1 },
   },
+  // ---- D-7: Chapter 2 main chain (Misttide Marsh → The Drowned Archive → The Tidebound Curator) ----
+  {
+    id: 'q.ch2.enter',
+    nameKey: 'quest.ch2Enter.name',
+    descKey: 'quest.ch2Enter.desc',
+    event: 'enterZone',
+    match: 'ch2-a',
+    target: 1,
+    reward: { gold: 50, xp: 80 },
+  },
+  {
+    id: 'q.ch2.drowned',
+    nameKey: 'quest.ch2Drowned.name',
+    descKey: 'quest.ch2Drowned.desc',
+    event: 'kill',
+    match: 'drowned',
+    target: 4,
+    prereq: 'q.ch2.enter',
+    reward: { gold: 60, xp: 95, emberDust: 1 },
+  },
+  {
+    id: 'q.ch2.archive',
+    nameKey: 'quest.ch2Archive.name',
+    descKey: 'quest.ch2Archive.desc',
+    event: 'enterZone',
+    match: 'ch2-b',
+    target: 1,
+    prereq: 'q.ch2.enter',
+    reward: { gold: 70, xp: 110 },
+  },
+  {
+    id: 'q.ch2.curator',
+    nameKey: 'quest.ch2Curator.name',
+    descKey: 'quest.ch2Curator.desc',
+    event: 'bossKill',
+    match: 'curator',
+    target: 1,
+    prereq: 'q.ch2.archive',
+    reward: { gold: 200, xp: 320, shard: 2 },
+  },
 ];
 
 const questDefSchema = z.object({
@@ -146,7 +191,14 @@ export function questById(id: string): QuestDef | undefined {
   return QUESTS.find((q) => q.id === id);
 }
 
-/** True for Chapter 1 main-chain quests (`q.ch1.*`). */
+/** Chapter a main-chain quest belongs to (`q.ch1.*` / `q.ch2.*`), or null for proving-ground quests. */
+export function questChapterId(quest: QuestDef): ChapterId | null {
+  if (quest.id.startsWith(CHAPTER_QUEST_PREFIXES.ch1)) return 'ch1';
+  if (quest.id.startsWith(CHAPTER_QUEST_PREFIXES.ch2)) return 'ch2';
+  return null;
+}
+
+/** True for main-chain chapter quests (`q.ch1.*` / `q.ch2.*`). */
 export function isChapterQuest(quest: QuestDef): boolean {
-  return quest.id.startsWith(CHAPTER_QUEST_PREFIX);
+  return questChapterId(quest) !== null;
 }

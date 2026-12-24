@@ -128,11 +128,94 @@ export const ARENA_CH1_BOSS: ArenaDef = {
   chestPos: { x: 25.4, y: 21.0 },
 };
 
+// ---------------------------------------------------------------------------
+// D-7 — Chapter 2 arenas (same 32×26 grid so the A* navigation cache stays valid)
+// ---------------------------------------------------------------------------
+
+/** ch2-a 霧潮沼 Misttide Marsh: a soggy clearing ringed by will-o'-wisp lanterns and sunken stumps. */
+export const ARENA_CH2_A: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'marsh-lantern-nw', kind: 'brazier', pos: { x: 8.6, y: 7.2 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'marsh-lantern-ne', kind: 'brazier', pos: { x: 23.4, y: 7.2 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'marsh-stump-sw', kind: 'rubble', pos: { x: 8.0, y: 18.8 }, radius: 0.9, height: 0.65, footRadius: 0.9 },
+    { id: 'marsh-stump-se', kind: 'rubble', pos: { x: 24.0, y: 18.8 }, radius: 0.9, height: 0.65, footRadius: 0.9 },
+    { id: 'marsh-reeds-c', kind: 'rubble', pos: { x: 16, y: 12.4 }, radius: 0.8, height: 0.5, footRadius: 0.8 },
+  ],
+  spawnPoints: [
+    { x: 4.2, y: 4.2 },
+    { x: 16, y: 3.0 },
+    { x: 27.8, y: 4.2 },
+    { x: 29.2, y: 13 },
+    { x: 27.8, y: 21.8 },
+    { x: 4.2, y: 21.8 },
+    { x: 2.8, y: 13 },
+    { x: 10.6, y: 5.4 },
+    { x: 21.4, y: 5.4 },
+  ],
+  playerStart: { x: 16, y: 20.0 },
+  chestPos: { x: 11.4, y: 21.0 },
+};
+
+/** ch2-b 沉海書庫 The Drowned Archive: a flooded round hall cut by four pillars and two cold braziers. */
+export const ARENA_CH2_B: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'archive-col-nw', kind: 'pillar', pos: { x: 9.2, y: 8.8 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'archive-col-sw', kind: 'pillar', pos: { x: 9.2, y: 17.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'archive-col-ne', kind: 'pillar', pos: { x: 22.8, y: 8.8 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'archive-col-se', kind: 'pillar', pos: { x: 22.8, y: 17.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'archive-brazier-nw', kind: 'brazier', pos: { x: 13.0, y: 5.0 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'archive-brazier-ne', kind: 'brazier', pos: { x: 19.0, y: 5.0 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 3.9 },
+    { x: 5.2, y: 6.5 },
+    { x: 26.8, y: 6.5 },
+    { x: 4.4, y: 13 },
+    { x: 27.6, y: 13 },
+    { x: 5.6, y: 21.4 },
+    { x: 26.4, y: 21.4 },
+  ],
+  playerStart: { x: 16, y: 20.4 },
+  chestPos: { x: 16, y: 12.6 },
+};
+
+/** ch2-boss 沉讀深淵 The Drowned Reading Abyss: a round dais with four tide-lanterns and two sunken shelves. */
+export const ARENA_CH2_BOSS: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'abyss-lantern-nw', kind: 'brazier', pos: { x: 8.2, y: 8.2 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'abyss-lantern-ne', kind: 'brazier', pos: { x: 23.8, y: 8.2 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'abyss-lantern-sw', kind: 'brazier', pos: { x: 8.2, y: 18.8 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'abyss-lantern-se', kind: 'brazier', pos: { x: 23.8, y: 18.8 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'abyss-shelf-w', kind: 'rubble', pos: { x: 5.4, y: 13.4 }, radius: 0.85, height: 0.6, footRadius: 0.85 },
+    { id: 'abyss-shelf-e', kind: 'rubble', pos: { x: 26.6, y: 13.4 }, radius: 0.85, height: 0.6, footRadius: 0.85 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 4.6 },
+    { x: 5.2, y: 8.4 },
+    { x: 26.8, y: 8.4 },
+    { x: 4.6, y: 17.2 },
+    { x: 27.4, y: 17.2 },
+    { x: 9.2, y: 22.6 },
+    { x: 22.8, y: 22.6 },
+  ],
+  playerStart: { x: 16, y: 20.2 },
+  chestPos: { x: 25.4, y: 21.0 },
+};
+
 /** Arena override for chapter zones; the proving ground and hub resolve to the classic ARENA. */
 export function arenaForZone(zone: string): ArenaDef {
   if (zone === 'ch1-a') return ARENA_CH1_A;
   if (zone === 'ch1-b') return ARENA_CH1_B;
   if (zone === 'ch1-boss') return ARENA_CH1_BOSS;
+  if (zone === 'ch2-a') return ARENA_CH2_A;
+  if (zone === 'ch2-b') return ARENA_CH2_B;
+  if (zone === 'ch2-boss') return ARENA_CH2_BOSS;
   return ARENA;
 }
 

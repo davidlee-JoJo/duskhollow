@@ -36,7 +36,14 @@ import { audioDirector } from '../audio/AudioDirector';
 import { KeyboardInput } from '../input/KeyboardInput';
 import { GameSim } from '../sim/GameSim';
 import { Rng, clamp, type Vec2 } from '../sim/math';
-import { CHAPTER_ZONES, isChapterZoneId } from '../../content/chapter';
+import {
+  BOSSES,
+  CHAPTER_DEFS,
+  CHAPTER_ZONE_IDS,
+  CHAPTER_ZONES,
+  isBossEnemyKind,
+  isChapterZoneId,
+} from '../../content/chapter';
 import type { ZoneId } from '../sim/hub';
 import type {
   BossPhase,
@@ -63,6 +70,7 @@ import { ARENA_TEXTURE_KEY, createArenaCanvas } from './ArenaArt';
 import { drawEnemy, drawObstacle, drawPlayer, drawShadow } from './drawActors';
 import {
   ACTOR_ATLASES,
+  ENEMY_TINTS,
   atlasUrl,
   classAtlas,
   enemyAtlas,
@@ -203,13 +211,13 @@ function strokeOpen(g: G, pts: Vec2[], color: number, width: number, alpha = 1):
  */
 export class GameScene extends Phaser.Scene {
   private sim!: GameSim;
-  /** D-5: zone the live simulation was built for ('proving' | 'ch1-a' | 'ch1-b' | 'ch1-boss'). */
+  /** D-5 / D-7: zone the live simulation was built for ('proving' | chapter zones). */
   private simZone: ZoneId = 'proving';
   private readonly keys = new KeyboardInput();
   private readonly fxRng = new Rng(0x5eed1234);
 
   private arenaPlate!: Phaser.GameObjects.Image;
-  /** D-5: chapter map painting shown for ch1-a / ch1-boss (hidden for the proving ground / chapel). */
+  /** D-5 / D-7: chapter map painting shown for chapter zones (hidden for the proving ground). */
   private backdrop: Phaser.GameObjects.Image | null = null;
   /** D-5: darkening / chapel-tone overlay above the base plate. */
   private zoneShade!: Phaser.GameObjects.Rectangle;
@@ -252,11 +260,12 @@ export class GameScene extends Phaser.Scene {
     for (const def of Object.values(ACTOR_ATLASES)) {
       if (!this.textures.exists(def.key)) this.load.image(def.key, atlasUrl(def));
     }
-    // D-5: chapter map plates (ch1-a / ch1-b mood backdrop / ch1-boss) and boss portraits.
-    for (const id of ['ch1-a', 'ch1-b', 'ch1-boss'] as const) {
+    // D-5 / D-7: chapter map plates for every chapter zone (ch1-* / ch2-*).
+    for (const id of CHAPTER_ZONE_IDS) {
       const key = `chapter-map-${id}`;
       if (!this.textures.exists(key)) this.load.image(key, mapArtUrl(id));
     }
+    // Bellwarden phase portraits (the only boss with dedicated art so far; other bosses use atlas placeholders).
     for (const phase of [1, 2, 3] as const) {
       const key = `boss-p${phase}`;
       if (!this.textures.exists(key)) this.load.image(key, bossArtUrl(phase));
@@ -332,7 +341,7 @@ export class GameScene extends Phaser.Scene {
     return sim;
   }
 
-  /** D-5: switch the backdrop / arena plate for the active zone. */
+  /** D-5 / D-7: switch the backdrop / arena plate for the active zone. */
   private applyZoneVisuals(zone: ZoneId): void {
     if (!this.arenaPlate) return;
     if (isChapterZoneId(zone)) {
@@ -721,12 +730,12 @@ export class GameScene extends Phaser.Scene {
     setHud(hud);
   }
 
-  /** D-5: live Bellwarden phase / HP for the DOM boss bar. */
+  /** D-5 / D-7: live boss id / phase / HP for the DOM boss bar. */
   private currentBossHud(): HudState['boss'] {
     const boss = this.sim.getBossEnemy();
     const rt = this.sim.boss;
     if (!boss || !rt) return null;
-    return { phase: rt.phase, hp: Math.max(0, boss.hp), maxHp: boss.maxHp };
+    return { id: rt.bossId, phase: rt.phase, hp: Math.max(0, boss.hp), maxHp: boss.maxHp };
   }
 
   // -------------------------------------------------------------------------
@@ -1306,7 +1315,7 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'enemy-strike': {
-          if (ev.kind === 'knightSlam') {
+          if (ev.kind === 'knightSlam' || ev.kind === 'archivistSlam') {
             this.fx.push({
               kind: 'ring',
               pos: { ...ev.pos },
@@ -1576,19 +1585,26 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'boss-telegraph': {
+          const def = BOSSES[ev.boss];
+          const keys = def.subtitleKeys;
           const subtitleKey: LocaleKey =
             ev.attack === 'slam'
-              ? 'subtitle.boss.slam'
+              ? keys.slam
               : ev.attack === 'volley'
-                ? 'subtitle.boss.volley'
+                ? keys.volley
                 : ev.attack === 'nova'
-                  ? 'subtitle.boss.nova'
-                  : 'subtitle.boss.toll';
+                  ? keys.nova
+                  : keys.hazard;
           pushSubtitleAction(subtitleKey);
           if (ev.attack === 'toll') {
             if (this.visualTime - this.lastBossStrikeAt > 0.35) {
               this.lastBossStrikeAt = this.visualTime;
               sfx.play('bellToll', { gain: 0.55 });
+            }
+          } else if (ev.attack === 'tide') {
+            if (this.visualTime - this.lastBossStrikeAt > 0.3) {
+              this.lastBossStrikeAt = this.visualTime;
+              sfx.play('bellWarning', { gain: 0.7 });
             }
           } else if (this.visualTime - this.lastSubtitleAt > 0.25) {
             this.lastSubtitleAt = this.visualTime;
@@ -1598,19 +1614,24 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'boss-phase': {
+          const def = BOSSES[ev.boss];
           sfx.play('bossPhase');
-          pushSubtitleAction(ev.phase === 2 ? 'subtitle.boss.phase2' : 'subtitle.boss.phase3');
+          pushSubtitleAction(ev.phase === 2 ? def.subtitleKeys.phase2 : def.subtitleKeys.phase3);
           this.fx.push({
             kind: 'ring',
             pos: { ...ev.pos },
             radius: 3.2,
             age: 0,
             duration: 0.62,
-            color: C.violetPale,
+            color: def.id === 'curator' ? C.tealPale : C.violetPale,
             width: 6,
             fill: true,
           });
-          this.spawnImpactDebris(ev.pos, 2.4, [C.violet, C.violetPale, C.brassLight, C.ember]);
+          this.spawnImpactDebris(
+            ev.pos,
+            2.4,
+            def.id === 'curator' ? [C.teal, C.tealPale, C.frost, 0x8fb8e8] : [C.violet, C.violetPale, C.brassLight, C.ember],
+          );
           this.shake(280, 0.016);
           this.lastBossStrikeAt = this.visualTime;
           forceHud = true;
@@ -1618,23 +1639,29 @@ export class GameScene extends Phaser.Scene {
         }
         case 'boss-strike': {
           const isToll = ev.attack === 'toll';
-          const color = isToll ? C.frost : ev.attack === 'nova' ? C.violetPale : C.danger;
+          const isTide = ev.attack === 'tide';
+          const isHazardStrike = isToll || isTide;
+          const color = isToll ? C.frost : isTide ? C.teal : ev.attack === 'nova' ? C.violetPale : C.danger;
           this.fx.push({
             kind: 'ring',
             pos: { ...ev.pos },
-            radius: ev.radius * (isToll ? 1.0 : 1.05),
+            radius: ev.radius * (isHazardStrike ? 1.0 : 1.05),
             age: 0,
-            duration: isToll ? 0.42 : 0.5,
+            duration: isHazardStrike ? 0.42 : 0.5,
             color,
-            width: isToll ? 4 : 6,
+            width: isHazardStrike ? 4 : 6,
             fill: true,
           });
           this.spawnImpactDebris(
             ev.pos,
-            ev.radius * (isToll ? 0.45 : 0.62),
-            isToll ? [C.frost, C.frostPale, C.brassLight] : [C.danger, 0x6b3f3c, C.stoneLight, C.amberPale],
+            ev.radius * (isHazardStrike ? 0.45 : 0.62),
+            isToll
+              ? [C.frost, C.frostPale, C.brassLight]
+              : isTide
+                ? [C.teal, C.tealPale, C.frost]
+                : [C.danger, 0x6b3f3c, C.stoneLight, C.amberPale],
           );
-          if (!isToll) {
+          if (!isHazardStrike) {
             const strong = ev.attack === 'nova' || ev.attack === 'slam';
             this.shake(strong ? 240 : 120, strong ? 0.016 : 0.008);
             if (strong) this.hitStop = Math.max(this.hitStop, 0.05);
@@ -1642,22 +1669,24 @@ export class GameScene extends Phaser.Scene {
           if (this.visualTime - this.lastBossStrikeAt > 0.12) {
             this.lastBossStrikeAt = this.visualTime;
             if (isToll) sfx.play('bellToll', { gain: 0.8 });
-            else sfx.play('bossSlam', { gain: ev.attack === 'volley' ? 0.85 : 1 });
+            else sfx.play('bossSlam', { gain: ev.attack === 'volley' || isTide ? 0.85 : 1 });
           }
           break;
         }
         case 'boss-defeated': {
-          sfx.play('bellToll');
-          questEventAction('bossKill', 'bellwarden');
-          completeChapterAction();
-          pushBanner('banner.chapterComplete');
+          const def = BOSSES[ev.boss];
+          if (def.id === 'bellwarden') sfx.play('bellToll');
+          else sfx.play('bossSlam', { gain: 1 });
+          questEventAction('bossKill', ev.boss);
+          completeChapterAction(def.chapterId);
+          pushBanner(CHAPTER_DEFS[def.chapterId].bannerKey);
           this.fx.push({
             kind: 'ring',
             pos: { ...ev.pos },
             radius: 4.5,
             age: 0,
             duration: 0.9,
-            color: C.amberBright,
+            color: def.id === 'curator' ? C.tealPale : C.amberBright,
             width: 7,
             fill: true,
           });
@@ -1680,7 +1709,7 @@ export class GameScene extends Phaser.Scene {
     settings: Settings,
   ): void {
     const iso = isoProject(ev.pos.x, ev.pos.y);
-    const lift = ev.enemyKind === 'knight' ? 128 : 82;
+    const lift = ev.enemyKind === 'knight' || ev.enemyKind === 'archivist' ? 128 : 82;
     let color = '#ffd58a';
     let size = 20;
     switch (ev.kind) {
@@ -1850,6 +1879,41 @@ export class GameScene extends Phaser.Scene {
     else if (e.frozenTimer > 0) img.setTint(0xa8dcff).setTintMode(Phaser.TintModes.MULTIPLY);
     else if (e.state === 'stunned') img.setTint(0xc9b6ff).setTintMode(Phaser.TintModes.MULTIPLY);
     else if (img.isTinted) img.clearTint();
+  }
+
+  /**
+   * D-7: placeholder boss sprite for bosses without dedicated portraits (e.g. the Tidebound Curator).
+   * Reuses a delivered actor atlas at boss scale with a phase-dependent multiply tint.
+   */
+  private placeBossAtlasSprite(
+    id: string,
+    def: ActorAtlasDef,
+    frame: string,
+    x: number,
+    y: number,
+    depth: number,
+    e: EnemyState,
+    time: number,
+    baseTint: number,
+  ): void {
+    let img = this.actorSprites.get(id);
+    if (!img) {
+      img = this.add.image(x, y, def.key, frame);
+      this.actorSprites.set(id, img);
+    } else if (img.texture.key !== def.key) {
+      img.setTexture(def.key, frame);
+    } else if (img.frame.name !== frame) {
+      img.setFrame(frame);
+    }
+    const display = 196;
+    const bob = e.state === 'chase' ? Math.sin(time * 2.2) * 2.0 : Math.sin(time * 4.8) * 1.2;
+    const windupShake = e.state === 'windup' ? Math.sin(time * 34) * 2.2 : 0;
+    img.setOrigin(def.anchorX, def.anchorY).setScale(display / def.cell).setDepth(depth).setVisible(true).setAlpha(1);
+    img.setPosition(x + windupShake, y + bob * 0.5);
+    if (e.hitFlash > 0) img.setTint(0xfff0e0).setTintMode(Phaser.TintModes.FILL);
+    else if (e.frozenTimer > 0) img.setTint(0xa8dcff).setTintMode(Phaser.TintModes.MULTIPLY);
+    else if (e.state === 'stunned') img.setTint(0xc9b6ff).setTintMode(Phaser.TintModes.MULTIPLY);
+    else img.setTint(baseTint).setTintMode(Phaser.TintModes.MULTIPLY);
   }
 
   private shake(durationMs: number, intensity: number): void {
@@ -2283,8 +2347,15 @@ export class GameScene extends Phaser.Scene {
     for (const e of sim.enemies) {
       if (e.state === 'spawn') continue;
       const iso = isoProject(e.pos.x, e.pos.y);
-      const shadowScale =
-        e.kind === 'knight' ? 1.25 : e.kind === 'bellwarden' ? 2.3 : e.kind === 'briarhound' ? 1.2 : e.kind === 'shrike' ? 0.85 : 1.05;
+      const shadowScale = isBossEnemyKind(e.kind)
+        ? 2.3
+        : e.kind === 'knight' || e.kind === 'archivist'
+          ? 1.25
+          : e.kind === 'briarhound'
+            ? 1.2
+            : e.kind === 'shrike'
+              ? 0.85
+              : 1.05;
       drawShadow(g, iso.x, iso.y, e.radius * shadowScale, 0.45);
     }
     if (!p.dead) {
@@ -2484,13 +2555,27 @@ export class GameScene extends Phaser.Scene {
         continue;
       }
       const def = enemyAtlas(e.kind);
-      if (def && this.atlasesReady.has(def.key)) {
+      if (def && this.atlasesReady.has(def.key) && e.kind === 'curator') {
+        // D-7: bosses without a dedicated portrait use a boss-scaled atlas sprite with a phase tint.
+        const frame = enemyFrame(def, e.facing, e.movePhase, e.state === 'chase', time, e.id, false);
+        const phase: BossPhase = sim.boss?.phase ?? 1;
+        const baseTint = phase === 1 ? 0x79c9d6 : phase === 2 ? 0x5fa8e8 : 0xb183ff;
+        const key = `enemy-${e.id}`;
+        drawables.push({
+          y: iso.y,
+          sprite: (depth) => {
+            usedSprites.add(key);
+            this.placeBossAtlasSprite(key, def, frame, iso.x, iso.y, depth, e, time, baseTint);
+          },
+        });
+      } else if (def && this.atlasesReady.has(def.key)) {
         const flying = (e.kind as string) === 'shrike';
         const frame = enemyFrame(def, e.facing, e.movePhase, e.state === 'chase', time, e.id, flying);
         const hover = flying ? -12 + Math.sin(time * 3.1 + e.id * 1.7) * 4.5 : 0;
         const bob = !flying && e.state !== 'chase' ? Math.sin(time * 2.1 + e.id) * 0.9 : 0;
         const flash = e.hitFlash > 0 ? 0xfff0e0 : null;
-        const tint = e.frozenTimer > 0 ? 0xa8dcff : e.state === 'stunned' ? 0xc9b6ff : null;
+        const baseTint = ENEMY_TINTS[e.kind] ?? null;
+        const tint = e.frozenTimer > 0 ? 0xa8dcff : e.state === 'stunned' ? 0xc9b6ff : baseTint;
         const key = `enemy-${e.id}`;
         drawables.push({
           y: iso.y,
@@ -2824,21 +2909,49 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.sim.enemies) {
       if (e.state === 'spawn') continue;
       const iso = isoProject(e.pos.x, e.pos.y);
-      const w = e.kind === 'knight' ? 62 : e.kind === 'bellwarden' ? 84 : e.kind === 'briarhound' ? 48 : e.kind === 'shrike' ? 40 : 42;
-      const h = e.kind === 'knight' ? 132 : e.kind === 'bellwarden' ? 200 : e.kind === 'briarhound' ? 82 : e.kind === 'shrike' ? 92 : 86;
+      const w =
+        e.kind === 'knight'
+          ? 62
+          : e.kind === 'archivist'
+            ? 60
+            : isBossEnemyKind(e.kind)
+              ? 84
+              : e.kind === 'briarhound'
+                ? 48
+                : e.kind === 'shrike'
+                  ? 40
+                  : e.kind === 'drowned'
+                    ? 44
+                    : 42;
+      const h =
+        e.kind === 'knight'
+          ? 132
+          : e.kind === 'archivist'
+            ? 126
+            : isBossEnemyKind(e.kind)
+              ? 200
+              : e.kind === 'briarhound'
+                ? 82
+                : e.kind === 'shrike'
+                  ? 92
+                  : e.kind === 'drowned'
+                    ? 88
+                    : 86;
 
-      // The Bellwarden's HP lives in the DOM boss bar; other enemies keep the canvas bar.
-      if (e.kind !== 'bellwarden' && e.hp < e.maxHp) {
+      // Boss HP lives in the DOM boss bar; other enemies keep the canvas bar.
+      if (!isBossEnemyKind(e.kind) && e.hp < e.maxHp) {
         const x = iso.x - w / 2;
         const y = iso.y - h;
         const ratio = clamp(e.hp / e.maxHp, 0, 1);
+        const barColor = e.kind === 'knight' ? 0xa679e3 : e.kind === 'archivist' ? 0x4fb8c6 : 0xc9524c;
+        const edgeColor = e.kind === 'knight' ? C.brassLight : e.kind === 'archivist' ? C.tealPale : C.danger;
         g.fillStyle(0x06070b, 0.82);
         g.fillRect(x - 1.5, y - 1.5, w + 3, 8);
-        g.fillStyle(e.kind === 'knight' ? 0xa679e3 : 0xc9524c, 1);
+        g.fillStyle(barColor, 1);
         g.fillRect(x, y, w * ratio, 5);
         g.fillStyle(C.white, 0.22);
         g.fillRect(x, y, w * ratio, 1.6);
-        g.lineStyle(1.2, e.kind === 'knight' ? C.brassLight : C.danger, 0.55);
+        g.lineStyle(1.2, edgeColor, 0.55);
         g.strokeRect(x - 1.5, y - 1.5, w + 3, 8);
       }
 
@@ -3028,13 +3141,13 @@ export class GameScene extends Phaser.Scene {
       g.lineBetween(cIso.x + 26 * fall, cIso.y - 210 * fall, cIso.x + 4 * fall, cIso.y - 34 * fall);
     }
 
-    // D-5: Bellwarden attack telegraphs + bell interference sigils (from the boss runtime).
+    // D-5 / D-7: boss attack telegraphs + fixed-point arena hazards (from the boss runtime).
     const boss = sim.boss;
     if (boss) {
       for (const z of boss.zones) {
         const progress = clamp(1 - z.timer / Math.max(0.01, z.delay), 0, 1);
-        const fill = z.kind === 'toll' ? 0x4a9a9a : z.kind === 'nova' ? 0x7a4fb0 : C.danger;
-        const edge = z.kind === 'toll' ? C.frost : z.kind === 'nova' ? C.violetPale : C.dangerBright;
+        const fill = z.kind === 'toll' ? 0x4a9a9a : z.kind === 'tide' ? 0x2a8aa0 : z.kind === 'nova' ? 0x7a4fb0 : C.danger;
+        const edge = z.kind === 'toll' ? C.frost : z.kind === 'tide' ? C.tealPale : z.kind === 'nova' ? C.violetPale : C.dangerBright;
         const outer = groundCircle(z.pos, z.radius, 40);
         fillPath(g, outer, fill, 0.08 + 0.1 * progress);
         strokeClosed(g, outer, edge, z.kind === 'nova' ? 3.8 : 2.8, 0.5 + 0.4 * progress);
@@ -3049,6 +3162,16 @@ export class GameScene extends Phaser.Scene {
           g.lineBetween(cIso.x - 4, cIso.y + 5, cIso.x + 4, cIso.y + 5);
           g.fillStyle(edge, 0.9);
           g.fillCircle(cIso.x, cIso.y + 9, 2.2);
+        } else if (z.kind === 'tide') {
+          // Tide glyph: two ripple arcs over a droplet dot.
+          g.beginPath();
+          g.arc(cIso.x, cIso.y + 2, 7.5, Math.PI * 1.12, Math.PI * 1.88);
+          g.strokePath();
+          g.beginPath();
+          g.arc(cIso.x, cIso.y + 5, 5, Math.PI * 1.1, Math.PI * 1.9);
+          g.strokePath();
+          g.fillStyle(edge, 0.9);
+          g.fillCircle(cIso.x, cIso.y - 1.5, 2.2);
         } else {
           g.lineBetween(cIso.x - 9, cIso.y, cIso.x + 9, cIso.y);
           g.lineBetween(cIso.x, cIso.y - 4.5, cIso.x, cIso.y + 4.5);

@@ -4900,6 +4900,42 @@ button.shop-row.is-active {
   object-position: 50% 22%;
 }
 
+/* D-7: bosses without dedicated portraits (e.g. the Tidebound Curator) show a sigil + tinted bar. */
+.boss-bar__sigil {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 22px;
+  color: #9be3e0;
+  text-shadow: 0 0 10px rgba(111, 211, 191, 0.65);
+}
+
+.boss-bar[data-boss='curator'] {
+  border-color: rgba(111, 211, 191, 0.45);
+}
+
+.boss-bar[data-boss='curator'] .boss-bar__art-wrap {
+  background: radial-gradient(circle at 50% 30%, rgba(47, 143, 134, 0.55), rgba(8, 18, 24, 0.72));
+  border-color: rgba(111, 211, 191, 0.4);
+}
+
+.boss-bar[data-boss='curator'] .boss-bar__name {
+  color: #b8f2e6;
+}
+
+.boss-bar[data-boss='curator'] .boss-bar__fill {
+  background: linear-gradient(90deg, #1f5c6b, #3fa3b5 55%, #8fe3e0);
+}
+
+.boss-bar[data-boss='curator'] .boss-bar__fill[data-phase='2'] {
+  background: linear-gradient(90deg, #1d4f7a, #3f8fd0 55%, #9fd6ff);
+}
+
+.boss-bar[data-boss='curator'] .boss-bar__fill[data-phase='3'] {
+  background: linear-gradient(90deg, #3b2a78, #7a5cd0 55%, #c3a6ff);
+}
+
 .boss-bar__body {
   flex: 1 1 auto;
   min-width: 0;
@@ -5030,6 +5066,21 @@ button.shop-row.is-active {
   height: 100%;
   object-fit: cover;
   object-position: 50% 18%;
+}
+
+.chapter-clear__sigil {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 46px;
+  color: #9be3e0;
+  text-shadow: 0 0 16px rgba(111, 211, 191, 0.65);
+}
+
+.chapter-clear[data-chapter='ch2'] .chapter-clear__art-wrap {
+  background: radial-gradient(circle at 50% 28%, rgba(111, 211, 191, 0.32), rgba(12, 36, 44, 0.88) 62%, rgba(8, 14, 18, 0.96));
+  border-color: rgba(111, 211, 191, 0.45);
 }
 
 .chapter-clear__sub {

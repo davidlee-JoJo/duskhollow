@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { QUESTS, isChapterQuest, type QuestDef, type QuestEventKind } from '../../content/quests';
+import type { ChapterId } from '../../content/chapter';
+import { QUESTS, isChapterQuest, questChapterId, type QuestDef, type QuestEventKind } from '../../content/quests';
 
 export interface QuestProgress {
   progress: number;
@@ -34,11 +35,15 @@ export function questProgress(state: QuestState, id: string): QuestProgress {
 }
 
 /**
- * Quests currently tracked for the given zone context: chapter zones track only Chapter 1
- * quests (`q.ch1.*`), while the hub / proving ground track the proving-ground quests.
+ * Quests currently tracked for the given zone context:
+ *  - `'ch1'` / `'ch2'`: only that chapter's main-chain quests (`q.ch1.*` / `q.ch2.*`);
+ *  - `true`: every chapter quest (any chapter);
+ *  - `false` / `null`: only proving-ground quests (hub & proving ground).
  */
-export function activeQuestsForContext(state: QuestState, chapter: boolean): QuestDef[] {
-  return activeQuests(state).filter((quest) => isChapterQuest(quest) === chapter);
+export function activeQuestsForContext(state: QuestState, chapter: boolean | ChapterId | null): QuestDef[] {
+  if (chapter === true) return activeQuests(state).filter((quest) => isChapterQuest(quest));
+  if (chapter === false || chapter === null) return activeQuests(state).filter((quest) => !isChapterQuest(quest));
+  return activeQuests(state).filter((quest) => questChapterId(quest) === chapter);
 }
 
 /**

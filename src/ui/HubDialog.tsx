@@ -34,6 +34,7 @@ import {
 } from '../app/store';
 import { getGameBridge } from '../game/bridge';
 import { sfx } from '../game/audio/Sfx';
+import { isChapterCleared, isChapterUnlocked } from '../game/sim/chapter';
 import { isQuestActive, questProgress } from '../game/sim/quests';
 import { canAddItem, type PlacedItem } from '../game/sim/inventory';
 import { sellPrice, type ItemInstance } from '../game/sim/items';
@@ -108,17 +109,26 @@ export function HubDialog({
   onClose,
   onTravel,
   onTravelChapter,
+  onTravelChapter2,
 }: {
   npc: HubNpcId | null;
   onClose: () => void;
   onTravel: () => void;
   onTravelChapter: () => void;
+  onTravelChapter2: () => void;
 }) {
   const def = npc ? hubNpcById(npc) : null;
   return (
     <Modal open={npc !== null} labelledBy="hub-dlg-title" dismissible onClose={onClose} className="modal--hub-npc">
       {def ? (
-        <DialogBody key={def.id} def={def} onClose={onClose} onTravel={onTravel} onTravelChapter={onTravelChapter} />
+        <DialogBody
+          key={def.id}
+          def={def}
+          onClose={onClose}
+          onTravel={onTravel}
+          onTravelChapter={onTravelChapter}
+          onTravelChapter2={onTravelChapter2}
+        />
       ) : null}
     </Modal>
   );
@@ -129,11 +139,13 @@ function DialogBody({
   onClose,
   onTravel,
   onTravelChapter,
+  onTravelChapter2,
 }: {
   def: HubNpcDef;
   onClose: () => void;
   onTravel: () => void;
   onTravelChapter: () => void;
+  onTravelChapter2: () => void;
 }) {
   const t = useT();
   const [announce, setAnnounce] = useState('');
@@ -166,7 +178,13 @@ function DialogBody({
         {def.id === 'orrin' ? <OrrinService t={t} setAnnounce={setAnnounce} /> : null}
         {def.id === 'oldPell' ? <PellService t={t} setAnnounce={setAnnounce} /> : null}
         {def.id === 'elowen' ? (
-          <ElowenService t={t} setAnnounce={setAnnounce} onTravel={onTravel} onTravelChapter={onTravelChapter} />
+          <ElowenService
+            t={t}
+            setAnnounce={setAnnounce}
+            onTravel={onTravel}
+            onTravelChapter={onTravelChapter}
+            onTravelChapter2={onTravelChapter2}
+          />
         ) : null}
       </div>
 
@@ -839,14 +857,18 @@ function ElowenService({
   setAnnounce,
   onTravel,
   onTravelChapter,
-}: ServiceProps & { onTravel: () => void; onTravelChapter: () => void }) {
+  onTravelChapter2,
+}: ServiceProps & { onTravel: () => void; onTravelChapter: () => void; onTravelChapter2: () => void }) {
   const build = useUi((s) => s.build);
   const profile = useUi((s) => s.profile);
   const hub = useUi((s) => s.hub);
   const hud = useUi((s) => s.hud);
+  const chapter = useUi((s) => s.chapter);
   const freeLeft = freeRespecsLeft(hub.respecUsed);
   const nextCost = respecGoldCost(hub.respecUsed);
   const canRespec = hasRespecTarget(build);
+  const ch2Unlocked = isChapterUnlocked(chapter, 'ch2');
+  const ch2Cleared = isChapterCleared(chapter, 'ch2');
 
   const handleHeal = () => {
     getGameBridge()?.restAtHub();
@@ -875,6 +897,12 @@ function ElowenService({
   const handleTravelChapter = () => {
     sfx.play('portal');
     onTravelChapter();
+  };
+
+  const handleTravelChapter2 = () => {
+    if (!ch2Unlocked) return;
+    sfx.play('portal');
+    onTravelChapter2();
   };
 
   const respecDisabled = !canRespec || profile.gold < nextCost;
@@ -924,6 +952,14 @@ function ElowenService({
             </button>
             <button type="button" className="btn" onClick={handleTravelChapter}>
               ✦ {t('hub.elowen.travelChapter')}
+            </button>
+            <button type="button" className="btn" disabled={!ch2Unlocked} onClick={handleTravelChapter2}>
+              ✦ {t('hub.elowen.travelChapter2')}
+              {!ch2Unlocked
+                ? ` · ${t('hub.gate.ch2Locked')}`
+                : ch2Cleared
+                  ? ` · ${t('hub.gate.chapterCleared')}`
+                  : ''}
             </button>
           </div>
         </div>

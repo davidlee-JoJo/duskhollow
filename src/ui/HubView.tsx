@@ -5,6 +5,7 @@ import { classCrestUrl, mapArtUrl, npcArtUrl, tabIconUrl } from '../app/assets';
 import { useT } from '../app/i18n';
 import { setZoneAction, useUi } from '../app/store';
 import { sfx } from '../game/audio/Sfx';
+import { isChapterCleared, isChapterUnlocked } from '../game/sim/chapter';
 import { HubDialog } from './HubDialog';
 
 interface HubViewProps {
@@ -25,7 +26,10 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
   const level = useUi((s) => s.build.level);
   const gold = useUi((s) => s.profile.gold);
   const hub = useUi((s) => s.hub);
-  const chapterCleared = useUi((s) => s.chapter.ch1Cleared);
+  const chapter = useUi((s) => s.chapter);
+  const chapterCleared = isChapterCleared(chapter, 'ch1');
+  const ch2Unlocked = isChapterUnlocked(chapter, 'ch2');
+  const ch2Cleared = isChapterCleared(chapter, 'ch2');
   const [activeNpc, setActiveNpc] = useState<HubNpcId | null>(null);
   const kit = classKit(classId);
 
@@ -54,6 +58,15 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
     sfx.play('portal');
     setActiveNpc(null);
     setZoneAction('ch1-a');
+  };
+
+  /** D-7: enter Chapter 2 (unlocked once Chapter 1 is cleared; starts at Misttide Marsh). */
+  const travelToChapter2 = () => {
+    if (!ch2Unlocked) return;
+    sfx.unlock();
+    sfx.play('portal');
+    setActiveNpc(null);
+    setZoneAction('ch2-a');
   };
 
   const maraBadge: 'offer' | 'report' | null =
@@ -179,6 +192,26 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
               </span>
             </span>
           </button>
+          <button
+            type="button"
+            className="btn btn--small hub__chapter-gate hub__chapter-gate--ch2"
+            disabled={!ch2Unlocked}
+            onClick={travelToChapter2}
+          >
+            <span aria-hidden="true">✦</span>
+            <span>
+              {t('hub.gate.ch2')}
+              <span className="hub__travel-sub">
+                {' '}
+                ·{' '}
+                {!ch2Unlocked
+                  ? t('hub.gate.ch2Locked')
+                  : ch2Cleared
+                    ? t('hub.gate.chapterCleared')
+                    : t('hub.gate.ch2Sub')}
+              </span>
+            </span>
+          </button>
         </div>
       </footer>
 
@@ -187,6 +220,7 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
         onClose={closeNpc}
         onTravel={travelToProving}
         onTravelChapter={travelToChapter}
+        onTravelChapter2={travelToChapter2}
       />
     </section>
   );

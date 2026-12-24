@@ -1,12 +1,12 @@
 import { useEffect, type CSSProperties } from 'react';
 import { LOADOUT_SLOTS, classKit, type ClassKit, type Loadout } from '../content/classes';
-import { CHAPTER_ZONES, isChapterZoneId } from '../content/chapter';
+import { BOSSES, CHAPTER_ZONES, isChapterZoneId } from '../content/chapter';
 import { MAX_LEVEL, xpToNext } from '../content/progression';
-import { QUESTS, isChapterQuest } from '../content/quests';
+import { QUESTS, isChapterQuest, questChapterId } from '../content/quests';
 import type { TranslateFn } from '../content/locales';
 import { clearBanner, clearSubtitleAction, clearToast, useUi, type HudState } from '../app/store';
 import { useT } from '../app/i18n';
-import { bossArtUrl, classCrestUrl, skillArtUrl } from '../app/assets';
+import { BOSS_ART_IDS, bossArtUrl, classCrestUrl, skillArtUrl } from '../app/assets';
 import { activeQuestsForContext, questProgress } from '../game/sim/quests';
 import { DodgeIcon, PauseIcon, PotionIcon } from './icons';
 
@@ -195,10 +195,15 @@ export function Hud({
   const chapterDef = chapterMode && isChapterZoneId(hud.chapterZone as string)
     ? CHAPTER_ZONES[hud.chapterZone as keyof typeof CHAPTER_ZONES]
     : null;
-  const trackedQuests = activeQuestsForContext(quests, chapterMode).slice(0, 3);
-  const contextQuests = QUESTS.filter((q) => isChapterQuest(q) === chapterMode);
+  // D-7: track only the active chapter's main-chain quests (q.ch1.* / q.ch2.*); hub/proving track the base quests.
+  const chapterContext = chapterDef ? chapterDef.chapter : chapterMode;
+  const trackedQuests = activeQuestsForContext(quests, chapterContext).slice(0, 3);
+  const contextQuests = QUESTS.filter((q) =>
+    chapterDef ? questChapterId(q) === chapterDef.chapter : !isChapterQuest(q),
+  );
   const completedQuests = contextQuests.filter((q) => questProgress(quests, q.id).completed).length;
   const questTotal = contextQuests.length;
+  const bossDef = hud.boss ? BOSSES[hud.boss.id] : null;
   const buildAria =
     unspentPoints > 0
       ? `${t('hud.build')} (K) · ${t('build.pointsSkill', { n: skillPoints })} · ${t('build.pointsTalent', { n: talentPoints })}`
@@ -330,30 +335,39 @@ export function Hud({
         </div>
       </div>
 
-      {hud.boss ? (
-        <div className="boss-bar" role="group" aria-label={t('boss.bellwarden.name')}>
+      {hud.boss && bossDef ? (
+        <div
+          className="boss-bar"
+          role="group"
+          aria-label={t(bossDef.nameKey)}
+          data-boss={hud.boss.id}
+        >
           <span className="boss-bar__art-wrap" aria-hidden="true">
-            <img
-              className="boss-bar__art"
-              src={bossArtUrl(hud.boss.phase)}
-              alt=""
-              draggable={false}
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-              }}
-            />
+            {BOSS_ART_IDS.has(hud.boss.id) ? (
+              <img
+                className="boss-bar__art"
+                src={bossArtUrl(hud.boss.phase, hud.boss.id)}
+                alt=""
+                draggable={false}
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            ) : (
+              <span className="boss-bar__sigil">✦</span>
+            )}
           </span>
           <div className="boss-bar__body">
             <div className="boss-bar__head">
-              <span className="boss-bar__name">{t('boss.bellwarden.name')}</span>
+              <span className="boss-bar__name">{t(bossDef.nameKey)}</span>
               <span className="boss-bar__title">
-                {t('boss.bellwarden.title')} · {t('boss.phaseLabel', { phase: hud.boss.phase })}
+                {t(bossDef.titleKey)} · {t('boss.phaseLabel', { phase: hud.boss.phase })}
               </span>
             </div>
             <div
               className="boss-bar__track"
               role="progressbar"
-              aria-label={t('boss.bellwarden.name')}
+              aria-label={t(bossDef.nameKey)}
               aria-valuemin={0}
               aria-valuemax={Math.round(hud.boss.maxHp)}
               aria-valuenow={Math.round(hud.boss.hp)}

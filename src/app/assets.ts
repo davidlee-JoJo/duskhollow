@@ -58,9 +58,16 @@ export function npcArtUrl(id: 'mara' | 'orrin' | 'oldPell' | 'elowen'): string {
   return assetUrl(`art/npc/${id}.png`);
 }
 
-/** Bellwarden boss portrait for phase 1–3 (phase 1 from art/raw, P2/P3 from art/incoming). */
-export function bossArtUrl(phase: 1 | 2 | 3): string {
-  return assetUrl(`art/boss/bellwarden-p${phase}.png`);
+/**
+ * Boss ids that have delivered phase portraits (`art/boss/<boss>-p1..p3.png`).
+ * Chapter 2+ bosses reuse existing atlases as placeholders until dedicated art arrives, so the UI
+ * checks this set before rendering an <img> and falls back to a glyph otherwise.
+ */
+export const BOSS_ART_IDS: ReadonlySet<string> = new Set(['bellwarden']);
+
+/** Boss portrait for phase 1–3 (defaults to the Bellwarden; see BOSS_ART_IDS for available art). */
+export function bossArtUrl(phase: 1 | 2 | 3, boss: string = 'bellwarden'): string {
+  return assetUrl(`art/boss/${boss}-p${phase}.png`);
 }
 
 /** Playable map plate (art/incoming MAP_CH*_*.png → 1920×1080 JPEG). */

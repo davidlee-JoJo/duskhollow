@@ -70,14 +70,17 @@ import {
   type SaveSlotId,
   type SaveSummary,
 } from '../game/save/saveStore';
-import type { BossPhase, ControlScheme } from '../game/sim/types';
+import type { BossId, BossPhase, ControlScheme } from '../game/sim/types';
 import {
+  chapterClearCount,
   createDefaultChapterState,
   grantChapterClear,
+  isChapterCleared,
   normalizeChapterState,
   type ChapterReward,
   type ChapterState,
 } from '../game/sim/chapter';
+import { CHAPTER_DEFS, type ChapterId } from '../content/chapter';
 import { difficultyDef } from '../content/difficulty';
 
 export interface Settings {
@@ -99,9 +102,10 @@ export interface SubtitleState {
   vars?: Record<string, string | number>;
 }
 
-/** D-5: Chapter 1 clear settlement summary shown in the ChapterClearDialog. */
+/** D-5 / D-7: chapter clear settlement summary shown in the ChapterClearDialog. */
 export interface ChapterClearSummary {
   id: number;
+  chapterId: ChapterId;
   firstClear: boolean;
   clears: number;
   level: number;
@@ -145,8 +149,8 @@ export interface HudState {
   chapterWave: number;
   chapterWavesTotal: number;
   chapterCleared: boolean;
-  /** D-5: live Bellwarden state for the DOM boss bar (null outside the boss fight). */
-  boss: { phase: BossPhase; hp: number; maxHp: number } | null;
+  /** D-5 / D-7: live boss state for the DOM boss bar (null outside boss fights). */
+  boss: { id: BossId; phase: BossPhase; hp: number; maxHp: number } | null;
 }
 
 export interface ToastState {
@@ -178,9 +182,9 @@ export interface UiState {
   zoneId: ZoneId;
   /** Persistent hub state (stash, codex, shop shelf, respec counter, bounty). */
   hub: HubState;
-  /** D-5: Chapter 1 progress (persisted additively in SaveData v4). */
+  /** D-5 / D-7: campaign chapter progress (persisted additively in SaveData v4). */
   chapter: ChapterState;
-  /** D-5: open settlement summary after defeating the Bellwarden (transient). */
+  /** D-5 / D-7: open settlement summary after defeating a chapter boss (transient). */
   chapterClear: ChapterClearSummary | null;
   /** D-5: boss telegraph subtitle (transient, event-driven). */
   subtitle: SubtitleState | null;
@@ -560,31 +564,34 @@ export function clearSubtitleAction(id: number): void {
 }
 
 /**
- * D-5: settle Chapter 1 after the Bellwarden falls. Grants gold / XP / materials / a guaranteed
- * item once per defeat (guarded by `chapterClear`), records the clear, unlocks codex story and
- * opens the settlement dialog.
+ * D-5 / D-7: settle a chapter after its boss falls (defaults to Chapter 1). Grants gold / XP /
+ * materials / a guaranteed item once per defeat (guarded by `chapterClear`), records the clear,
+ * unlocks that chapter's codex stories and opens the settlement dialog.
  */
-export function completeChapterAction(): ChapterClearSummary | null {
+export function completeChapterAction(chapterId: ChapterId = 'ch1'): ChapterClearSummary | null {
   if (state.chapterClear) return state.chapterClear;
-  const firstClear = !state.chapter.ch1Cleared;
+  const firstClear = !isChapterCleared(state.chapter, chapterId);
   const res = grantChapterClear(
     state.build,
     state.profile,
     state.chapter,
     state.character.createdAt,
     difficultyDef(state.character.difficulty).rewardMult,
+    chapterId,
   );
   persistBuild(res.build);
   persistProfile(res.profile);
   chapterClearCounter += 1;
   const summary: ChapterClearSummary = {
     id: chapterClearCounter,
+    chapterId,
     firstClear,
-    clears: res.chapter.ch1Clears,
+    clears: chapterClearCount(res.chapter, chapterId),
     level: res.build.level,
     reward: res.reward,
   };
-  const hub = discoverCodex(discoverCodex(state.hub, 'story', 'bell'), 'story', 'cinderhold');
+  let hub = state.hub;
+  for (const storyId of CHAPTER_DEFS[chapterId].codexStory) hub = discoverCodex(hub, 'story', storyId);
   setState({
     ...state,
     build: res.build,
