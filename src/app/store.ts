@@ -72,18 +72,27 @@ import {
 } from '../game/save/saveStore';
 import type { BossId, BossPhase, ControlScheme } from '../game/sim/types';
 import {
+  canReoath,
   chapterClearCount,
   createDefaultChapterState,
   grantChapterClear,
   isChapterCleared,
   normalizeChapterState,
   recordEnding,
+  reoathChapter,
   type ChapterReward,
   type ChapterState,
 } from '../game/sim/chapter';
 import type { EndingId } from '../content/endings';
 import { CHAPTER_DEFS, type ChapterId } from '../content/chapter';
-import { difficultyDef } from '../content/difficulty';
+import { cycleDef, difficultyDef } from '../content/difficulty';
+import { clampRiftTier, type RiftAffixId, type RiftRun } from '../content/rift';
+import {
+  grantRiftClear,
+  isRiftTierUnlocked,
+  rollRiftRun,
+  type RiftReward,
+} from '../game/sim/rift';
 
 export interface Settings {
   controlScheme: ControlScheme;
@@ -112,6 +121,21 @@ export interface ChapterClearSummary {
   clears: number;
   level: number;
   reward: ChapterReward;
+}
+
+/** D-10: Gloam Rift clear settlement summary shown in the RiftClearDialog. */
+export interface RiftClearSummary {
+  id: number;
+  tier: number;
+  bossId: BossId;
+  arenaId: string;
+  affixes: RiftAffixId[];
+  /** True when this clear set a new best tier (the guaranteed item is rare). */
+  firstClear: boolean;
+  bestTier: number;
+  clears: number;
+  level: number;
+  reward: RiftReward;
 }
 
 export interface SkillHudState {
@@ -192,6 +216,10 @@ export interface UiState {
   endingOpen: boolean;
   /** D-9: ending confirmed in the current dialog visit (null while still choosing). */
   endingChosen: EndingId | null;
+  /** D-10: active Gloam Rift run (transient; reloading a rift returns to Cinderhold). */
+  riftRun: RiftRun | null;
+  /** D-10: open rift settlement summary after defeating the echo boss (transient). */
+  riftClear: RiftClearSummary | null;
   /** D-5: boss telegraph subtitle (transient, event-driven). */
   subtitle: SubtitleState | null;
   save: {
@@ -424,6 +452,8 @@ function createInitialState(): UiState {
     chapterClear: null,
     endingOpen: false,
     endingChosen: null,
+    riftRun: null,
+    riftClear: null,
     subtitle: null,
     save: { hydrated: false, lastSavedAt: null, backend: saveBackend.kind },
     toast: null,
@@ -553,6 +583,7 @@ export function resetUiForNewRun(): void {
     toast: null,
     banner: null,
     chapterClear: null,
+    riftClear: null,
     subtitle: null,
     hud: makeInitialHud(state.settings, state.hud.bestWave, state.build, state.profile),
   });
@@ -584,7 +615,7 @@ export function completeChapterAction(chapterId: ChapterId = 'ch1'): ChapterClea
     state.profile,
     state.chapter,
     state.character.createdAt,
-    difficultyDef(state.character.difficulty).rewardMult,
+    difficultyDef(state.character.difficulty).rewardMult * cycleDef(state.chapter.cycle).rewardMult,
     chapterId,
   );
   persistBuild(res.build);
@@ -637,6 +668,102 @@ export function chooseEndingAction(ending: EndingId): void {
 export function leaveEndingAction(): void {
   setState({ ...state, endingOpen: false, endingChosen: null });
   setZoneAction('hub');
+}
+
+// ---------------------------------------------------------------------------
+// D-10 — Gloam Rifts & re-oath cycles
+// ---------------------------------------------------------------------------
+
+let riftClearCounter = 0;
+
+/** Start a Gloam Rift run at the chosen tier (must be unlocked; rolls a deterministic run). */
+export function startRiftAction(tier: number): boolean {
+  const t = clampRiftTier(tier);
+  if (!isRiftTierUnlocked(state.chapter, t)) return false;
+  const run = rollRiftRun({
+    characterSeed: state.character.createdAt,
+    attempt: state.chapter.riftClears,
+    tier: t,
+  });
+  setState({
+    ...state,
+    zoneId: 'rift',
+    riftRun: run,
+    riftClear: null,
+    pauseOpen: false,
+    buildOpen: false,
+    inventoryOpen: false,
+    toast: null,
+    banner: null,
+    subtitle: null,
+    chapterClear: null,
+    endingOpen: false,
+    endingChosen: null,
+  });
+  void requestSaveNow();
+  return true;
+}
+
+/** Settle the active rift run when the echo boss falls (grants rewards, records best tier + clears). */
+export function completeRiftAction(): RiftClearSummary | null {
+  if (state.riftClear) return state.riftClear;
+  const run = state.riftRun;
+  if (!run || state.zoneId !== 'rift') return null;
+  const cycle = cycleDef(state.chapter.cycle);
+  const res = grantRiftClear(
+    state.build,
+    state.profile,
+    state.chapter,
+    run,
+    difficultyDef(state.character.difficulty).rewardMult * cycle.rewardMult,
+    cycle.lootIlvlBonus,
+  );
+  persistBuild(res.build);
+  persistProfile(res.profile);
+  riftClearCounter += 1;
+  const summary: RiftClearSummary = {
+    id: riftClearCounter,
+    tier: run.tier,
+    bossId: run.bossId,
+    arenaId: run.arenaId,
+    affixes: [...run.affixes],
+    firstClear: res.firstClear,
+    bestTier: res.bestTier,
+    clears: res.chapter.riftClears,
+    level: res.build.level,
+    reward: res.reward,
+  };
+  setState({ ...state, build: res.build, profile: res.profile, chapter: res.chapter, riftClear: summary });
+  void requestSaveNow();
+  return summary;
+}
+
+/** Close the rift settlement dialog and return to Cinderhold (also clears the active run). */
+export function leaveRiftClearAction(): void {
+  if (!state.riftClear) return;
+  setState({ ...state, riftClear: null, subtitle: null });
+  setZoneAction('hub');
+}
+
+/** D-10: begin the next re-oath cycle (New Game+); keeps hero/gear/stash/endings/rift progress. */
+export function reoathAction(): boolean {
+  if (!canReoath(state.chapter)) return false;
+  const next = reoathChapter(state.chapter);
+  if (!next) return false;
+  setState({
+    ...state,
+    chapter: next,
+    zoneId: 'hub',
+    riftRun: null,
+    riftClear: null,
+    chapterClear: null,
+    endingOpen: false,
+    endingChosen: null,
+    subtitle: null,
+  });
+  pushBanner('banner.reoath', { cycle: next.cycle });
+  void requestSaveNow();
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -829,6 +956,8 @@ export function questEventAction(event: QuestEventKind, detail?: string): QuestD
  * Entering or leaving the hub autosaves; chapter progress is autosaved as well.
  */
 export function setZoneAction(zone: ZoneId): void {
+  // D-10: rifts are entered via startRiftAction (which rolls a run first); plain zone travel never enters them.
+  if (zone === 'rift') return;
   if (state.zoneId === zone) return;
   const hub = zone === 'hub' ? markHubArrival(state.hub) : state.hub;
   setState({
@@ -844,6 +973,8 @@ export function setZoneAction(zone: ZoneId): void {
     chapterClear: null,
     endingOpen: false,
     endingChosen: null,
+    riftRun: null,
+    riftClear: null,
   });
   void requestSaveNow();
 }
@@ -959,7 +1090,8 @@ function currentSaveData(): SaveData {
     bestWave: state.hud.bestWave,
     quests: state.quests,
     character: state.character,
-    zoneId: state.zoneId,
+    // D-10: an active rift run is transient — reloading in a rift returns to Cinderhold.
+    zoneId: state.zoneId === 'rift' ? 'hub' : state.zoneId,
     hub: state.hub,
     chapter: state.chapter,
   });
@@ -1008,12 +1140,14 @@ function applySaveData(save: SaveData): void {
     profile: save.profile,
     quests: save.quests,
     character: save.character,
-    zoneId: save.zoneId,
+    zoneId: save.zoneId === 'rift' ? 'hub' : save.zoneId,
     hub,
     chapter: normalizeChapterState(save.chapter),
     chapterClear: null,
     endingOpen: false,
     endingChosen: null,
+    riftRun: null,
+    riftClear: null,
     subtitle: null,
     dead: false,
     pauseOpen: false,
@@ -1182,6 +1316,8 @@ export async function clearCurrentSaveAction(): Promise<void> {
     chapterClear: null,
     endingOpen: false,
     endingChosen: null,
+    riftRun: null,
+    riftClear: null,
     subtitle: null,
     dead: false,
     pauseOpen: false,
@@ -1261,6 +1397,13 @@ export async function createCharacterAction(slot: SaveSlotId, opts: NewCharacter
     character,
     zoneId: 'hub',
     hub,
+    chapter: createDefaultChapterState(),
+    chapterClear: null,
+    endingOpen: false,
+    endingChosen: null,
+    riftRun: null,
+    riftClear: null,
+    subtitle: null,
     dead: false,
     pauseOpen: false,
     buildOpen: false,

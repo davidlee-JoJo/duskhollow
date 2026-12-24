@@ -12,6 +12,7 @@ import { HubView } from '../ui/HubView';
 import { Hud } from '../ui/Hud';
 import { InventoryDialog } from '../ui/InventoryDialog';
 import { PauseDialog } from '../ui/PauseDialog';
+import { RiftClearDialog } from '../ui/RiftClearDialog';
 import { StartDialog } from '../ui/StartDialog';
 import {
   autosaveNow,
@@ -78,6 +79,7 @@ export function App() {
   const bossPhase = useUi((s) => s.hud.boss?.phase ?? null);
   const chapterClearOpen = useUi((s) => s.chapterClear !== null);
   const endingOpen = useUi((s) => s.endingOpen);
+  const riftClearOpen = useUi((s) => s.riftClear !== null);
   const zoneId = useUi((s) => s.zoneId);
   // Character select / create overlay: opened from the title screen or the pause menu.
   const [charSelectOpen, setCharSelectOpen] = useState(false);
@@ -116,10 +118,10 @@ export function App() {
         phase,
         zoneId,
         bossPhase,
-        victoryOpen: chapterClearOpen || endingOpen,
+        victoryOpen: chapterClearOpen || endingOpen || riftClearOpen,
       }),
     );
-  }, [phase, zoneId, bossPhase, chapterClearOpen, endingOpen]);
+  }, [phase, zoneId, bossPhase, chapterClearOpen, endingOpen, riftClearOpen]);
 
   // Flush pending autosave work when the tab is hidden or closed.
   useEffect(() => {
@@ -299,6 +301,7 @@ export function App() {
       />
       <ChapterClearDialog />
       <EndingDialog />
+      <RiftClearDialog />
     </div>
   );
 }

@@ -547,7 +547,8 @@ export type SimEvent =
     }
   | { type: 'boss-phase'; boss: BossId; phase: BossPhase; pos: Vec2 }
   | { type: 'boss-strike'; boss: BossId; attack: BossZoneKind; pos: Vec2; radius: number; hit: boolean }
-  | { type: 'boss-defeated'; boss: BossId; pos: Vec2 };
+  | { type: 'boss-defeated'; boss: BossId; pos: Vec2 }
+  | { type: 'rift-cleared'; boss: BossId; tier: number; pos: Vec2 };
 
 export type ActionNotice = NoticeReason;
 
@@ -560,6 +561,10 @@ export interface SimOptions {
   build?: import('../../content/build').BuildState;
   /** Campaign difficulty chosen at character creation (defaults to Wayfarer). */
   difficulty?: import('../../content/difficulty').DifficultyId;
+  /** D-10: re-oath cycle (New Game+; defaults to 1). */
+  cycle?: number;
+  /** D-10: Gloam Rift run config (only used when `zoneId === 'rift'`). */
+  rift?: import('../../content/rift').RiftRun | null;
   /** Returns true when the character's bag can accept the picked-up item. */
   pickupCheck?: (item: ItemInstance) => boolean;
   /** D-5: active zone; chapter zones use their own arena, wave tables and boss encounter (defaults to 'proving'). */

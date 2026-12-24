@@ -153,6 +153,12 @@ describe('D-6 — music / ambience routing', () => {
     expect(musicSceneFor({ phase: 'playing', zoneId: 'ch4-boss', bossPhase: 2, victoryOpen: false })).toBe('ch4-boss');
     expect(musicSceneFor({ phase: 'playing', zoneId: 'ch4-boss', bossPhase: 3, victoryOpen: false })).toBe('ch4-boss-p3');
     expect(musicSceneFor({ phase: 'playing', zoneId: 'ch4-boss', bossPhase: null, victoryOpen: true })).toBe('victory');
+    // D-10: Gloam Rifts route exploration; the echo boss's final phase switches to the P3 track.
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'rift', bossPhase: null, victoryOpen: false })).toBe('rift');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'rift', bossPhase: 1, victoryOpen: false })).toBe('rift');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'rift', bossPhase: 2, victoryOpen: false })).toBe('rift');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'rift', bossPhase: 3, victoryOpen: false })).toBe('ch1-boss-p3');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'rift', bossPhase: null, victoryOpen: true })).toBe('victory');
 
     // Every scene resolves to a defined music track (and ambient loop where one is routed).
     for (const scene of Object.keys(MUSIC_SCENES) as MusicScene[]) {
@@ -185,6 +191,8 @@ describe('D-6 — music / ambience routing', () => {
     expect(MUSIC_SCENES['ch4-boss'].music).toBe('music_boss_bellwarden');
     expect(MUSIC_SCENES['ch4-boss'].ambient).toBeNull();
     expect(MUSIC_SCENES['ch4-boss-p3'].music).toBe('music_ch1_boss_p3');
+    expect(MUSIC_SCENES.rift.music).toBe('music_ch1_explore');
+    expect(MUSIC_SCENES.rift.ambient).toBe('amb_ch1_wind');
   });
 });
 

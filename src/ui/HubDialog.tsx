@@ -27,6 +27,7 @@ import {
   depositStashAction,
   getUiState,
   refineItemAction,
+  reoathAction,
   respecAtElowenAction,
   restockShopAction,
   sellItemAction,
@@ -35,7 +36,9 @@ import {
 } from '../app/store';
 import { getGameBridge } from '../game/bridge';
 import { sfx } from '../game/audio/Sfx';
-import { isChapterCleared, isChapterUnlocked } from '../game/sim/chapter';
+import { canReoath, isChapterCleared, isChapterUnlocked } from '../game/sim/chapter';
+import { isRiftUnlocked, maxUnlockedRiftTier } from '../game/sim/rift';
+import { CYCLE_MAX, cycleDef } from '../content/difficulty';
 import { isQuestActive, questProgress } from '../game/sim/quests';
 import { canAddItem, type PlacedItem } from '../game/sim/inventory';
 import { sellPrice, type ItemInstance } from '../game/sim/items';
@@ -113,6 +116,7 @@ export function HubDialog({
   onTravelChapter2,
   onTravelChapter3,
   onTravelChapter4,
+  onOpenRift,
 }: {
   npc: HubNpcId | null;
   onClose: () => void;
@@ -121,6 +125,7 @@ export function HubDialog({
   onTravelChapter2: () => void;
   onTravelChapter3: () => void;
   onTravelChapter4: () => void;
+  onOpenRift: () => void;
 }) {
   const def = npc ? hubNpcById(npc) : null;
   return (
@@ -135,6 +140,7 @@ export function HubDialog({
           onTravelChapter2={onTravelChapter2}
           onTravelChapter3={onTravelChapter3}
           onTravelChapter4={onTravelChapter4}
+          onOpenRift={onOpenRift}
         />
       ) : null}
     </Modal>
@@ -149,6 +155,7 @@ function DialogBody({
   onTravelChapter2,
   onTravelChapter3,
   onTravelChapter4,
+  onOpenRift,
 }: {
   def: HubNpcDef;
   onClose: () => void;
@@ -157,6 +164,7 @@ function DialogBody({
   onTravelChapter2: () => void;
   onTravelChapter3: () => void;
   onTravelChapter4: () => void;
+  onOpenRift: () => void;
 }) {
   const t = useT();
   const [announce, setAnnounce] = useState('');
@@ -197,6 +205,7 @@ function DialogBody({
             onTravelChapter2={onTravelChapter2}
             onTravelChapter3={onTravelChapter3}
             onTravelChapter4={onTravelChapter4}
+            onOpenRift={onOpenRift}
           />
         ) : null}
       </div>
@@ -918,18 +927,21 @@ function ElowenService({
   onTravelChapter2,
   onTravelChapter3,
   onTravelChapter4,
+  onOpenRift,
 }: ServiceProps & {
   onTravel: () => void;
   onTravelChapter: () => void;
   onTravelChapter2: () => void;
   onTravelChapter3: () => void;
   onTravelChapter4: () => void;
+  onOpenRift: () => void;
 }) {
   const build = useUi((s) => s.build);
   const profile = useUi((s) => s.profile);
   const hub = useUi((s) => s.hub);
   const hud = useUi((s) => s.hud);
   const chapter = useUi((s) => s.chapter);
+  const [reoathOpen, setReoathOpen] = useState(false);
   const freeLeft = freeRespecsLeft(hub.respecUsed);
   const nextCost = respecGoldCost(hub.respecUsed);
   const canRespec = hasRespecTarget(build);
@@ -939,6 +951,11 @@ function ElowenService({
   const ch3Cleared = isChapterCleared(chapter, 'ch3');
   const ch4Unlocked = isChapterUnlocked(chapter, 'ch4');
   const ch4Cleared = isChapterCleared(chapter, 'ch4');
+  const riftUnlocked = isRiftUnlocked(chapter);
+  const riftMaxTier = maxUnlockedRiftTier(chapter);
+  const canReoathNow = canReoath(chapter);
+  const nextCycle = Math.min(CYCLE_MAX, chapter.cycle + 1);
+  const nextCycleDef = cycleDef(nextCycle);
 
   const handleHeal = () => {
     getGameBridge()?.restAtHub();
@@ -985,6 +1002,24 @@ function ElowenService({
     if (!ch4Unlocked) return;
     sfx.play('portal');
     onTravelChapter4();
+  };
+
+  const handleTravelRift = () => {
+    if (!riftUnlocked) return;
+    sfx.unlock();
+    sfx.play('portal');
+    onOpenRift();
+  };
+
+  const handleReoathConfirm = () => {
+    setReoathOpen(false);
+    const ok = reoathAction();
+    if (ok) {
+      sfx.play('levelUp');
+      setAnnounce(t('hub.elowen.reoathDone', { cycle: nextCycle }));
+    } else {
+      sfx.play('deny');
+    }
   };
 
   const respecDisabled = !canRespec || profile.gold < nextCost;
@@ -1059,9 +1094,76 @@ function ElowenService({
                   ? ` · ${t('hub.gate.chapterCleared')}`
                   : ''}
             </button>
+            <button type="button" className="btn" disabled={!riftUnlocked} onClick={handleTravelRift}>
+              ✦ {t('hub.elowen.travelRift')}
+              {!riftUnlocked
+                ? ` · ${t('hub.gate.riftLocked')}`
+                : ` · ${t('hub.gate.riftSub', { tier: riftMaxTier })}`}
+            </button>
           </div>
         </div>
       </section>
+
+      <section className="hub-section" aria-label={t('hub.elowen.reoath')}>
+        <h3 className="section-title">{t('hub.elowen.reoath')}</h3>
+        <div className="hub-card">
+          <p className="hub-card__desc">
+            {t('hub.elowen.reoathStatus', { cycle: chapter.cycle, max: CYCLE_MAX })}
+          </p>
+          <p className="hub-hint">{t('hub.elowen.reoathDesc')}</p>
+          <button
+            type="button"
+            className="btn"
+            disabled={!canReoathNow}
+            onClick={() => {
+              sfx.play('uiOpen');
+              setReoathOpen(true);
+            }}
+          >
+            {canReoathNow
+              ? t('hub.elowen.reoathButton', { next: nextCycle, name: t(nextCycleDef.nameKey) })
+              : chapter.cycle >= CYCLE_MAX
+                ? t('hub.elowen.reoathMax')
+                : t('hub.elowen.reoathLocked')}
+          </button>
+        </div>
+      </section>
+
+      <Modal
+        open={reoathOpen}
+        labelledBy="reoath-title"
+        dismissible
+        onClose={() => {
+          sfx.play('uiClose');
+          setReoathOpen(false);
+        }}
+        className="modal--confirm"
+      >
+        <div className="confirm">
+          <h3 id="reoath-title" className="modal__title">
+            {t('hub.elowen.reoathConfirmTitle', { next: nextCycle, name: t(nextCycleDef.nameKey) })}
+          </h3>
+          <p className="confirm__body">
+            {t('hub.elowen.reoathConfirmBody', { next: nextCycle, hp: nextCycleDef.enemyHpMult, reward: nextCycleDef.rewardMult })}
+          </p>
+          <div className="confirm__actions">
+            <button
+              type="button"
+              className="btn"
+              data-autofocus
+              onClick={() => {
+                sfx.play('uiClose');
+                setReoathOpen(false);
+              }}
+            >
+              {t('hub.elowen.reoathCancel')}
+            </button>
+            <button type="button" className="btn btn--primary" onClick={handleReoathConfirm}>
+              {t('hub.elowen.reoathConfirm')}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }

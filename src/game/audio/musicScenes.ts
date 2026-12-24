@@ -56,6 +56,7 @@ export type MusicScene =
   | 'ch4-b'
   | 'ch4-boss'
   | 'ch4-boss-p3'
+  | 'rift'
   | 'victory';
 
 export interface MusicSceneDef {
@@ -86,6 +87,8 @@ export const MUSIC_SCENES: Record<MusicScene, MusicSceneDef> = {
   'ch4-b': { music: 'music_ch1_chapel', ambient: 'amb_ch1_chapel' },
   'ch4-boss': { music: 'music_boss_bellwarden', ambient: null },
   'ch4-boss-p3': { music: 'music_ch1_boss_p3', ambient: null },
+  // D-10: Gloam Rifts reuse the exploration score / wind ambience; the echo boss's final phase switches to the P3 track.
+  rift: { music: 'music_ch1_explore', ambient: 'amb_ch1_wind' },
   victory: { music: 'music_victory', ambient: null },
 };
 
@@ -128,6 +131,8 @@ export function musicSceneFor(input: MusicSceneInput): MusicScene {
       return 'ch4-b';
     case 'ch4-boss':
       return input.bossPhase === 3 ? 'ch4-boss-p3' : 'ch4-boss';
+    case 'rift':
+      return input.bossPhase === 3 ? 'ch1-boss-p3' : 'rift';
     default:
       return 'proving';
   }

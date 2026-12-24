@@ -29,7 +29,7 @@ import { addItemAuto, removeItem, type ProfileState } from './inventory';
 // Zones & hub state (persisted in SaveData v4)
 // ---------------------------------------------------------------------------
 
-// D-5 / D-7 / D-8 / D-9: chapter zones (Chapters 1–4: a / b / boss) join the hub and the proving ground.
+// D-5 / D-7 / D-8 / D-9 / D-10: chapter zones (Chapters 1–4: a / b / boss) plus the Gloam Rift join the hub and the proving ground.
 export const ZONE_IDS = [
   'hub',
   'proving',
@@ -45,6 +45,7 @@ export const ZONE_IDS = [
   'ch4-a',
   'ch4-b',
   'ch4-boss',
+  'rift',
 ] as const;
 export type ZoneId = (typeof ZONE_IDS)[number];
 

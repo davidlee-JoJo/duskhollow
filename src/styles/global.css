@@ -4250,10 +4250,10 @@ dialog.inv-drawer::backdrop {
 }
 
 .hub__travel {
-  /* D-9: proving ground + four chapter gates = 5 equal tracks on wide screens; below 1180px a 6-col grid
-     lays out 3 + 2 centred rows (gate 4 → cols 2–3, gate 5 → cols 4–5). */
+  /* D-10: proving ground + four chapter gates + the Gloam Rift = 6 equal tracks on wide screens.
+     Below 1180px the same 6-column grid lays out two centred rows of 3 (every button spans 2 tracks). */
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -4262,7 +4262,7 @@ dialog.inv-drawer::backdrop {
   min-width: 0;
   white-space: normal;
   text-align: left;
-  /* D-9: slightly tighter side padding so 5 gates fit the 3+2 grid without orphaned characters. */
+  /* D-9: slightly tighter side padding so six travel buttons fit without orphaned characters. */
   padding-left: 10px;
   padding-right: 10px;
 }
@@ -4275,14 +4275,27 @@ dialog.inv-drawer::backdrop {
   .hub__travel .btn {
     grid-column: span 2;
   }
+}
 
-  .hub__travel .btn:nth-child(4) {
-    grid-column: 2 / span 2;
-  }
+.hub__chapter-gate--rift {
+  border-color: rgba(168, 148, 255, 0.42);
+}
 
-  .hub__travel .btn:nth-child(5) {
-    grid-column: 4 / span 2;
-  }
+.hub__chapter-gate--rift:not(:disabled) {
+  background: linear-gradient(180deg, rgba(38, 30, 74, 0.72), rgba(14, 12, 28, 0.86));
+}
+
+.hub__cycle-badge {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(168, 148, 255, 0.45);
+  background: rgba(72, 52, 128, 0.32);
+  color: #d9ccff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .hub__travel-sub {
@@ -5579,5 +5592,253 @@ button.shop-row.is-active {
   .boss-bar__fill {
     background: Highlight;
     forced-color-adjust: none;
+  }
+}
+
+/* ==========================================================================
+   D-10 — Gloam Rifts (tier select, echo settlement) & re-oath cycles
+   ========================================================================== */
+
+.modal--rift {
+  width: min(760px, calc(100vw - 28px));
+  border-color: rgba(168, 148, 255, 0.45);
+}
+
+.modal--rift .modal__inner {
+  padding: 18px 24px;
+}
+
+.rift-dialog {
+  display: grid;
+  gap: 10px;
+}
+
+.rift-dialog__head {
+  display: grid;
+  gap: 4px;
+}
+
+.rift-dialog__sub {
+  margin: 0;
+  color: var(--parchment);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.rift-dialog__tiers {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rift-tier {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  border: 1px solid rgba(154, 134, 224, 0.32);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(22, 20, 44, 0.9), rgba(10, 9, 18, 0.95));
+  color: var(--bone);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: border-color 0.14s ease, filter 0.14s ease, transform 0.14s ease;
+}
+
+.rift-tier:hover:not(:disabled),
+.rift-tier:focus-visible {
+  border-color: var(--brass-light);
+  filter: brightness(1.1);
+}
+
+.rift-tier.is-selected {
+  border-color: #b9a4ff;
+  background: linear-gradient(180deg, rgba(64, 48, 128, 0.8), rgba(18, 14, 38, 0.95));
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(185, 164, 255, 0.4), 0 0 16px rgba(122, 92, 255, 0.25);
+}
+
+.rift-tier.is-cleared .rift-tier__state {
+  color: #8fe3b0;
+}
+
+.rift-tier:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.rift-tier__state {
+  font-size: 11px;
+}
+
+.rift-detail {
+  display: grid;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid rgba(154, 134, 224, 0.32);
+  border-radius: 10px;
+  background: rgba(10, 9, 20, 0.55);
+}
+
+.rift-detail.is-cleared {
+  border-color: rgba(143, 227, 176, 0.34);
+}
+
+.rift-detail__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rift-detail__badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(208, 168, 92, 0.5);
+  background: rgba(208, 168, 92, 0.12);
+  color: #f0d79a;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rift-detail.is-cleared .rift-detail__badge {
+  border-color: rgba(143, 227, 176, 0.45);
+  color: #a8ecc2;
+  background: rgba(50, 110, 80, 0.2);
+}
+
+.rift-detail__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 16px;
+  margin: 0;
+}
+
+.rift-detail__stats div {
+  display: grid;
+  gap: 2px;
+}
+
+.rift-detail__stats dt {
+  color: #9d92b5;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+}
+
+.rift-detail__stats dd {
+  margin: 0;
+  color: var(--bone);
+  font-size: 13px;
+}
+
+.rift-detail__reward {
+  margin: 2px 0 0;
+  color: #ffd58a;
+  font-size: 13px;
+}
+
+.rift-detail__hint {
+  margin: 0;
+  color: #b9a4ff;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.rift-dialog__affix-block {
+  display: grid;
+  gap: 6px;
+}
+
+.rift-affix-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+  color: #cfc5ba;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.rift-affix-list strong {
+  color: #e8ddff;
+}
+
+.rift-dialog__note {
+  margin: 0;
+  color: #9d92b5;
+  font-size: 12px;
+}
+
+.rift-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.rift-dialog__locked {
+  display: grid;
+  gap: 12px;
+}
+
+.modal--rift-clear {
+  border-color: rgba(168, 148, 255, 0.5);
+}
+
+.rift-clear .chapter-clear__art-wrap {
+  background: radial-gradient(circle at 50% 28%, rgba(154, 124, 224, 0.4), rgba(14, 12, 34, 0.92) 62%, rgba(6, 6, 14, 0.97));
+  border-color: rgba(176, 156, 255, 0.55);
+}
+
+.rift-clear__affixes {
+  display: grid;
+  gap: 6px;
+}
+
+.rift-clear__affix-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rift-clear__affix-list li {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(168, 148, 255, 0.36);
+  background: rgba(72, 52, 128, 0.26);
+  color: #e2d8ff;
+  font-size: 12px;
+}
+
+.hud__wave--rift .wave-label {
+  color: #d9ccff;
+}
+
+@media (max-width: 720px) {
+  .rift-detail__stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rift-tier {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .rift-tier,
+  .rift-detail,
+  .rift-clear__affix-list li,
+  .rift-dialog__actions .btn {
+    border: 1px solid ButtonText;
   }
 }

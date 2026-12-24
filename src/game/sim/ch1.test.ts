@@ -92,6 +92,7 @@ describe('D-5 — Chapter 1 zones, arenas & save compatibility', () => {
       'ch4-a',
       'ch4-b',
       'ch4-boss',
+      'rift',
     ]);
     for (const zone of CHAPTER_ZONE_IDS) {
       expect(normalizeZoneId(zone)).toBe(zone);
@@ -142,6 +143,9 @@ describe('D-5 — Chapter 1 zones, arenas & save compatibility', () => {
       ch4Clears: 0,
       ending: null,
       endings: [],
+      cycle: 1,
+      riftBestTier: 0,
+      riftClears: 0,
     });
     expect(normalizeChapterState(null)).toEqual(fresh);
     expect(normalizeChapterState({ ch1Cleared: true, ch1Clears: 2.9 })).toEqual({ ...fresh, ch1Cleared: true, ch1Clears: 2 });

@@ -195,6 +195,8 @@ export function Hud({
   const chapterDef = chapterMode && isChapterZoneId(hud.chapterZone as string)
     ? CHAPTER_ZONES[hud.chapterZone as keyof typeof CHAPTER_ZONES]
     : null;
+  const riftRun = useUi((s) => s.riftRun);
+  const riftZone = hud.chapterZone === 'rift';
   // D-7: track only the active chapter's main-chain quests (q.ch1.* / q.ch2.*); hub/proving track the base quests.
   const chapterContext = chapterDef ? chapterDef.chapter : chapterMode;
   const trackedQuests = activeQuestsForContext(quests, chapterContext).slice(0, 3);
@@ -260,15 +262,21 @@ export function Hud({
           <span className="level-badge">{t('hud.level', { n: level })}</span>
         </div>
 
-        {chapterDef ? (
-          <div className="panel-chip hud__wave hud__wave--chapter">
+        {chapterDef || riftZone ? (
+          <div className={`panel-chip hud__wave hud__wave--chapter${riftZone ? ' hud__wave--rift' : ''}`}>
             <span className={`status-dot status-dot--${hud.waveState}`} aria-hidden="true" />
-            <span className="wave-label">{t(chapterDef.nameKey)}</span>
+            <span className="wave-label">
+              {riftZone ? t('hud.riftZone', { tier: riftRun?.tier ?? 1 }) : t(chapterDef!.nameKey)}
+            </span>
             <span className="wave-meta">
               {hud.boss
-                ? t('hud.chapterBoss')
+                ? riftZone
+                  ? t('hud.riftBoss')
+                  : t('hud.chapterBoss')
                 : hud.chapterCleared
-                  ? t('hud.chapterCleared')
+                  ? riftZone
+                    ? t('hud.riftCleared')
+                    : t('hud.chapterCleared')
                   : t('hud.chapterWave', { wave: hud.chapterWave, total: Math.max(1, hud.chapterWavesTotal) })}
             </span>
             <span className="wave-meta wave-meta--kills">

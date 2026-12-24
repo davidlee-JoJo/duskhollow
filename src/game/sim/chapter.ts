@@ -10,6 +10,8 @@ import {
 } from '../../content/chapter';
 import { LEVEL_REWARDS, applyXpGain } from '../../content/progression';
 import { ENDING_IDS, isEndingId, type EndingId } from '../../content/endings';
+import { CYCLE_MAX, clampCycle } from '../../content/difficulty';
+import { RIFT_TIER_MAX } from '../../content/rift';
 import { addItemAuto, type ProfileState } from './inventory';
 import { generateItem, type ItemInstance } from './items';
 import { Rng } from './math';
@@ -39,6 +41,12 @@ export interface ChapterState {
   ending: EndingId | null;
   /** D-9: every ending ever chosen on this character (collection; order of first choice). */
   endings: EndingId[];
+  /** D-10: re-oath cycle (New Game+), 1–3. Chapter 4 clear unlocks the next cycle. */
+  cycle: number;
+  /** D-10: highest Gloam Rift tier cleared (0–10; 0 = none yet). */
+  riftBestTier: number;
+  /** D-10: total Gloam Rift clears (varies runs between clears). */
+  riftClears: number;
 }
 
 export function createDefaultChapterState(): ChapterState {
@@ -53,6 +61,9 @@ export function createDefaultChapterState(): ChapterState {
     ch4Clears: 0,
     ending: null,
     endings: [],
+    cycle: 1,
+    riftBestTier: 0,
+    riftClears: 0,
   };
 }
 
@@ -75,6 +86,13 @@ export function normalizeChapterState(raw: unknown): ChapterState {
   for (const entry of rawEndings) if (isEndingId(entry)) collected.add(entry);
   if (ending) collected.add(ending);
   const endings = ENDING_IDS.filter((id) => collected.has(id));
+  const cycle = clampCycle(obj.cycle);
+  const riftBestTier =
+    typeof obj.riftBestTier === 'number' && Number.isFinite(obj.riftBestTier)
+      ? Math.max(0, Math.min(RIFT_TIER_MAX, Math.floor(obj.riftBestTier)))
+      : 0;
+  const riftClears =
+    typeof obj.riftClears === 'number' && Number.isFinite(obj.riftClears) ? Math.max(0, Math.floor(obj.riftClears)) : 0;
   return {
     ch1Cleared: ch1.cleared,
     ch1Clears: ch1.clears,
@@ -86,6 +104,31 @@ export function normalizeChapterState(raw: unknown): ChapterState {
     ch4Clears: ch4.clears,
     ending,
     endings,
+    cycle,
+    riftBestTier,
+    riftClears,
+  };
+}
+
+/** D-10: true when the character may start the next re-oath cycle (Chapter 4 cleared, cycle < max). */
+export function canReoath(chapter: ChapterState): boolean {
+  return chapter.ch4Cleared && chapter.cycle < CYCLE_MAX;
+}
+
+/**
+ * D-10: advance to the next re-oath cycle (New Game+). Keeps the hero, gear, stash, endings
+ * and rift progress; chapter gates relock for another campaign lap at higher enemy scaling.
+ * Returns null when the re-oath is not available.
+ */
+export function reoathChapter(chapter: ChapterState): ChapterState | null {
+  if (!canReoath(chapter)) return null;
+  return {
+    ...createDefaultChapterState(),
+    cycle: chapter.cycle + 1,
+    ending: chapter.ending,
+    endings: [...chapter.endings],
+    riftBestTier: chapter.riftBestTier,
+    riftClears: chapter.riftClears,
   };
 }
 

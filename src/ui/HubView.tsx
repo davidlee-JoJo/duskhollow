@@ -6,7 +6,10 @@ import { useT } from '../app/i18n';
 import { setZoneAction, useUi } from '../app/store';
 import { sfx } from '../game/audio/Sfx';
 import { isChapterCleared, isChapterUnlocked } from '../game/sim/chapter';
+import { isRiftUnlocked, maxUnlockedRiftTier } from '../game/sim/rift';
+import { cycleDef } from '../content/difficulty';
 import { HubDialog } from './HubDialog';
+import { RiftDialog } from './RiftDialog';
 
 interface HubViewProps {
   onPause: () => void;
@@ -34,7 +37,10 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
   const ch3Cleared = isChapterCleared(chapter, 'ch3');
   const ch4Unlocked = isChapterUnlocked(chapter, 'ch4');
   const ch4Cleared = isChapterCleared(chapter, 'ch4');
+  const riftUnlocked = isRiftUnlocked(chapter);
+  const riftMaxTier = maxUnlockedRiftTier(chapter);
   const [activeNpc, setActiveNpc] = useState<HubNpcId | null>(null);
+  const [riftOpen, setRiftOpen] = useState(false);
   const kit = classKit(classId);
 
   const openNpc = (id: HubNpcId) => {
@@ -89,6 +95,15 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
     sfx.play('portal');
     setActiveNpc(null);
     setZoneAction('ch4-a');
+  };
+
+  /** D-10: open the Gloam Rift tier select (entry itself rolls a run via startRiftAction). */
+  const openRift = () => {
+    if (!riftUnlocked) return;
+    sfx.unlock();
+    sfx.play('uiOpen');
+    setActiveNpc(null);
+    setRiftOpen(true);
   };
 
   const maraBadge: 'offer' | 'report' | null =
@@ -161,6 +176,11 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
             <span className="class-sub">{characterName ? `${characterName} · ${t(kit.titleKey)}` : t(kit.titleKey)}</span>
           </div>
           <span className="level-badge">{t('hud.level', { n: level })}</span>
+          {chapter.cycle > 1 ? (
+            <span className="hub__cycle-badge">
+              {t('hub.cycle.badge', { n: chapter.cycle, name: t(cycleDef(chapter.cycle).nameKey) })}
+            </span>
+          ) : null}
         </div>
 
         <div className="hub__place">
@@ -274,6 +294,24 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
               </span>
             </span>
           </button>
+          <button
+            type="button"
+            className="btn btn--small hub__chapter-gate hub__chapter-gate--rift"
+            disabled={!riftUnlocked}
+            onClick={openRift}
+          >
+            <span aria-hidden="true">✦</span>
+            <span>
+              {t('hub.gate.rift')}
+              <span className="hub__travel-sub">
+                {' '}
+                ·{' '}
+                {riftUnlocked
+                  ? t('hub.gate.riftSub', { tier: riftMaxTier })
+                  : t('hub.gate.riftLocked')}
+              </span>
+            </span>
+          </button>
         </div>
       </footer>
 
@@ -285,7 +323,9 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
         onTravelChapter2={travelToChapter2}
         onTravelChapter3={travelToChapter3}
         onTravelChapter4={travelToChapter4}
+        onOpenRift={openRift}
       />
+      <RiftDialog open={riftOpen} onClose={() => setRiftOpen(false)} />
     </section>
   );
 }

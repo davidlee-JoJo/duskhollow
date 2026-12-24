@@ -13,6 +13,7 @@ import {
   addMaterialAction,
   codexDiscoverAction,
   completeChapterAction,
+  completeRiftAction,
   gainXpAction,
   getGearStats,
   getUiState,
@@ -342,25 +343,41 @@ export class GameScene extends Phaser.Scene {
 
   /** Map a zone to the simulation that should run for it (the DOM hub reuses the proving ground sim). */
   private resolveSimZone(zone: ZoneId): ZoneId {
-    return zone === 'proving' || isChapterZoneId(zone) ? zone : 'proving';
+    return zone === 'proving' || zone === 'rift' || isChapterZoneId(zone) ? zone : 'proving';
   }
 
-  /** Build a simulation for the requested zone (chapter zones get their arena, encounters and boss). */
+  /** Build a simulation for the requested zone (chapter/rift zones get their arena, encounters and boss). */
   private buildSim(ui: UiState, zone: ZoneId): GameSim {
     const target = this.resolveSimZone(zone);
     const sim = new GameSim({
       zoneId: target,
       build: ui.build,
       difficulty: ui.character.difficulty,
+      cycle: ui.chapter.cycle,
+      rift: ui.riftRun,
       pickupCheck: (item) => canAddItem(getUiState().profile.inventory, item),
     });
     sim.setBuild(ui.build, getGearStats());
     return sim;
   }
 
-  /** D-5 / D-7: switch the backdrop / arena plate for the active zone. */
+  /** D-5 / D-7 / D-10: switch the backdrop / arena plate for the active zone. */
   private applyZoneVisuals(zone: ZoneId): void {
     if (!this.arenaPlate) return;
+    if (zone === 'rift') {
+      // D-10: the rift reuses a chapter arena module + its map plate under a slightly deeper shade.
+      const run = getUiState().riftRun;
+      const def = run ? CHAPTER_ZONES[run.arenaId as keyof typeof CHAPTER_ZONES] : null;
+      if (def) {
+        const mapKey = def.mapId ? `chapter-map-${def.mapId}` : null;
+        if (this.backdrop && mapKey && this.textures.exists(mapKey)) {
+          this.backdrop.setTexture(mapKey).setDisplaySize(ISO_WIDTH, ISO_HEIGHT).setVisible(true);
+          this.arenaPlate.setVisible(true).clearTint();
+          this.zoneShade.setFillStyle(def.shadeColor ?? 0x0a0818, Math.min(0.56, def.shade + 0.06)).setVisible(true);
+          return;
+        }
+      }
+    }
     if (isChapterZoneId(zone)) {
       const def = CHAPTER_ZONES[zone];
       const mapKey = def.mapId ? `chapter-map-${def.mapId}` : null;
@@ -738,7 +755,7 @@ export class GameScene extends Phaser.Scene {
       dead: p.dead,
       controlScheme: ui.settings.controlScheme,
       skills,
-      chapterZone: isChapterZoneId(sim.zoneId) ? sim.zoneId : null,
+      chapterZone: isChapterZoneId(sim.zoneId) ? sim.zoneId : sim.zoneId === 'rift' ? 'rift' : null,
       chapterWave: sim.wave,
       chapterWavesTotal: sim.chapterWavesTotal,
       chapterCleared: sim.encounterCleared,
@@ -1312,7 +1329,7 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'wave-start': {
-          if (isChapterZoneId(this.sim.zoneId)) {
+          if (isChapterZoneId(this.sim.zoneId) || this.sim.zoneId === 'rift') {
             pushBanner('banner.chapterWave', { wave: ev.wave, total: Math.max(1, this.sim.chapterWavesTotal) });
           } else {
             pushBanner('banner.wave', { wave: ev.wave });
@@ -1322,7 +1339,9 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'wave-clear': {
-          if (!isChapterZoneId(this.sim.zoneId)) {
+          if (this.sim.zoneId === 'rift') {
+            pushBanner('banner.riftWaveClear', { wave: ev.wave });
+          } else if (!isChapterZoneId(this.sim.zoneId)) {
             recordBestWave(ev.wave);
             pushBanner('banner.waveClear', { wave: ev.wave });
           }
@@ -1716,6 +1735,28 @@ export class GameScene extends Phaser.Scene {
           questEventAction('bossKill', ev.boss);
           completeChapterAction(def.chapterId);
           pushBanner(CHAPTER_DEFS[def.chapterId].bannerKey);
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: 4.5,
+            age: 0,
+            duration: 0.9,
+            color: palette.ring,
+            width: 7,
+            fill: true,
+          });
+          this.shake(420, 0.02);
+          forceHud = true;
+          break;
+        }
+        case 'rift-cleared': {
+          // D-10: the echo boss fell — settle the rift run (rewards + summary dialog) instead of a chapter clear.
+          const def = BOSSES[ev.boss];
+          const palette = this.bossFxPalette(def.id);
+          if (def.id === 'bellwarden') sfx.play('bellToll');
+          else sfx.play('bossSlam', { gain: 1 });
+          completeRiftAction();
+          pushBanner('banner.riftClear', { tier: ev.tier });
           this.fx.push({
             kind: 'ring',
             pos: { ...ev.pos },

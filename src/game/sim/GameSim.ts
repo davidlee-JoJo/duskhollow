@@ -26,7 +26,9 @@ import { classKit, type ClassKit } from '../../content/classes';
 import { CINDER_KINDLE_STACKS, CINDER_SKILL_DEFS, type CinderSkillId } from '../../content/classes/cinderweaver';
 import { GLOAM_SKILL_DEFS, type GloamSkillId } from '../../content/classes/gloamhunter';
 import { enemyXp } from '../../content/progression';
-import { difficultyDef, type DifficultyDef } from '../../content/difficulty';
+import { cycleDef, difficultyDef, type CycleDef, type DifficultyDef } from '../../content/difficulty';
+import type { RiftRun } from '../../content/rift';
+import { riftModsFor, riftTotalWaves, type RiftCombatMods } from './rift';
 import type { MaterialId } from '../../content/items';
 import { generateItem, type ItemInstance } from './items';
 import {
@@ -253,6 +255,12 @@ export class GameSim {
   build: BuildState;
   mods: BuildMods;
   readonly difficulty: DifficultyDef;
+  /** D-10: re-oath cycle scaling (1–3). */
+  readonly cycleDef: CycleDef;
+  /** D-10: Gloam Rift run config (null outside `zoneId === 'rift'`). */
+  readonly rift: RiftRun | null;
+  /** D-10: aggregated rift affix/tier modifiers (all 1/0 when not in a rift). */
+  readonly riftMods: RiftCombatMods;
 
   private readonly autoWaves: boolean;
   private events: SimEvent[] = [];
@@ -271,7 +279,10 @@ export class GameSim {
     const seed = options.seed ?? ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
     this.rng = new Rng(seed);
     this.zoneId = options.zoneId ?? 'proving';
-    this.arena = options.arena ?? arenaForZone(this.zoneId);
+    this.cycleDef = cycleDef(options.cycle ?? 1);
+    this.rift = this.zoneId === 'rift' ? (options.rift ?? null) : null;
+    this.riftMods = riftModsFor(this.rift);
+    this.arena = options.arena ?? arenaForZone(this.rift ? this.rift.arenaId : this.zoneId);
     this.autoWaves = options.autoWaves ?? true;
     this.waveTimer = options.firstWaveDelay ?? WAVES.firstDelay;
     this.build = options.build ?? createDefaultBuild();
@@ -283,9 +294,27 @@ export class GameSim {
     this.player = this.makePlayer();
   }
 
-  /** D-5: total waves in the current chapter zone (0 outside chapter zones). */
+  /** D-5 / D-10: total waves in the current chapter zone or rift (0 elsewhere). */
   get chapterWavesTotal(): number {
+    if (this.zoneId === 'rift') return this.rift ? riftTotalWaves(this.rift) : 0;
     return isChapterZoneId(this.zoneId) ? CHAPTER_ENCOUNTERS[this.zoneId].length : 0;
+  }
+
+  // D-10 — effective scaling getters (difficulty × cycle × rift tier/affixes).
+  private get enemyHpMult(): number {
+    return this.difficulty.enemyHpMult * this.cycleDef.enemyHpMult * this.riftMods.enemyHpMult;
+  }
+
+  private get enemyDmgMult(): number {
+    return this.difficulty.enemyDmgMult * this.cycleDef.enemyDmgMult * this.riftMods.enemyDmgMult;
+  }
+
+  private get rewardMult(): number {
+    return this.difficulty.rewardMult * this.cycleDef.rewardMult * this.riftMods.rewardMult;
+  }
+
+  private get lootIlvlBonus(): number {
+    return this.cycleDef.lootIlvlBonus + this.riftMods.lootIlvlBonus;
   }
 
   /** D-5: the live Bellwarden enemy, if the boss fight is running. */
@@ -515,7 +544,7 @@ export class GameSim {
   }
 
   getPotionHeal(): number {
-    return Math.round(PLAYER.potion.heal * this.mods.potionHealMult);
+    return Math.round(PLAYER.potion.heal * this.mods.potionHealMult * this.riftMods.potionHealMult);
   }
 
   /** Spawn an enemy directly. Useful for tests and scripted encounters. */
@@ -527,7 +556,7 @@ export class GameSim {
     emitEvent = true,
   ): EnemyState {
     const def = ENEMIES[kind];
-    const hp = Math.round(def.hp * waveHpScale(wave, kind) * this.difficulty.enemyHpMult);
+    const hp = Math.round(def.hp * waveHpScale(wave, kind) * this.enemyHpMult);
     const enemy: EnemyState = {
       id: this.nextEnemyId,
       kind,
@@ -681,7 +710,13 @@ export class GameSim {
     if (res.regenPerSec > 0 || res.regenOutOfCombatPerSec > 0) {
       let rate = res.regenPerSec;
       if (sinceCombat >= res.regenDelay) rate += res.regenOutOfCombatPerSec;
-      if (rate !== 0) p.resource = clamp(p.resource + rate * this.mods.resourceGainMult * dt, 0, p.maxResource);
+      if (rate !== 0) {
+        p.resource = clamp(
+          p.resource + rate * this.mods.resourceGainMult * this.riftMods.resourceRegenMult * dt,
+          0,
+          p.maxResource,
+        );
+      }
     } else if (res.decayPerSec > 0 && sinceCombat > res.decayDelay) {
       p.resource = Math.max(0, p.resource - res.decayPerSec * dt);
     }
@@ -1802,6 +1837,7 @@ export class GameSim {
     const isDot = kind === 'burn' || kind === 'poison';
 
     let dmg = baseDamage;
+    if (this.riftMods.playerDmgMult !== 1) dmg *= this.riftMods.playerDmgMult;
     if (enemy.tauntTimer > 0 && fx.unbrokenTauntVulnerability > 0) dmg *= 1 + fx.unbrokenTauntVulnerability;
     if (this.mods.executePct > 0 && !isDot && enemy.hp / enemy.maxHp < 0.35) dmg *= 1 + this.mods.executePct;
 
@@ -1898,11 +1934,23 @@ export class GameSim {
             : (bossDefForEnemyKind(enemy.kind)?.id ?? 'bellwarden');
         if (this.boss && this.boss.enemyId === enemy.id) this.boss = null;
         this.encounterCleared = true;
-        this.emit({ type: 'boss-defeated', boss: bossId, pos: { ...enemy.pos } });
+        if (this.zoneId === 'rift' && this.rift) {
+          // D-10: the echo boss ends the rift run — rewards are granted by the store on `rift-cleared`.
+          this.emit({ type: 'rift-cleared', boss: bossId, tier: this.rift.tier, pos: { ...enemy.pos } });
+        } else {
+          this.emit({ type: 'boss-defeated', boss: bossId, pos: { ...enemy.pos } });
+        }
       } else {
         if (this.mods.burnSpread && !isDot) this.tryBurnSpread(enemy);
         if (kitId === 'gloamhunter') this.onGloamKill(enemy);
         this.dropLootFor(enemy);
+        // D-10 affix 無血之軀: every kill restores a fraction of max HP.
+        if (this.riftMods.killHealPct > 0 && !this.player.dead) {
+          this.player.hp = Math.min(
+            this.player.maxHp,
+            this.player.hp + Math.round(this.player.maxHp * this.riftMods.killHealPct),
+          );
+        }
       }
     }
 
@@ -2015,6 +2063,24 @@ export class GameSim {
       return;
     }
 
+    // D-10: Gloam Rift — elite waves from the generated run, then the echo boss as the final wave.
+    if (this.zoneId === 'rift') {
+      const run = this.rift;
+      if (!run) return;
+      if (wave <= run.waves.length) {
+        const entry = run.waves[Math.min(wave - 1, run.waves.length - 1)] as (typeof run.waves)[number];
+        const kinds: EnemyKind[] = [];
+        for (const group of entry.enemies) {
+          for (let i = 0; i < group.count; i += 1) kinds.push(group.kind);
+        }
+        this.spawnWaveKinds(kinds, wave);
+      } else if (!this.boss) {
+        const def = BOSSES[run.bossId];
+        this.spawnBoss({ ...def.spawnPos }, def);
+      }
+      return;
+    }
+
     const roster = waveComposition(wave);
     const kinds: EnemyKind[] = [];
     for (const entry of roster) {
@@ -2068,6 +2134,21 @@ export class GameSim {
     if (this.enemies.length > 0) return;
 
     const cleared = this.wave;
+    if (this.zoneId === 'rift') {
+      const run = this.rift;
+      if (!run || this.encounterCleared) return;
+      // The final wave is the echo boss; the run only ends through `rift-cleared` (see damageEnemy).
+      if (cleared > run.waves.length) return;
+      const p = this.player;
+      const bonusPotion = p.potions < PLAYER.potion.charges;
+      if (bonusPotion) p.potions = Math.min(PLAYER.potion.charges, p.potions + WAVES.clearPotionGain);
+      p.hp = Math.min(p.maxHp, p.hp + WAVES.clearHeal);
+      this.emit({ type: 'wave-clear', wave: cleared, bonusPotion });
+      this.wave = cleared + 1;
+      this.waveState = 'intermission';
+      this.waveTimer = CHAPTER_INTERMISSION;
+      return;
+    }
     if (isChapterZoneId(this.zoneId)) {
       // Boss arenas end through boss-defeated (see damageEnemy), not through an empty wave.
       if (isBossZone(this.zoneId)) return;
@@ -2349,7 +2430,8 @@ export class GameSim {
       (e.tauntTimer > 0 ? SKILL_DEFS.unbroken.tauntSpeedMult : 1) *
       smokeMult *
       paralyzeMult *
-      stealthMult;
+      stealthMult *
+      this.riftMods.enemySpeedMult;
     const step = e.speed * speedMult * dt;
     const moved = moveWithCollision(this.arena, e.pos, dir.x * step, dir.y * step, e.radius);
     const actuallyMoved = dist(e.pos, { x: moved.x, y: moved.y });
@@ -2678,7 +2760,11 @@ export class GameSim {
     // Advance toward the hero (braziers only sit at the arena corners, so direct steering suffices).
     if (d <= e.radius + p.radius + 0.1) return;
     const dir = normalize(toPlayer);
-    const speed = (def.speed[rt.phase - 1] ?? def.speed[0]) * (e.slowTimer > 0 ? e.slowMult : 1) * (p.stealthTimer > 0 ? 0.6 : 1);
+    const speed =
+      (def.speed[rt.phase - 1] ?? def.speed[0]) *
+      (e.slowTimer > 0 ? e.slowMult : 1) *
+      (p.stealthTimer > 0 ? 0.6 : 1) *
+      this.riftMods.enemySpeedMult;
     const step = speed * dt;
     const moved = moveWithCollision(this.arena, e.pos, dir.x * step, dir.y * step, e.radius);
     const actuallyMoved = dist(e.pos, { x: moved.x, y: moved.y });
@@ -2696,7 +2782,7 @@ export class GameSim {
 
     const guarded = p.guardTimer > 0;
     const unbroken = p.unbrokenTimer > 0;
-    let damage = rawDamage * waveDamageScale(this.wave) * this.difficulty.enemyDmgMult;
+    let damage = rawDamage * waveDamageScale(this.wave) * this.enemyDmgMult * this.riftMods.playerTakenMult;
     damage *= this.mods.armorMult;
     if (guarded) damage *= 1 - p.guardReduction;
     if (unbroken) damage *= 1 - p.unbrokenReduction;
@@ -3927,7 +4013,7 @@ export class GameSim {
       enemy.kind === 'archivist' ||
       enemy.kind === 'furnaceKnight' ||
       enemy.kind === 'eclipseAcolyte';
-    const rewardMult = this.difficulty.rewardMult;
+    const rewardMult = this.rewardMult;
     this.emit({ type: 'xp-gain', amount: Math.round(enemyXp(enemy.kind, this.wave) * rewardMult), pos: { ...enemy.pos } });
     const waveScale = 1 + 0.06 * Math.max(0, this.wave - 1);
     const gold = Math.round(this.rng.range(isKnight ? 14 : 5, isKnight ? 24 : 10) * waveScale * rewardMult);
@@ -3940,10 +4026,15 @@ export class GameSim {
       this.spawnLootMaterial(enemy.pos, material, amount);
     }
 
-    const itemChance = isKnight ? 0.55 : 0.22;
+    const itemChance = Math.min(0.95, (isKnight ? 0.55 : 0.22) * this.riftMods.itemChanceMult);
     if (this.rng.next() < itemChance) {
-      const ilvl = Math.max(1, Math.min(30, 1 + Math.floor(this.wave * 0.9)));
-      this.spawnLootItem(enemy.pos, generateItem(this.rng, ilvl));
+      const baseIlvl = this.rift ? this.rift.itemIlvl : 1 + Math.floor(this.wave * 0.9);
+      const ilvl = Math.max(1, Math.min(30, baseIlvl + this.lootIlvlBonus));
+      const opts =
+        this.riftMods.rareChanceBonus > 0 && this.rng.next() < this.riftMods.rareChanceBonus
+          ? { rarity: 'rare' as const }
+          : {};
+      this.spawnLootItem(enemy.pos, generateItem(this.rng, ilvl, opts));
     }
   }
 
@@ -3955,7 +4046,7 @@ export class GameSim {
     this.spawnLootGold(chest.pos, this.rng.int(28, 42));
     this.spawnLootMaterial(chest.pos, 'emberDust', 3);
     this.spawnLootMaterial(chest.pos, 'shard', 1);
-    const ilvl = Math.max(2, Math.min(30, 3 + Math.floor(this.wave * 0.8)));
+    const ilvl = Math.max(2, Math.min(30, 3 + Math.floor(this.wave * 0.8) + this.lootIlvlBonus));
     const first = generateItem(this.rng, ilvl, { rarity: this.rng.next() < 0.4 ? 'rare' : 'magic' });
     this.spawnLootItem(chest.pos, first);
     this.spawnLootItem(chest.pos, generateItem(this.rng, ilvl + 1, { rarity: 'magic' }));
