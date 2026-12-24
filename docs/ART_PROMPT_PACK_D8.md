@@ -57,7 +57,7 @@
 - **版面：4×4 共 16 格（等格）**：
   - **列＝面向（由上到下）**：第 1 列 右下（front-right）、第 2 列 左下（front-left）、第 3 列 右上（back-right）、第 4 列 左上（back-left）。
   - **欄＝動作（由左到右）**：idle A、idle B、walk A、walk B。
-  - 每格**同一角色、全身完整、比例一致、置中不跨格**，腳底有柔和接觸陰影；四栏的 idle 可只有極小呼吸差異，walk A/B 是左右腳交替的兩格步態。
+  - 每格**同一角色、全身完整、比例一致、置中不跨格**，腳底有柔和接觸陰影；每列的 idle A／B 可只有極小呼吸差異，walk A／B 是左右腳交替的兩格步態。
 - **後製流程（我們做）**：`scripts/process-incoming-art.ps1 --sprites` 已預留偵測這 4 個檔名，輸出 `public/assets/art/sprites/{drowned,archivist,slaghusk,furnaceKnight}.png`（1024×1024 RGBA、256 px cells）並把 anchor 寫進 `atlas.json`；之後我們把 `src/game/render/sprites.ts::ACTOR_ATLASES` 補上 4 筆、移除 `ENEMY_ATLAS_ALIASES` 對應 alias 即可（tint 佔位會自動停用）。
 
 ---
