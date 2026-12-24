@@ -175,9 +175,20 @@ public static class IncomingArt {
 
   /// Build a transparent sprite atlas from an evenly gridded grey-backdrop sheet.
   /// All cells share the union-bbox crop so scale is identical; returns "cols,rows,cell,anchorX,anchorY,side,cropX,cropY" plus logs.
-  public static string BuildGreyAtlas(string src, string outPng, int cols, int rows, int outCell, int pad) {
+  /// cleanCorners: overwrite the four sheet-corner pixels with their inward neighbour before keying. Some delivered
+  /// sheets (D8 SPR_DROWNED/ARCHIVIST/FURNACE_KNIGHT, and CH1 SPR_THRALL) carry a single dark pixel snapped to a
+  /// corner; left alone it expands the union bbox to the full cell and skews the foot anchor for every cell.
+  public static string BuildGreyAtlas(string src, string outPng, int cols, int rows, int outCell, int pad, bool cleanCorners) {
     int W, H, stride;
     byte[] bgr = Load24(src, out W, out H, out stride);
+    if (cleanCorners) {
+      int[,] corners = new int[,] { { 0, 0, 1, 1 }, { W - 1, 0, W - 2, 1 }, { 0, H - 1, 1, H - 2 }, { W - 1, H - 1, W - 2, H - 2 } };
+      for (int k = 0; k < 4; k++) {
+        int cx = corners[k, 0], cy = corners[k, 1], nx = corners[k, 2], ny = corners[k, 3];
+        int ci = cy * stride + cx * 3, ni = ny * stride + nx * 3;
+        bgr[ci] = bgr[ni]; bgr[ci + 1] = bgr[ni + 1]; bgr[ci + 2] = bgr[ni + 2];
+      }
+    }
     int cw = W / cols, ch = H / rows;
     byte[][] cells = new byte[cols * rows][];
     int[] cellCw = new int[cols * rows], cellCh = new int[cols * rows];
@@ -549,9 +560,9 @@ foreach ($d in @($sprites, $npc, $boss, $items, $vfx, $ui, $maps)) { New-Item -I
 $meta = @()
 
 function Export-SpriteSheet {
-  param([string]$Src, [string]$Key, [int]$Cols = 4, [int]$Rows = 4, [int]$OutCell = 256, [int]$Pad = 8)
+  param([string]$Src, [string]$Key, [int]$Cols = 4, [int]$Rows = 4, [int]$OutCell = 256, [int]$Pad = 8, [switch]$CleanCorners)
   $out = Join-Path $sprites ($Key + '.png')
-  $res = [IncomingArt]::BuildGreyAtlas($Src, $out, $Cols, $Rows, $OutCell, $Pad)
+  $res = [IncomingArt]::BuildGreyAtlas($Src, $out, $Cols, $Rows, $OutCell, $Pad, [bool]$CleanCorners)
   $lines = $res -split "`n"
   $metaLine = $lines[0]
   Write-Output ("[{0}] {1}" -f $Key, ($metaLine))
@@ -598,7 +609,7 @@ if ($args -contains '--sprites') {
   )
   foreach ($s in $optSprites) {
     $srcPath = Join-Path $incoming $s.src
-    if (Test-Path $srcPath) { Export-SpriteSheet -Src $srcPath -Key $s.key }
+    if (Test-Path $srcPath) { Export-SpriteSheet -Src $srcPath -Key $s.key -CleanCorners }
     else { Write-Output ('  SKIP (not delivered): ' + $s.src) }
   }
 }

@@ -32,6 +32,11 @@ export const ACTOR_ATLASES: Record<string, ActorAtlasDef> = {
   knight: { key: 'sprite-knight', file: 'art/sprites/knight.png', cols: 4, rows: 4, cell: 256, anchorX: 0.499, anchorY: 0.9612, display: 142 },
   briarhound: { key: 'sprite-briarhound', file: 'art/sprites/briarhound.png', cols: 4, rows: 4, cell: 256, anchorX: 0.4843, anchorY: 0.999, display: 104 },
   shrike: { key: 'sprite-shrike', file: 'art/sprites/shrike.png', cols: 4, rows: 4, cell: 256, anchorX: 0.5117, anchorY: 0.999, display: 110 },
+  // D-8 art pack (DUSKHOLLOW_D8_Art_Pack.zip): dedicated Chapter 2–3 enemy sheets (anchors from atlas.json).
+  drowned: { key: 'sprite-drowned', file: 'art/sprites/drowned.png', cols: 4, rows: 4, cell: 256, anchorX: 0.4902, anchorY: 0.9573, display: 102 },
+  archivist: { key: 'sprite-archivist', file: 'art/sprites/archivist.png', cols: 4, rows: 4, cell: 256, anchorX: 0.5, anchorY: 0.9943, display: 144 },
+  slaghusk: { key: 'sprite-slaghusk', file: 'art/sprites/slaghusk.png', cols: 4, rows: 4, cell: 256, anchorX: 0.4989, anchorY: 0.9945, display: 102 },
+  furnaceKnight: { key: 'sprite-furnaceKnight', file: 'art/sprites/furnaceKnight.png', cols: 4, rows: 4, cell: 256, anchorX: 0.5, anchorY: 0.9954, display: 146 },
 };
 
 export function atlasUrl(def: ActorAtlasDef): string {
@@ -43,26 +48,23 @@ export function classAtlas(classId: string): ActorAtlasDef | undefined {
 }
 
 /**
- * D-7 / D-8: Chapter 2–3 enemies have no dedicated four-direction sprite sheets yet, so they reuse
- * delivered Chapter 1 atlases with a recolouring multiply tint (see `ENEMY_TINTS`). Bosses without
- * a dedicated atlas also alias here. Swap these aliases once new sheets are delivered.
+ * Fallback aliases for enemies that have no dedicated four-direction sprite sheet of their own.
+ * D-7 / D-8 enemy placeholders (`drowned`, `archivist`, `slaghusk`, `furnaceKnight`) were replaced by
+ * their own D-8 art pack atlases, so only bosses without a delivered portrait texture still alias
+ * here (the Curator and the Molten Regent use `boss-<id>-p<phase>` portraits first; the alias only
+ * backs the rare atlas-placeholder path).
  */
 export const ENEMY_ATLAS_ALIASES: Record<string, string> = {
-  drowned: 'thrall',
-  archivist: 'knight',
   curator: 'knight',
-  slaghusk: 'thrall',
-  furnaceKnight: 'knight',
   regent: 'knight',
 };
 
-/** Multiply tints that give the placeholder Chapter 2–3 enemies their tide-touched / forge-lit look. */
-export const ENEMY_TINTS: Record<string, number> = {
-  drowned: 0x7fd4cc,
-  archivist: 0x67bfd6,
-  slaghusk: 0xff9e6a,
-  furnaceKnight: 0xffab5c,
-};
+/**
+ * Multiply tints for enemies that still reuse another atlas (see `ENEMY_ATLAS_ALIASES`).
+ * Empty since the D-8 art pack delivered dedicated sheets for all Chapter 2–3 enemies; boss
+ * fallbacks use the phase-dependent `BOSS_PHASE_TINTS` instead.
+ */
+export const ENEMY_TINTS: Record<string, number> = {};
 
 /** Placeholder boss tints per phase (used only when a boss has no dedicated portrait texture). */
 export const BOSS_PHASE_TINTS: Record<string, readonly [number, number, number]> = {

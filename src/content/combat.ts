@@ -122,7 +122,7 @@ export const ENEMIES = {
       knockback: 1.3,
     },
   },
-  /** D-7 Chapter 2: tide-swollen husk that strikes with a broad, slow slash (reuses the thrall atlas, tinted teal). */
+  /** D-7 Chapter 2: tide-swollen husk that strikes with a broad, slow slash (D-8 art pack: dedicated drowned atlas). */
   drowned: {
     name: 'Tide-Drowned',
     hp: 92,
@@ -141,7 +141,7 @@ export const ENEMIES = {
       knockback: 0.35,
     },
   },
-  /** D-7 Chapter 2: heavy archive wraith whose tome-slam marks the ground before it lands (reuses the knight atlas). */
+  /** D-7 Chapter 2: heavy archive wraith whose tome-slam marks the ground before it lands (D-8 art pack: dedicated archivist atlas). */
   archivist: {
     name: 'Drowned Archivist',
     hp: 185,
@@ -177,7 +177,7 @@ export const ENEMIES = {
       knockback: 1.2,
     },
   },
-  /** D-8 Chapter 3: slag-crusted forge thrall that swings a heavy, wide cleaver (reuses the thrall atlas, tinted ember). */
+  /** D-8 Chapter 3: slag-crusted forge thrall that swings a heavy, wide cleaver (D-8 art pack: dedicated slaghusk atlas). */
   slaghusk: {
     name: 'Slagbound',
     hp: 112,
@@ -196,7 +196,7 @@ export const ENEMIES = {
       knockback: 0.4,
     },
   },
-  /** D-8 Chapter 3: furnace-plated knight whose anvil slam marks the ground (reuses the knight atlas, tinted forge-orange). */
+  /** D-8 Chapter 3: furnace-plated knight whose anvil slam marks the ground (D-8 art pack: dedicated furnaceKnight atlas). */
   furnaceKnight: {
     name: 'Furnace Knight',
     hp: 220,

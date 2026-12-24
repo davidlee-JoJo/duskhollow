@@ -1736,7 +1736,11 @@ export class GameScene extends Phaser.Scene {
   ): void {
     const iso = isoProject(ev.pos.x, ev.pos.y);
     const lift =
-      ev.enemyKind === 'knight' || ev.enemyKind === 'archivist' || ev.enemyKind === 'furnaceKnight' ? 128 : 82;
+      ev.enemyKind === 'archivist' || ev.enemyKind === 'furnaceKnight'
+        ? 138
+        : ev.enemyKind === 'knight'
+          ? 128
+          : 82;
     let color = '#ffd58a';
     let size = 20;
     switch (ev.kind) {
@@ -2946,38 +2950,44 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.sim.enemies) {
       if (e.state === 'spawn') continue;
       const iso = isoProject(e.pos.x, e.pos.y);
+      // D-8 art pack: dedicated enemy sprites are taller than the old thrall/knight placeholders
+      // (drowned ~92px, slaghusk ~104px, archivist ~146px, furnaceKnight ~150px above the feet).
       const w =
-        e.kind === 'knight' || e.kind === 'furnaceKnight'
+        e.kind === 'knight'
           ? 62
-          : e.kind === 'archivist'
-            ? 60
-            : isBossEnemyKind(e.kind)
-              ? 84
-              : e.kind === 'briarhound'
-                ? 48
-                : e.kind === 'shrike'
-                  ? 40
-                  : e.kind === 'drowned'
-                    ? 44
-                    : e.kind === 'slaghusk'
+          : e.kind === 'furnaceKnight'
+            ? 64
+            : e.kind === 'archivist'
+              ? 62
+              : isBossEnemyKind(e.kind)
+                ? 84
+                : e.kind === 'briarhound'
+                  ? 48
+                  : e.kind === 'shrike'
+                    ? 40
+                    : e.kind === 'drowned'
                       ? 46
-                      : 42;
+                      : e.kind === 'slaghusk'
+                        ? 48
+                        : 42;
       const h =
-        e.kind === 'knight' || e.kind === 'furnaceKnight'
+        e.kind === 'knight'
           ? 132
-          : e.kind === 'archivist'
-            ? 126
-            : isBossEnemyKind(e.kind)
-              ? 200
-              : e.kind === 'briarhound'
-                ? 82
-                : e.kind === 'shrike'
-                  ? 92
-                  : e.kind === 'drowned'
-                    ? 88
-                    : e.kind === 'slaghusk'
-                      ? 90
-                      : 86;
+          : e.kind === 'furnaceKnight'
+            ? 150
+            : e.kind === 'archivist'
+              ? 146
+              : isBossEnemyKind(e.kind)
+                ? 200
+                : e.kind === 'briarhound'
+                  ? 82
+                  : e.kind === 'shrike'
+                    ? 92
+                    : e.kind === 'drowned'
+                      ? 92
+                      : e.kind === 'slaghusk'
+                        ? 104
+                        : 86;
 
       // Boss HP lives in the DOM boss bar; other enemies keep the canvas bar.
       if (!isBossEnemyKind(e.kind) && e.hp < e.maxHp) {

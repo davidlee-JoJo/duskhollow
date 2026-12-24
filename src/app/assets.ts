@@ -60,15 +60,15 @@ export function npcArtUrl(id: 'mara' | 'orrin' | 'oldPell' | 'elowen'): string {
 
 /**
  * Highest delivered portrait phase per boss (`art/boss/<boss>-p1..p{max}.png`).
- * Bellwarden has P1–P3; the Curator and the Molten Regent currently have P1 only (from art/raw
- * `B2_TIDEBOUND_CURATOR` / `B3_MOLTEN_REGENT`), so phases 2–3 reuse the P1 portrait until the
- * P2/P3 variants are delivered (bump the max phase here afterwards). Bosses not listed at all
- * fall back to atlas placeholders + a glyph (sigil) in the UI.
+ * Bellwarden has P1–P3; the Curator and the Molten Regent have P1 (from art/raw B2/B3) plus
+ * P2/P3 from the D-8 art pack (`DUSKHOLLOW_D8_Art_Pack.zip` → `B2_CURATOR_P2/P3.png`,
+ * `B3_REGENT_P2/P3.png`), so all three bosses now switch portraits every phase. Bosses not listed
+ * at all fall back to atlas placeholders + a glyph (sigil) in the UI.
  */
 export const BOSS_ART_MAX_PHASE: Record<string, 1 | 2 | 3> = {
   bellwarden: 3,
-  curator: 1,
-  regent: 1,
+  curator: 3,
+  regent: 3,
 };
 
 /** Boss ids that have at least one delivered phase portrait. */

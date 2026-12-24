@@ -2,6 +2,15 @@
     "cellSource":  "scripts/process-incoming-art.ps1",
     "sheets":  [
                    {
+                       "key":  "archivist",
+                       "file":  "art/sprites/archivist.png",
+                       "cols":  4,
+                       "rows":  4,
+                       "cell":  256,
+                       "anchorX":  0.5,
+                       "anchorY":  0.9943
+                   },
+                   {
                        "key":  "briarhound",
                        "file":  "art/sprites/briarhound.png",
                        "cols":  4,
@@ -17,6 +26,24 @@
                        "rows":  4,
                        "cell":  256,
                        "anchorX":  0.499,
+                       "anchorY":  0.9954
+                   },
+                   {
+                       "key":  "drowned",
+                       "file":  "art/sprites/drowned.png",
+                       "cols":  4,
+                       "rows":  4,
+                       "cell":  256,
+                       "anchorX":  0.4902,
+                       "anchorY":  0.9573
+                   },
+                   {
+                       "key":  "furnaceKnight",
+                       "file":  "art/sprites/furnaceKnight.png",
+                       "cols":  4,
+                       "rows":  4,
+                       "cell":  256,
+                       "anchorX":  0.5,
                        "anchorY":  0.9954
                    },
                    {
@@ -63,6 +90,15 @@
                        "cell":  256,
                        "anchorX":  0.5117,
                        "anchorY":  0.999
+                   },
+                   {
+                       "key":  "slaghusk",
+                       "file":  "art/sprites/slaghusk.png",
+                       "cols":  4,
+                       "rows":  4,
+                       "cell":  256,
+                       "anchorX":  0.4989,
+                       "anchorY":  0.9945
                    },
                    {
                        "key":  "thrall",

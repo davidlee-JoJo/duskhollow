@@ -1,0 +1,96 @@
+{
+  "project": "DUSKHOLLOW: Oath of the Last Ember",
+  "pack_name": "DUSKHOLLOW_D8_Art_Pack",
+  "generated_utc": "2026-12-24T01:43:22.068984+00:00",
+  "total_images": 8,
+  "assets": [
+    {
+      "asset_id": "B2_CURATOR_P2",
+      "path": "art/incoming/B2_CURATOR_P2.png",
+      "priority": "P0-1",
+      "type": "Boss P2",
+      "resolution": "2048x2048",
+      "background_spec": "#7A7A7A",
+      "reference_assets": "B2_TIDEBOUND_CURATOR.png",
+      "description": "The Tidebound Curator Phase 2 portrait (glowing cyan barnacle cracks, 3 floating books, teal mist)",
+      "size_bytes": 5163636
+    },
+    {
+      "asset_id": "B2_CURATOR_P3",
+      "path": "art/incoming/B2_CURATOR_P3.png",
+      "priority": "P0-2",
+      "type": "Boss P3",
+      "resolution": "2048x2048",
+      "background_spec": "#7A7A7A",
+      "reference_assets": "B2_TIDEBOUND_CURATOR.png",
+      "description": "The Tidebound Curator Phase 3 final portrait (full tidal ascension, split reliquary, 6-7 burning books)",
+      "size_bytes": 5409950
+    },
+    {
+      "asset_id": "B3_REGENT_P2",
+      "path": "art/incoming/B3_REGENT_P2.png",
+      "priority": "P0-3",
+      "type": "Boss P2",
+      "resolution": "2048x2048",
+      "background_spec": "#7A7A7A",
+      "reference_assets": "B3_MOLTEN_REGENT.png",
+      "description": "The Molten Regent Phase 2 portrait (wider molten lava cracks, hotter furnace, glowing warhammer & censer)",
+      "size_bytes": 5230301
+    },
+    {
+      "asset_id": "B3_REGENT_P3",
+      "path": "art/incoming/B3_REGENT_P3.png",
+      "priority": "P0-4",
+      "type": "Boss P3",
+      "resolution": "2048x2048",
+      "background_spec": "#7A7A7A",
+      "reference_assets": "B3_MOLTEN_REGENT.png",
+      "description": "The Molten Regent Phase 3 final portrait (white-hot overdrive, dripping slag, blazing warhammer & ember ring)",
+      "size_bytes": 5333748
+    },
+    {
+      "asset_id": "SPR_DROWNED",
+      "path": "art/incoming/SPR_DROWNED.png",
+      "priority": "P0-5",
+      "type": "Enemy 4x4",
+      "resolution": "2048x2048",
+      "background_spec": "#7A7A7A",
+      "reference_assets": "SPR_THRALL.png, CH2_ENEMY_SHEET.png",
+      "description": "CH2 Tide-Drowned 4x4 4-directional sprite sheet (down-right, down-left, up-right, up-left)",
+      "size_bytes": 4711035
+    },
+    {
+      "asset_id": "SPR_ARCHIVIST",
+      "path": "art/incoming/SPR_ARCHIVIST.png",
+      "priority": "P0-6",
+      "type": "Enemy 4x4",
+      "resolution": "2048x2048",
+      "background_spec": "#7A7A7A",
+      "reference_assets": "SPR_KNIGHT.png, CH2_ENEMY_SHEET.png",
+      "description": "CH2 Drowned Archivist 4x4 4-directional sprite sheet (waterlogged clerk with stone ledger)",
+      "size_bytes": 4661009
+    },
+    {
+      "asset_id": "SPR_SLAGHUSK",
+      "path": "art/incoming/SPR_SLAGHUSK.png",
+      "priority": "P0-7",
+      "type": "Enemy 4x4",
+      "resolution": "2048x2048",
+      "background_spec": "#7A7A7A",
+      "reference_assets": "SPR_THRALL.png, CH3_ENEMY_SHEET.png",
+      "description": "CH3 Slagbound 4x4 4-directional sprite sheet (slag-fused miner husk with smelter cleaver)",
+      "size_bytes": 4586496
+    },
+    {
+      "asset_id": "SPR_FURNACE_KNIGHT",
+      "path": "art/incoming/SPR_FURNACE_KNIGHT.png",
+      "priority": "P0-8",
+      "type": "Enemy 4x4",
+      "resolution": "2048x2048",
+      "background_spec": "#7A7A7A",
+      "reference_assets": "SPR_KNIGHT.png, CH3_ENEMY_SHEET.png",
+      "description": "CH3 Furnace Knight 4x4 4-directional sprite sheet (boiler-plate sentinel with anvil sledgehammer)",
+      "size_bytes": 4871190
+    }
+  ]
+}

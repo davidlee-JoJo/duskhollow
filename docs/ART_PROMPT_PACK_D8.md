@@ -1,8 +1,16 @@
 # D-8 美術補件提示詞包（CH2／CH3 敵人四向 sprite 與 Boss P2／P3 立繪）
 
 > 給：使用者／外部生圖 AI（貼上即用）
-> 狀態：2026-12-24｜對應進度：D-7 第二章、D-8 第三章已完成並上線
+> 狀態：**2026-12-24 已交付並接入完成**——使用者已提供 `DUSKHOLLOW_D8_Art_Pack.zip`（8 張 P0 全數到齊：`B2_CURATOR_P2/P3.png`、`B3_REGENT_P2/P3.png`、`SPR_DROWNED.png`、`SPR_ARCHIVIST.png`、`SPR_SLAGHUSK.png`、`SPR_FURNACE_KNIGHT.png`），已後製成 `public/assets/art/boss/{curator,regent}-p{2,3}.png` 與 `public/assets/art/sprites/{drowned,archivist,slaghusk,furnaceKnight}.png` 並接入（`BOSS_ART_MAX_PHASE` 全 3、`ACTOR_ATLASES` 11 筆）。**本文件保留作規格／提示詞參考**：§1 的 P1（可選）與 CH4 後續補件可沿用同一套 STYLE DNA／鏡頭規則／負面詞；§4 的 8 張 P0 提示詞已完成任務，除非要出 `-v2` 修正（例：`SPR_DROWNED` R3–R4 道具連續性、`furnaceKnight` 抬腿後灰影、`B3_REGENT_P1/P2/P3` 頂端煙霧留白）否則不需重跑。收件與 QA 紀錄見 [`ART_ASSETS.md`](./ART_ASSETS.md) §3 與 [`HANDOFF.md`](./HANDOFF.md) §0。
+> 對應進度：D-7 第二章、D-8 第三章＋D-8 美術補件（2026-12-24）
 > 相關文件：[`ART_MISSING_BRIEF.md`](./ART_MISSING_BRIEF.md)（原始缺口規格與共用提示詞）、[`ART_ASSETS.md`](./ART_ASSETS.md)（已收件／已後製清單）、[`FULL_GAME_PLAN.md`](./FULL_GAME_PLAN.md)（第三章「爐心之下」、第二章「潮汐的收藏」設定）
+
+---
+
+> **交付狀態一覽（2026-12-24）**
+> - ✅ P0-1～P0-8 全部已收件並接入（8/8）：`B2_CURATOR_P2.png`、`B2_CURATOR_P3.png`、`B3_REGENT_P2.png`、`B3_REGENT_P3.png`、`SPR_DROWNED.png`、`SPR_ARCHIVIST.png`、`SPR_SLAGHUSK.png`、`SPR_FURNACE_KNIGHT.png`。
+> - ⬜ P1 可選仍未提供：`B2_CURATOR_P1-v2.png`、`B3_REGENT_P1-v2.png`、`KEY_CHAPTER_CLEAR_CH1..3.png`；以及尚未納入本包的 CH4 新敵人四向表／空殼君王 P1–P3 立繪。
+> - 已知可選 `-v2` 改善點：`SPR_DROWNED` 背面 R3–R4 道具改回與正面一致的雙手大砍刀；`SPR_FURNACE_KNIGHT` 抬腿格（r1c4／r2c4）縮小後方灰影；`B3_REGENT` 系列（P1–P3）王冠頂端煙霧再留 ~80 px。其餘 P0 皆已通過 QA 並在遊戲中運作。
 
 ---
 
