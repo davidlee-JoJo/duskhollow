@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ACTOR_ATLASES,
+  BOSS_PHASE_TINTS,
   ENEMY_ATLAS_ALIASES,
   ENEMY_TINTS,
   atlasUrl,
@@ -13,7 +14,10 @@ import {
 } from './sprites';
 import {
   BOSS_ART_IDS,
+  BOSS_ART_MAX_PHASE,
   ITEM_ART_IDS,
+  bossArtPhase,
+  bossArtSrc,
   bossArtUrl,
   classCrestUrl,
   itemArtUrl,
@@ -107,22 +111,49 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(npcArtUrl('oldPell')).toContain('assets/art/npc/oldPell.png');
     expect(bossArtUrl(2)).toContain('assets/art/boss/bellwarden-p2.png');
     expect(bossArtUrl(2, 'curator')).toContain('assets/art/boss/curator-p2.png');
+    expect(bossArtUrl(2, 'regent')).toContain('assets/art/boss/regent-p2.png');
+    // D-7 / D-8: Curator and Regent P1 portraits are processed from raw art; P2/P3 fall back to P1 until delivered.
     expect(BOSS_ART_IDS.has('bellwarden')).toBe(true);
-    expect(BOSS_ART_IDS.has('curator')).toBe(false);
+    expect(BOSS_ART_IDS.has('curator')).toBe(true);
+    expect(BOSS_ART_IDS.has('regent')).toBe(true);
+    expect(BOSS_ART_MAX_PHASE).toEqual({ bellwarden: 3, curator: 1, regent: 1 });
+    expect(bossArtPhase('curator', 3)).toBe(1);
+    expect(bossArtSrc('curator', 3)).toContain('assets/art/boss/curator-p1.png');
+    expect(bossArtSrc('bellwarden', 3)).toContain('assets/art/boss/bellwarden-p3.png');
+    expect(bossArtSrc('regent', 2)).toContain('assets/art/boss/regent-p1.png');
     expect(mapArtUrl('ch1-boss')).toContain('assets/art/maps/map-ch1-boss.jpg');
     expect(mapArtUrl('ch2-a')).toContain('assets/art/maps/map-ch2-a.jpg');
     expect(mapArtUrl('ch2-boss')).toContain('assets/art/maps/map-ch2-boss.jpg');
+    expect(mapArtUrl('ch3-a')).toContain('assets/art/maps/map-ch3-a.jpg');
+    expect(mapArtUrl('ch3-b')).toContain('assets/art/maps/map-ch3-b.jpg');
+    expect(mapArtUrl('ch3-boss')).toContain('assets/art/maps/map-ch3-boss.jpg');
     expect(vfxArtUrl('02')).toContain('assets/art/vfx/vfx-02.png');
   });
 
-  it('aliases Chapter 2 placeholder enemies onto delivered atlases with tide tints', () => {
-    expect(ENEMY_ATLAS_ALIASES).toEqual({ drowned: 'thrall', archivist: 'knight', curator: 'knight' });
+  it('aliases Chapter 2–3 placeholder enemies onto delivered atlases with recolouring tints', () => {
+    expect(ENEMY_ATLAS_ALIASES).toEqual({
+      drowned: 'thrall',
+      archivist: 'knight',
+      curator: 'knight',
+      slaghusk: 'thrall',
+      furnaceKnight: 'knight',
+      regent: 'knight',
+    });
     expect(enemyAtlas('drowned')?.key).toBe('sprite-thrall');
     expect(enemyAtlas('archivist')?.key).toBe('sprite-knight');
     expect(enemyAtlas('curator')?.key).toBe('sprite-knight');
+    expect(enemyAtlas('slaghusk')?.key).toBe('sprite-thrall');
+    expect(enemyAtlas('furnaceKnight')?.key).toBe('sprite-knight');
+    expect(enemyAtlas('regent')?.key).toBe('sprite-knight');
     expect(enemyAtlas('drowned')).toBe(ACTOR_ATLASES.thrall);
+    expect(enemyAtlas('slaghusk')).toBe(ACTOR_ATLASES.thrall);
     expect(ENEMY_TINTS.drowned).toBeGreaterThan(0);
     expect(ENEMY_TINTS.archivist).toBeGreaterThan(0);
-    expect(ENEMY_TINTS.curator).toBeUndefined(); // boss tint is phase-dependent in GameScene
+    expect(ENEMY_TINTS.slaghusk).toBeGreaterThan(0);
+    expect(ENEMY_TINTS.furnaceKnight).toBeGreaterThan(0);
+    expect(ENEMY_TINTS.curator).toBeUndefined(); // boss tint is phase-dependent
+    expect(ENEMY_TINTS.regent).toBeUndefined();
+    expect(BOSS_PHASE_TINTS.curator).toHaveLength(3);
+    expect(BOSS_PHASE_TINTS.regent).toHaveLength(3);
   });
 });

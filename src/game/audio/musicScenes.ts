@@ -48,6 +48,10 @@ export type MusicScene =
   | 'ch2-b'
   | 'ch2-boss'
   | 'ch2-boss-p3'
+  | 'ch3-a'
+  | 'ch3-b'
+  | 'ch3-boss'
+  | 'ch3-boss-p3'
   | 'victory';
 
 export interface MusicSceneDef {
@@ -68,6 +72,11 @@ export const MUSIC_SCENES: Record<MusicScene, MusicSceneDef> = {
   'ch2-b': { music: 'music_ch1_chapel', ambient: 'amb_ch1_chapel' },
   'ch2-boss': { music: 'music_boss_bellwarden', ambient: null },
   'ch2-boss-p3': { music: 'music_ch1_boss_p3', ambient: null },
+  // D-8: Chapter 3 also reuses the delivered score/ambience until dedicated tracks arrive.
+  'ch3-a': { music: 'music_ch1_explore', ambient: 'amb_ch1_wind' },
+  'ch3-b': { music: 'music_ch1_chapel', ambient: 'amb_ch1_chapel' },
+  'ch3-boss': { music: 'music_boss_bellwarden', ambient: null },
+  'ch3-boss-p3': { music: 'music_ch1_boss_p3', ambient: null },
   victory: { music: 'music_victory', ambient: null },
 };
 
@@ -98,6 +107,12 @@ export function musicSceneFor(input: MusicSceneInput): MusicScene {
       return 'ch2-b';
     case 'ch2-boss':
       return input.bossPhase === 3 ? 'ch2-boss-p3' : 'ch2-boss';
+    case 'ch3-a':
+      return 'ch3-a';
+    case 'ch3-b':
+      return 'ch3-b';
+    case 'ch3-boss':
+      return input.bossPhase === 3 ? 'ch3-boss-p3' : 'ch3-boss';
     default:
       return 'proving';
   }

@@ -3167,6 +3167,14 @@ dialog.inv-drawer::backdrop {
   pointer-events: none;
 }
 
+/* D-8: the centred boss bar overlaps the top-left quest tracker on narrower windows — hide the
+   tracker while a boss bar is on screen there (the wave chip already reads 「首領戰」). */
+@media (max-width: 1300px) {
+  .hud--boss .quest-tracker {
+    display: none;
+  }
+}
+
 .quest-tracker__head {
   display: flex;
   justify-content: space-between;
@@ -4219,11 +4227,13 @@ dialog.inv-drawer::backdrop {
   right: 0;
   bottom: 0;
   z-index: 4;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px 16px;
-  padding: 10px clamp(14px, 2.6vw, 34px) clamp(12px, 2vh, 20px);
+  /* D-8: four chapter gates no longer fit beside the hint — stack the hint above the travel bar
+     so the buttons can wrap onto a second row without squeezing the hint column. */
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 10px clamp(14px, 2.6vw, 34px) clamp(10px, 1.6vh, 16px);
   pointer-events: none;
 }
 
@@ -4233,17 +4243,30 @@ dialog.inv-drawer::backdrop {
 
 .hub__hint {
   margin: 0;
-  max-width: 36ch;
+  max-width: none;
   font-size: 12px;
   color: #d2c7b3;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
 }
 
 .hub__travel {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  /* D-8: four chapter gates share equal-width grid tracks (4×1 on wide screens, balanced 2×2 below 1180px). */
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+}
+
+.hub__travel .btn {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+}
+
+@media (max-width: 1180px) {
+  .hub__travel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .hub__travel-sub {
@@ -4797,8 +4820,12 @@ button.shop-row.is-active {
   }
 
   .hub__foot {
-    grid-template-columns: 1fr;
-    justify-items: center;
+    align-items: center;
+  }
+
+  .hub__travel {
+    width: 100%;
+    justify-content: center;
   }
 
   .shop,
@@ -4934,6 +4961,32 @@ button.shop-row.is-active {
 
 .boss-bar[data-boss='curator'] .boss-bar__fill[data-phase='3'] {
   background: linear-gradient(90deg, #3b2a78, #7a5cd0 55%, #c3a6ff);
+}
+
+/* D-8: the Molten Regent uses a forge-orange theme (portrait P1 from raw art, same sigil fallback rule). */
+.boss-bar[data-boss='regent'] {
+  border-color: rgba(255, 154, 74, 0.5);
+}
+
+.boss-bar[data-boss='regent'] .boss-bar__art-wrap {
+  background: radial-gradient(circle at 50% 30%, rgba(224, 138, 46, 0.55), rgba(24, 10, 8, 0.75));
+  border-color: rgba(255, 154, 74, 0.45);
+}
+
+.boss-bar[data-boss='regent'] .boss-bar__name {
+  color: #ffd9a8;
+}
+
+.boss-bar[data-boss='regent'] .boss-bar__fill {
+  background: linear-gradient(90deg, #8a2f12, #e0681e 55%, #ffb347);
+}
+
+.boss-bar[data-boss='regent'] .boss-bar__fill[data-phase='2'] {
+  background: linear-gradient(90deg, #a63a10, #ff7a2a 55%, #ffd27a);
+}
+
+.boss-bar[data-boss='regent'] .boss-bar__fill[data-phase='3'] {
+  background: linear-gradient(90deg, #c2410c, #ff9a3a 50%, #fff0b3);
 }
 
 .boss-bar__body {
@@ -5081,6 +5134,11 @@ button.shop-row.is-active {
 .chapter-clear[data-chapter='ch2'] .chapter-clear__art-wrap {
   background: radial-gradient(circle at 50% 28%, rgba(111, 211, 191, 0.32), rgba(12, 36, 44, 0.88) 62%, rgba(8, 14, 18, 0.96));
   border-color: rgba(111, 211, 191, 0.45);
+}
+
+.chapter-clear[data-chapter='ch3'] .chapter-clear__art-wrap {
+  background: radial-gradient(circle at 50% 28%, rgba(255, 154, 74, 0.34), rgba(40, 18, 10, 0.9) 62%, rgba(12, 8, 6, 0.96));
+  border-color: rgba(255, 154, 74, 0.5);
 }
 
 .chapter-clear__sub {

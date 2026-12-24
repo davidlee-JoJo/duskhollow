@@ -91,6 +91,9 @@ const ENEMY_XP_BASE: Record<string, number> = {
   drowned: 26,
   archivist: 44,
   curator: 240,
+  slaghusk: 34,
+  furnaceKnight: 56,
+  regent: 320,
 };
 
 /** XP dropped by a slain enemy (scales gently with the wave). */

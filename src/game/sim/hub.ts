@@ -39,6 +39,9 @@ export const ZONE_IDS = [
   'ch2-a',
   'ch2-b',
   'ch2-boss',
+  'ch3-a',
+  'ch3-b',
+  'ch3-boss',
 ] as const;
 export type ZoneId = (typeof ZONE_IDS)[number];
 

@@ -43,19 +43,31 @@ export function classAtlas(classId: string): ActorAtlasDef | undefined {
 }
 
 /**
- * D-7: Chapter 2 enemies have no dedicated sprite sheets yet, so they reuse delivered Chapter 1
- * atlases with a recolouring multiply tint (see `ENEMY_TINTS`). Swap these aliases if new art arrives.
+ * D-7 / D-8: Chapter 2–3 enemies have no dedicated four-direction sprite sheets yet, so they reuse
+ * delivered Chapter 1 atlases with a recolouring multiply tint (see `ENEMY_TINTS`). Bosses without
+ * a dedicated atlas also alias here. Swap these aliases once new sheets are delivered.
  */
 export const ENEMY_ATLAS_ALIASES: Record<string, string> = {
   drowned: 'thrall',
   archivist: 'knight',
   curator: 'knight',
+  slaghusk: 'thrall',
+  furnaceKnight: 'knight',
+  regent: 'knight',
 };
 
-/** Multiply tints that give the placeholder Chapter 2 enemies their tide-touched look. */
+/** Multiply tints that give the placeholder Chapter 2–3 enemies their tide-touched / forge-lit look. */
 export const ENEMY_TINTS: Record<string, number> = {
   drowned: 0x7fd4cc,
   archivist: 0x67bfd6,
+  slaghusk: 0xff9e6a,
+  furnaceKnight: 0xffab5c,
+};
+
+/** Placeholder boss tints per phase (used only when a boss has no dedicated portrait texture). */
+export const BOSS_PHASE_TINTS: Record<string, readonly [number, number, number]> = {
+  curator: [0x79c9d6, 0x5fa8e8, 0xb183ff],
+  regent: [0xd98a5a, 0xff9a4a, 0xffd27a],
 };
 
 export function enemyAtlas(kind: string): ActorAtlasDef | undefined {

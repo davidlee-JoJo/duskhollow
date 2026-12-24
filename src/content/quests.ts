@@ -31,6 +31,7 @@ export const CHAPTER_QUEST_PREFIX = 'q.ch1.';
 export const CHAPTER_QUEST_PREFIXES: Record<ChapterId, string> = {
   ch1: 'q.ch1.',
   ch2: 'q.ch2.',
+  ch3: 'q.ch3.',
 };
 
 /** P2C quest skeleton for the proving ground (Chapter 1 main chain plugs into the same shape in P2D). */
@@ -157,6 +158,46 @@ export const QUESTS: readonly QuestDef[] = [
     prereq: 'q.ch2.archive',
     reward: { gold: 200, xp: 320, shard: 2 },
   },
+  // ---- D-8: Chapter 3 main chain (Cindervein Mines → Undermount Forge → The Molten Regent) ----
+  {
+    id: 'q.ch3.enter',
+    nameKey: 'quest.ch3Enter.name',
+    descKey: 'quest.ch3Enter.desc',
+    event: 'enterZone',
+    match: 'ch3-a',
+    target: 1,
+    reward: { gold: 70, xp: 120 },
+  },
+  {
+    id: 'q.ch3.slag',
+    nameKey: 'quest.ch3Slag.name',
+    descKey: 'quest.ch3Slag.desc',
+    event: 'kill',
+    match: 'slaghusk',
+    target: 4,
+    prereq: 'q.ch3.enter',
+    reward: { gold: 80, xp: 140, emberDust: 1 },
+  },
+  {
+    id: 'q.ch3.forge',
+    nameKey: 'quest.ch3Forge.name',
+    descKey: 'quest.ch3Forge.desc',
+    event: 'enterZone',
+    match: 'ch3-b',
+    target: 1,
+    prereq: 'q.ch3.enter',
+    reward: { gold: 90, xp: 160 },
+  },
+  {
+    id: 'q.ch3.regent',
+    nameKey: 'quest.ch3Regent.name',
+    descKey: 'quest.ch3Regent.desc',
+    event: 'bossKill',
+    match: 'regent',
+    target: 1,
+    prereq: 'q.ch3.forge',
+    reward: { gold: 260, xp: 420, shard: 2 },
+  },
 ];
 
 const questDefSchema = z.object({
@@ -191,14 +232,15 @@ export function questById(id: string): QuestDef | undefined {
   return QUESTS.find((q) => q.id === id);
 }
 
-/** Chapter a main-chain quest belongs to (`q.ch1.*` / `q.ch2.*`), or null for proving-ground quests. */
+/** Chapter a main-chain quest belongs to (`q.ch1.*` / `q.ch2.*` / `q.ch3.*`), or null for proving-ground quests. */
 export function questChapterId(quest: QuestDef): ChapterId | null {
   if (quest.id.startsWith(CHAPTER_QUEST_PREFIXES.ch1)) return 'ch1';
   if (quest.id.startsWith(CHAPTER_QUEST_PREFIXES.ch2)) return 'ch2';
+  if (quest.id.startsWith(CHAPTER_QUEST_PREFIXES.ch3)) return 'ch3';
   return null;
 }
 
-/** True for main-chain chapter quests (`q.ch1.*` / `q.ch2.*`). */
+/** True for main-chain chapter quests (`q.ch1.*` / `q.ch2.*` / `q.ch3.*`). */
 export function isChapterQuest(quest: QuestDef): boolean {
   return questChapterId(quest) !== null;
 }

@@ -6,7 +6,7 @@ import { QUESTS, isChapterQuest, questChapterId } from '../content/quests';
 import type { TranslateFn } from '../content/locales';
 import { clearBanner, clearSubtitleAction, clearToast, useUi, type HudState } from '../app/store';
 import { useT } from '../app/i18n';
-import { BOSS_ART_IDS, bossArtUrl, classCrestUrl, skillArtUrl } from '../app/assets';
+import { BOSS_ART_IDS, bossArtSrc, classCrestUrl, skillArtUrl } from '../app/assets';
 import { activeQuestsForContext, questProgress } from '../game/sim/quests';
 import { DodgeIcon, PauseIcon, PotionIcon } from './icons';
 
@@ -236,7 +236,7 @@ export function Hud({
 
   return (
     <div
-      className="hud"
+      className={`hud${hud.boss ? ' hud--boss' : ''}`}
       data-scheme={hud.controlScheme}
       data-class={kit.id}
       style={{ '--class-accent': kit.color } as CSSProperties}
@@ -271,10 +271,10 @@ export function Hud({
                   ? t('hud.chapterCleared')
                   : t('hud.chapterWave', { wave: hud.chapterWave, total: Math.max(1, hud.chapterWavesTotal) })}
             </span>
-            <span className="wave-sep" aria-hidden="true">
-              ·
+            <span className="wave-meta wave-meta--kills">
+              <span aria-hidden="true">· </span>
+              {t('hud.slain', { n: hud.kills })}
             </span>
-            <span className="wave-meta">{t('hud.slain', { n: hud.kills })}</span>
           </div>
         ) : (
           <div className="panel-chip hud__wave">
@@ -346,7 +346,7 @@ export function Hud({
             {BOSS_ART_IDS.has(hud.boss.id) ? (
               <img
                 className="boss-bar__art"
-                src={bossArtUrl(hud.boss.phase, hud.boss.id)}
+                src={bossArtSrc(hud.boss.id, hud.boss.phase)}
                 alt=""
                 draggable={false}
                 onError={(e) => {

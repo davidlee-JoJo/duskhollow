@@ -30,6 +30,8 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
   const chapterCleared = isChapterCleared(chapter, 'ch1');
   const ch2Unlocked = isChapterUnlocked(chapter, 'ch2');
   const ch2Cleared = isChapterCleared(chapter, 'ch2');
+  const ch3Unlocked = isChapterUnlocked(chapter, 'ch3');
+  const ch3Cleared = isChapterCleared(chapter, 'ch3');
   const [activeNpc, setActiveNpc] = useState<HubNpcId | null>(null);
   const kit = classKit(classId);
 
@@ -67,6 +69,15 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
     sfx.play('portal');
     setActiveNpc(null);
     setZoneAction('ch2-a');
+  };
+
+  /** D-8: enter Chapter 3 (unlocked once Chapter 2 is cleared; starts at Cindervein Mines). */
+  const travelToChapter3 = () => {
+    if (!ch3Unlocked) return;
+    sfx.unlock();
+    sfx.play('portal');
+    setActiveNpc(null);
+    setZoneAction('ch3-a');
   };
 
   const maraBadge: 'offer' | 'report' | null =
@@ -212,6 +223,26 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
               </span>
             </span>
           </button>
+          <button
+            type="button"
+            className="btn btn--small hub__chapter-gate hub__chapter-gate--ch3"
+            disabled={!ch3Unlocked}
+            onClick={travelToChapter3}
+          >
+            <span aria-hidden="true">✦</span>
+            <span>
+              {t('hub.gate.ch3')}
+              <span className="hub__travel-sub">
+                {' '}
+                ·{' '}
+                {!ch3Unlocked
+                  ? t('hub.gate.ch3Locked')
+                  : ch3Cleared
+                    ? t('hub.gate.chapterCleared')
+                    : t('hub.gate.ch3Sub')}
+              </span>
+            </span>
+          </button>
         </div>
       </footer>
 
@@ -221,6 +252,7 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
         onTravel={travelToProving}
         onTravelChapter={travelToChapter}
         onTravelChapter2={travelToChapter2}
+        onTravelChapter3={travelToChapter3}
       />
     </section>
   );

@@ -208,6 +208,90 @@ export const ARENA_CH2_BOSS: ArenaDef = {
   chestPos: { x: 25.4, y: 21.0 },
 };
 
+// ---------------------------------------------------------------------------
+// D-8 — Chapter 3 arenas (same 32×26 grid so the A* navigation cache stays valid)
+// ---------------------------------------------------------------------------
+
+/** ch3-a 燼脈礦坑 Cindervein Mines: a beam-propped gallery with a central lantern and slag heaps. */
+export const ARENA_CH3_A: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'mine-beam-nw', kind: 'pillar', pos: { x: 9.0, y: 8.4 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'mine-beam-ne', kind: 'pillar', pos: { x: 23.0, y: 8.4 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'mine-beam-sw', kind: 'pillar', pos: { x: 9.0, y: 17.6 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'mine-beam-se', kind: 'pillar', pos: { x: 23.0, y: 17.6 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'mine-lantern-n', kind: 'brazier', pos: { x: 16.0, y: 5.2 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'mine-slag-w', kind: 'rubble', pos: { x: 12.4, y: 11.6 }, radius: 0.8, height: 0.55, footRadius: 0.8 },
+    { id: 'mine-slag-e', kind: 'rubble', pos: { x: 19.6, y: 11.6 }, radius: 0.8, height: 0.55, footRadius: 0.8 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 3.4 },
+    { x: 5.0, y: 6.5 },
+    { x: 27.0, y: 6.5 },
+    { x: 4.0, y: 13.0 },
+    { x: 28.0, y: 13.0 },
+    { x: 5.4, y: 21.6 },
+    { x: 26.6, y: 21.6 },
+    { x: 10.4, y: 4.8 },
+  ],
+  playerStart: { x: 16, y: 20.4 },
+  chestPos: { x: 16, y: 13.2 },
+};
+
+/** ch3-b 深爐工坊 Undermount Forge: brass-lined furnace columns with twin crucibles flanking the floor. */
+export const ARENA_CH3_B: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'forge-col-nw', kind: 'pillar', pos: { x: 10.2, y: 9.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'forge-col-ne', kind: 'pillar', pos: { x: 21.8, y: 9.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'forge-col-sw', kind: 'pillar', pos: { x: 10.2, y: 16.8 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'forge-col-se', kind: 'pillar', pos: { x: 21.8, y: 16.8 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'forge-brazier-nw', kind: 'brazier', pos: { x: 12.8, y: 5.2 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'forge-brazier-ne', kind: 'brazier', pos: { x: 19.2, y: 5.2 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'forge-crucible-w', kind: 'rubble', pos: { x: 5.8, y: 13.0 }, radius: 0.85, height: 0.65, footRadius: 0.85 },
+    { id: 'forge-crucible-e', kind: 'rubble', pos: { x: 26.2, y: 13.0 }, radius: 0.85, height: 0.65, footRadius: 0.85 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 3.8 },
+    { x: 5.0, y: 6.4 },
+    { x: 27.0, y: 6.4 },
+    { x: 3.8, y: 13.0 },
+    { x: 28.2, y: 13.0 },
+    { x: 5.8, y: 21.4 },
+    { x: 26.2, y: 21.4 },
+    { x: 16, y: 22.6 },
+  ],
+  playerStart: { x: 16, y: 20.4 },
+  chestPos: { x: 16, y: 13.0 },
+};
+
+/** ch3-boss 心爐王座 Heartforge Throne: the central dais with four forge braziers and twin anvils. */
+export const ARENA_CH3_BOSS: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'throne-brazier-nw', kind: 'brazier', pos: { x: 8.4, y: 8.4 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'throne-brazier-ne', kind: 'brazier', pos: { x: 23.6, y: 8.4 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'throne-brazier-sw', kind: 'brazier', pos: { x: 8.4, y: 18.8 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'throne-brazier-se', kind: 'brazier', pos: { x: 23.6, y: 18.8 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'throne-anvil-w', kind: 'rubble', pos: { x: 5.8, y: 13.2 }, radius: 0.85, height: 0.6, footRadius: 0.85 },
+    { id: 'throne-anvil-e', kind: 'rubble', pos: { x: 26.2, y: 13.2 }, radius: 0.85, height: 0.6, footRadius: 0.85 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 4.4 },
+    { x: 5.4, y: 8.6 },
+    { x: 26.6, y: 8.6 },
+    { x: 5.0, y: 17.6 },
+    { x: 27.0, y: 17.6 },
+    { x: 9.6, y: 22.6 },
+    { x: 22.4, y: 22.6 },
+  ],
+  playerStart: { x: 16, y: 20.4 },
+  chestPos: { x: 25.2, y: 21.2 },
+};
+
 /** Arena override for chapter zones; the proving ground and hub resolve to the classic ARENA. */
 export function arenaForZone(zone: string): ArenaDef {
   if (zone === 'ch1-a') return ARENA_CH1_A;
@@ -216,6 +300,9 @@ export function arenaForZone(zone: string): ArenaDef {
   if (zone === 'ch2-a') return ARENA_CH2_A;
   if (zone === 'ch2-b') return ARENA_CH2_B;
   if (zone === 'ch2-boss') return ARENA_CH2_BOSS;
+  if (zone === 'ch3-a') return ARENA_CH3_A;
+  if (zone === 'ch3-b') return ARENA_CH3_B;
+  if (zone === 'ch3-boss') return ARENA_CH3_BOSS;
   return ARENA;
 }
 

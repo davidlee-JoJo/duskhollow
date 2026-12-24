@@ -139,6 +139,13 @@ describe('D-6 — music / ambience routing', () => {
     expect(musicSceneFor({ phase: 'playing', zoneId: 'ch2-boss', bossPhase: 3, victoryOpen: false })).toBe('ch2-boss-p3');
     expect(musicSceneFor({ phase: 'playing', zoneId: 'ch2-boss', bossPhase: null, victoryOpen: true })).toBe('victory');
     expect(musicSceneFor({ phase: 'playing', zoneId: 'ch2-a', bossPhase: null, victoryOpen: true })).toBe('victory');
+    // D-8: Chapter 3 routes to its own scenes (reusing delivered tracks until dedicated music arrives).
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'ch3-a', bossPhase: null, victoryOpen: false })).toBe('ch3-a');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'ch3-b', bossPhase: null, victoryOpen: false })).toBe('ch3-b');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'ch3-boss', bossPhase: 1, victoryOpen: false })).toBe('ch3-boss');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'ch3-boss', bossPhase: 2, victoryOpen: false })).toBe('ch3-boss');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'ch3-boss', bossPhase: 3, victoryOpen: false })).toBe('ch3-boss-p3');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'ch3-boss', bossPhase: null, victoryOpen: true })).toBe('victory');
 
     // Every scene resolves to a defined music track (and ambient loop where one is routed).
     for (const scene of Object.keys(MUSIC_SCENES) as MusicScene[]) {
@@ -157,6 +164,13 @@ describe('D-6 — music / ambience routing', () => {
     expect(MUSIC_SCENES['ch2-boss'].music).toBe('music_boss_bellwarden');
     expect(MUSIC_SCENES['ch2-boss'].ambient).toBeNull();
     expect(MUSIC_SCENES['ch2-boss-p3'].music).toBe('music_ch1_boss_p3');
+    expect(MUSIC_SCENES['ch3-a'].music).toBe('music_ch1_explore');
+    expect(MUSIC_SCENES['ch3-a'].ambient).toBe('amb_ch1_wind');
+    expect(MUSIC_SCENES['ch3-b'].music).toBe('music_ch1_chapel');
+    expect(MUSIC_SCENES['ch3-b'].ambient).toBe('amb_ch1_chapel');
+    expect(MUSIC_SCENES['ch3-boss'].music).toBe('music_boss_bellwarden');
+    expect(MUSIC_SCENES['ch3-boss'].ambient).toBeNull();
+    expect(MUSIC_SCENES['ch3-boss-p3'].music).toBe('music_ch1_boss_p3');
   });
 });
 

@@ -3,17 +3,28 @@ import type { Vec2 } from '../game/sim/math';
 import type { BossAttackKind, BossHazardKind, BossId, EnemyKind } from '../game/sim/types';
 
 // ---------------------------------------------------------------------------
-// D-5 / D-7 — Campaign chapters (data only):
+// D-5 / D-7 / D-8 — Campaign chapters (data only):
 //   Chapter 1: Weeping Pines → Sunken Bell Chapel → The Bellwarden
 //   Chapter 2: Misttide Marsh → The Drowned Archive → The Tidebound Curator
+//   Chapter 3: Cindervein Mines → Undermount Forge → The Molten Regent
 // Zones, encounters, boss tuning and clear rewards are all defined here so the
 // simulation / UI stay data-driven.
 // ---------------------------------------------------------------------------
 
-export const CHAPTER_IDS = ['ch1', 'ch2'] as const;
+export const CHAPTER_IDS = ['ch1', 'ch2', 'ch3'] as const;
 export type ChapterId = (typeof CHAPTER_IDS)[number];
 
-export const CHAPTER_ZONE_IDS = ['ch1-a', 'ch1-b', 'ch1-boss', 'ch2-a', 'ch2-b', 'ch2-boss'] as const;
+export const CHAPTER_ZONE_IDS = [
+  'ch1-a',
+  'ch1-b',
+  'ch1-boss',
+  'ch2-a',
+  'ch2-b',
+  'ch2-boss',
+  'ch3-a',
+  'ch3-b',
+  'ch3-boss',
+] as const;
 export type ChapterZoneId = (typeof CHAPTER_ZONE_IDS)[number];
 
 export interface ChapterZoneDef {
@@ -101,6 +112,40 @@ export const CHAPTER_ZONES: Record<ChapterZoneId, ChapterZoneDef> = {
     shade: 0.28,
     tint: null,
   },
+  'ch3-a': {
+    id: 'ch3-a',
+    chapter: 'ch3',
+    nameKey: 'zone.ch3-a.name',
+    subKey: 'zone.ch3-a.sub',
+    objectiveKey: 'zone.ch3-a.objective',
+    // MAP_CH3_A PASS: dark mine galleries with a rail track crossing the centre; light shade keeps it readable.
+    mapId: 'ch3-a',
+    shade: 0.32,
+    tint: null,
+  },
+  'ch3-b': {
+    id: 'ch3-b',
+    chapter: 'ch3',
+    nameKey: 'zone.ch3-b.name',
+    subKey: 'zone.ch3-b.sub',
+    objectiveKey: 'zone.ch3-b.objective',
+    // MAP_CH3_B PASS: the most readable symmetric forge plate; a gentle warm shade preserves the lava rim.
+    mapId: 'ch3-b',
+    shade: 0.3,
+    tint: null,
+  },
+  'ch3-boss': {
+    id: 'ch3-boss',
+    chapter: 'ch3',
+    nameKey: 'zone.ch3-boss.name',
+    subKey: 'zone.ch3-boss.sub',
+    objectiveKey: 'zone.ch3-boss.objective',
+    // MAP_CH3_BOSS PASS: round throne dais with the Heartforge boiler at the upper right; slightly warm dark shade.
+    mapId: 'ch3-boss',
+    shade: 0.3,
+    tint: null,
+    shadeColor: 0x120a08,
+  },
 };
 
 export const CHAPTER_ZONE_ORDER: readonly ChapterZoneId[] = CHAPTER_ZONE_IDS;
@@ -153,6 +198,18 @@ export const CHAPTER_ENCOUNTERS: Record<ChapterZoneId, readonly EncounterWave[]>
     { enemies: [{ kind: 'archivist', count: 2 }, { kind: 'drowned', count: 4 }, { kind: 'shrike', count: 2 }] },
   ],
   'ch2-boss': [{ enemies: [{ kind: 'curator', count: 1 }] }],
+  // D-8 Chapter 3: Cindervein Mines → Undermount Forge → Heartforge Throne
+  'ch3-a': [
+    { enemies: [{ kind: 'slaghusk', count: 4 }, { kind: 'shrike', count: 2 }] },
+    { enemies: [{ kind: 'slaghusk', count: 3 }, { kind: 'briarhound', count: 3 }, { kind: 'furnaceKnight', count: 1 }] },
+    { enemies: [{ kind: 'slaghusk', count: 4 }, { kind: 'furnaceKnight', count: 2 }, { kind: 'shrike', count: 2 }] },
+  ],
+  'ch3-b': [
+    { enemies: [{ kind: 'furnaceKnight', count: 1 }, { kind: 'slaghusk', count: 4 }] },
+    { enemies: [{ kind: 'furnaceKnight', count: 2 }, { kind: 'slaghusk', count: 4 }, { kind: 'shrike', count: 2 }] },
+    { enemies: [{ kind: 'furnaceKnight', count: 3 }, { kind: 'slaghusk', count: 4 }, { kind: 'briarhound', count: 2 }] },
+  ],
+  'ch3-boss': [{ enemies: [{ kind: 'regent', count: 1 }] }],
 };
 
 /** How long to wait between waves inside a chapter zone. */
@@ -177,7 +234,7 @@ export interface BossAttackDef {
 }
 
 export interface BossHazardDef {
-  /** Zone kind emitted for the fixed-point arena hazard (`toll` = bell sigils, `tide` = tide pools). */
+  /** Zone kind emitted for the fixed-point arena hazard (`toll` = bell sigils, `tide` = tide pools, `forge` = forge vents). */
   kind: BossHazardKind;
   radius: number;
   damage: number;
@@ -319,19 +376,70 @@ export const CURATOR: BossDef = {
   },
 };
 
+/** Chapter 3 boss: the Molten Regent of the Heartforge Throne. */
+export const REGENT: BossDef = {
+  id: 'regent',
+  kind: 'regent',
+  chapterId: 'ch3',
+  nameKey: 'boss.regent.name',
+  titleKey: 'boss.regent.title',
+  spawnPos: { x: 16, y: 8.6 },
+  phaseThresholds: [0.66, 0.33],
+  speed: [1.65, 2.0, 2.45],
+  attackCooldown: [2.35, 1.8, 1.4],
+  phaseShift: 1.1,
+  slam: { kind: 'slam', triggerRange: 7.6, radius: 2.5, windup: 1.0, damage: 28, recover: 0.72, knockback: 1.3 },
+  volley: {
+    kind: 'volley',
+    triggerRange: 8.6,
+    radius: 1.95,
+    count: 5,
+    spread: 1.7,
+    windup: 1.08,
+    damage: 21,
+    recover: 0.82,
+    knockback: 0.9,
+  },
+  nova: { kind: 'nova', triggerRange: 4.3, radius: 4.3, windup: 1.3, damage: 30, recover: 0.95, knockback: 1.65 },
+  hazards: {
+    kind: 'forge',
+    radius: 1.75,
+    damage: 14,
+    warn: 0.95,
+    interval: [0, 5.0, 3.8],
+    points: [
+      { x: 9.4, y: 10.6 },
+      { x: 22.6, y: 10.6 },
+      { x: 16.0, y: 15.4 },
+      { x: 10.6, y: 19.0 },
+      { x: 21.4, y: 19.0 },
+    ],
+  },
+  p3Adds: [{ kind: 'slaghusk', count: 2 }],
+  subtitleKeys: {
+    slam: 'subtitle.regent.slam',
+    volley: 'subtitle.regent.volley',
+    nova: 'subtitle.regent.nova',
+    hazard: 'subtitle.regent.forge',
+    phase2: 'subtitle.regent.phase2',
+    phase3: 'subtitle.regent.phase3',
+  },
+};
+
 export const BOSSES: Record<BossId, BossDef> = {
   bellwarden: BELLWARDEN,
   curator: CURATOR,
+  regent: REGENT,
 };
 
 /** True for enemy kinds that run the scripted boss state machine. */
 export function isBossEnemyKind(kind: string): kind is EnemyKind {
-  return kind === 'bellwarden' || kind === 'curator';
+  return kind === 'bellwarden' || kind === 'curator' || kind === 'regent';
 }
 
 /** True for the boss arena zones (they spawn their chapter boss instead of a wave table). */
-export function isBossZone(zone: string): zone is 'ch1-boss' | 'ch2-boss' {
-  return zone === 'ch1-boss' || zone === 'ch2-boss';
+export function isBossZone(zone: string): zone is 'ch1-boss' | 'ch2-boss' | 'ch3-boss' {
+  return zone === 'ch1-boss' || zone === 'ch2-boss' || zone === 'ch3-boss';
 }
 
 /** Chapter that owns a zone (null for hub / proving ground / unknown ids). */
@@ -343,6 +451,7 @@ export function chapterIdOfZone(zone: string): ChapterId | null {
 export function bossDefForZone(zone: string): BossDef | null {
   if (zone === 'ch1-boss') return BELLWARDEN;
   if (zone === 'ch2-boss') return CURATOR;
+  if (zone === 'ch3-boss') return REGENT;
   return null;
 }
 
@@ -350,6 +459,7 @@ export function bossDefForZone(zone: string): BossDef | null {
 export function bossDefForEnemyKind(kind: string): BossDef | null {
   if (kind === 'bellwarden') return BELLWARDEN;
   if (kind === 'curator') return CURATOR;
+  if (kind === 'regent') return REGENT;
   return null;
 }
 
@@ -371,6 +481,7 @@ export interface ChapterRewardDef {
 export const CHAPTER_REWARDS: Record<ChapterId, ChapterRewardDef> = {
   ch1: { gold: 150, xp: 260, emberDust: 6, shard: 2, itemIlvl: 8, convertedGold: 100 },
   ch2: { gold: 240, xp: 420, emberDust: 9, shard: 4, itemIlvl: 12, convertedGold: 160 },
+  ch3: { gold: 360, xp: 640, emberDust: 12, shard: 6, itemIlvl: 16, convertedGold: 220 },
 };
 
 /** Chapter 1 clear settlement rewards (kept as a named export for D-5 callers/tests). */
@@ -435,5 +546,22 @@ export const CHAPTER_DEFS: Record<ChapterId, ChapterDef> = {
     codexStory: ['saltmere', 'tideindex'],
     requires: 'ch1',
     gateKeys: { label: 'hub.gate.ch2', sub: 'hub.gate.ch2Sub' },
+  },
+  ch3: {
+    id: 'ch3',
+    order: 2,
+    zones: ['ch3-a', 'ch3-b', 'ch3-boss'],
+    boss: REGENT,
+    reward: CHAPTER_REWARDS.ch3,
+    clearCopy: {
+      eyebrowKey: 'chapter.ch3.clear.eyebrow',
+      titleKey: 'chapter.ch3.clear.title',
+      subKey: 'chapter.ch3.clear.sub',
+      storyKey: 'chapter.ch3.clear.story',
+    },
+    bannerKey: 'banner.ch3Complete',
+    codexStory: ['embergate', 'heartforge'],
+    requires: 'ch2',
+    gateKeys: { label: 'hub.gate.ch3', sub: 'hub.gate.ch3Sub' },
   },
 };

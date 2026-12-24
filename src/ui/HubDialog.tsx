@@ -110,12 +110,14 @@ export function HubDialog({
   onTravel,
   onTravelChapter,
   onTravelChapter2,
+  onTravelChapter3,
 }: {
   npc: HubNpcId | null;
   onClose: () => void;
   onTravel: () => void;
   onTravelChapter: () => void;
   onTravelChapter2: () => void;
+  onTravelChapter3: () => void;
 }) {
   const def = npc ? hubNpcById(npc) : null;
   return (
@@ -128,6 +130,7 @@ export function HubDialog({
           onTravel={onTravel}
           onTravelChapter={onTravelChapter}
           onTravelChapter2={onTravelChapter2}
+          onTravelChapter3={onTravelChapter3}
         />
       ) : null}
     </Modal>
@@ -140,12 +143,14 @@ function DialogBody({
   onTravel,
   onTravelChapter,
   onTravelChapter2,
+  onTravelChapter3,
 }: {
   def: HubNpcDef;
   onClose: () => void;
   onTravel: () => void;
   onTravelChapter: () => void;
   onTravelChapter2: () => void;
+  onTravelChapter3: () => void;
 }) {
   const t = useT();
   const [announce, setAnnounce] = useState('');
@@ -184,6 +189,7 @@ function DialogBody({
             onTravel={onTravel}
             onTravelChapter={onTravelChapter}
             onTravelChapter2={onTravelChapter2}
+            onTravelChapter3={onTravelChapter3}
           />
         ) : null}
       </div>
@@ -858,7 +864,13 @@ function ElowenService({
   onTravel,
   onTravelChapter,
   onTravelChapter2,
-}: ServiceProps & { onTravel: () => void; onTravelChapter: () => void; onTravelChapter2: () => void }) {
+  onTravelChapter3,
+}: ServiceProps & {
+  onTravel: () => void;
+  onTravelChapter: () => void;
+  onTravelChapter2: () => void;
+  onTravelChapter3: () => void;
+}) {
   const build = useUi((s) => s.build);
   const profile = useUi((s) => s.profile);
   const hub = useUi((s) => s.hub);
@@ -869,6 +881,8 @@ function ElowenService({
   const canRespec = hasRespecTarget(build);
   const ch2Unlocked = isChapterUnlocked(chapter, 'ch2');
   const ch2Cleared = isChapterCleared(chapter, 'ch2');
+  const ch3Unlocked = isChapterUnlocked(chapter, 'ch3');
+  const ch3Cleared = isChapterCleared(chapter, 'ch3');
 
   const handleHeal = () => {
     getGameBridge()?.restAtHub();
@@ -903,6 +917,12 @@ function ElowenService({
     if (!ch2Unlocked) return;
     sfx.play('portal');
     onTravelChapter2();
+  };
+
+  const handleTravelChapter3 = () => {
+    if (!ch3Unlocked) return;
+    sfx.play('portal');
+    onTravelChapter3();
   };
 
   const respecDisabled = !canRespec || profile.gold < nextCost;
@@ -958,6 +978,14 @@ function ElowenService({
               {!ch2Unlocked
                 ? ` · ${t('hub.gate.ch2Locked')}`
                 : ch2Cleared
+                  ? ` · ${t('hub.gate.chapterCleared')}`
+                  : ''}
+            </button>
+            <button type="button" className="btn" disabled={!ch3Unlocked} onClick={handleTravelChapter3}>
+              ✦ {t('hub.elowen.travelChapter3')}
+              {!ch3Unlocked
+                ? ` · ${t('hub.gate.ch3Locked')}`
+                : ch3Cleared
                   ? ` · ${t('hub.gate.chapterCleared')}`
                   : ''}
             </button>

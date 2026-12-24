@@ -589,6 +589,18 @@ if ($args -contains '--sprites') {
   Export-SpriteSheet -Src (Join-Path $incoming 'SPR_KNIGHT.png') -Key 'knight'
   Export-SpriteSheet -Src (Join-Path $incoming 'SPR_BRIARHOUND.png') -Key 'briarhound'
   Export-SpriteSheet -Src (Join-Path $incoming 'SPR_SHRIKE.png') -Key 'shrike'
+  # D-7 / D-8: optional four-direction sheets for Chapter 2 & 3 enemies (skipped until delivered).
+  $optSprites = @(
+    @{ src = 'SPR_DROWNED.png'; key = 'drowned' },
+    @{ src = 'SPR_ARCHIVIST.png'; key = 'archivist' },
+    @{ src = 'SPR_SLAGHUSK.png'; key = 'slaghusk' },
+    @{ src = 'SPR_FURNACE_KNIGHT.png'; key = 'furnaceKnight' }
+  )
+  foreach ($s in $optSprites) {
+    $srcPath = Join-Path $incoming $s.src
+    if (Test-Path $srcPath) { Export-SpriteSheet -Src $srcPath -Key $s.key }
+    else { Write-Output ('  SKIP (not delivered): ' + $s.src) }
+  }
 }
 
 if ($args -contains '--npc') {
@@ -604,6 +616,24 @@ if ($args -contains '--boss') {
   Write-Output ('  raw B1_BELLWARDEN: ' + [IncomingArt]::CutGreyFigure((Join-Path $raw 'B1_BELLWARDEN.png'), (Join-Path $boss 'bellwarden-p1.png'), 640, 0.05))
   Write-Output ('  P2: ' + [IncomingArt]::CutGreyFigure((Join-Path $incoming 'B1_BELLWARDEN_P2.png'), (Join-Path $boss 'bellwarden-p2.png'), 640, 0.05))
   Write-Output ('  P3: ' + [IncomingArt]::CutGreyFigure((Join-Path $incoming 'B1_BELLWARDEN_P3.png'), (Join-Path $boss 'bellwarden-p3.png'), 640, 0.05))
+  # D-7 / D-8: Chapter 2 & 3 boss portraits. P1 comes from art/raw (already delivered);
+  # P2 / P3 are optional incoming files — processed automatically once delivered.
+  Write-Output ('  raw B2_TIDEBOUND_CURATOR: ' + [IncomingArt]::CutGreyFigure((Join-Path $raw 'B2_TIDEBOUND_CURATOR.png'), (Join-Path $boss 'curator-p1.png'), 640, 0.05))
+  Write-Output ('  raw B3_MOLTEN_REGENT: ' + [IncomingArt]::CutGreyFigure((Join-Path $raw 'B3_MOLTEN_REGENT.png'), (Join-Path $boss 'regent-p1.png'), 640, 0.05))
+  $optBoss = @(
+    @{ src = 'B2_CURATOR_P2.png'; out = 'curator-p2.png' },
+    @{ src = 'B2_CURATOR_P3.png'; out = 'curator-p3.png' },
+    @{ src = 'B3_REGENT_P2.png'; out = 'regent-p2.png' },
+    @{ src = 'B3_REGENT_P3.png'; out = 'regent-p3.png' }
+  )
+  foreach ($b in $optBoss) {
+    $srcPath = Join-Path $incoming $b.src
+    if (Test-Path $srcPath) {
+      Write-Output ('  ' + $b.src + ': ' + [IncomingArt]::CutGreyFigure($srcPath, (Join-Path $boss $b.out), 640, 0.05))
+    } else {
+      Write-Output ('  SKIP (not delivered): ' + $b.src)
+    }
+  }
 }
 
 if ($args -contains '--icons') {

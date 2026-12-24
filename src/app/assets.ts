@@ -59,15 +59,35 @@ export function npcArtUrl(id: 'mara' | 'orrin' | 'oldPell' | 'elowen'): string {
 }
 
 /**
- * Boss ids that have delivered phase portraits (`art/boss/<boss>-p1..p3.png`).
- * Chapter 2+ bosses reuse existing atlases as placeholders until dedicated art arrives, so the UI
- * checks this set before rendering an <img> and falls back to a glyph otherwise.
+ * Highest delivered portrait phase per boss (`art/boss/<boss>-p1..p{max}.png`).
+ * Bellwarden has P1–P3; the Curator and the Molten Regent currently have P1 only (from art/raw
+ * `B2_TIDEBOUND_CURATOR` / `B3_MOLTEN_REGENT`), so phases 2–3 reuse the P1 portrait until the
+ * P2/P3 variants are delivered (bump the max phase here afterwards). Bosses not listed at all
+ * fall back to atlas placeholders + a glyph (sigil) in the UI.
  */
-export const BOSS_ART_IDS: ReadonlySet<string> = new Set(['bellwarden']);
+export const BOSS_ART_MAX_PHASE: Record<string, 1 | 2 | 3> = {
+  bellwarden: 3,
+  curator: 1,
+  regent: 1,
+};
 
-/** Boss portrait for phase 1–3 (defaults to the Bellwarden; see BOSS_ART_IDS for available art). */
+/** Boss ids that have at least one delivered phase portrait. */
+export const BOSS_ART_IDS: ReadonlySet<string> = new Set(Object.keys(BOSS_ART_MAX_PHASE));
+
+/** Clamp a requested phase to the highest delivered portrait phase for that boss. */
+export function bossArtPhase(boss: string, phase: 1 | 2 | 3): 1 | 2 | 3 {
+  const max = BOSS_ART_MAX_PHASE[boss] ?? 1;
+  return Math.min(phase, max) as 1 | 2 | 3;
+}
+
+/** Boss portrait path (defaults to the Bellwarden; see BOSS_ART_IDS for available art). */
 export function bossArtUrl(phase: 1 | 2 | 3, boss: string = 'bellwarden'): string {
   return assetUrl(`art/boss/${boss}-p${phase}.png`);
+}
+
+/** URL of the best available portrait for a boss at a given phase (P1 fallback for 1-phase bosses). */
+export function bossArtSrc(boss: string, phase: 1 | 2 | 3): string {
+  return bossArtUrl(bossArtPhase(boss, phase), boss);
 }
 
 /** Playable map plate (art/incoming MAP_CH*_*.png → 1920×1080 JPEG). */

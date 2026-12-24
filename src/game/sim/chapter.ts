@@ -14,7 +14,7 @@ import { generateItem, type ItemInstance } from './items';
 import { Rng } from './math';
 
 // ---------------------------------------------------------------------------
-// D-5 / D-7 — Chapter progress state (persisted additively inside SaveData v4)
+// D-5 / D-7 / D-8 — Chapter progress state (persisted additively inside SaveData v4)
 // ---------------------------------------------------------------------------
 
 export interface ChapterState {
@@ -26,10 +26,14 @@ export interface ChapterState {
   ch2Cleared: boolean;
   /** Number of Chapter 2 clears (drives replay rewards). */
   ch2Clears: number;
+  /** True once the Molten Regent has been defeated at least once. */
+  ch3Cleared: boolean;
+  /** Number of Chapter 3 clears (drives replay rewards). */
+  ch3Clears: number;
 }
 
 export function createDefaultChapterState(): ChapterState {
-  return { ch1Cleared: false, ch1Clears: 0, ch2Cleared: false, ch2Clears: 0 };
+  return { ch1Cleared: false, ch1Clears: 0, ch2Cleared: false, ch2Clears: 0, ch3Cleared: false, ch3Clears: 0 };
 }
 
 function normalizeChapterEntry(cleared: unknown, clears: unknown): { cleared: boolean; clears: number } {
@@ -43,21 +47,26 @@ export function normalizeChapterState(raw: unknown): ChapterState {
   const obj = raw as Record<string, unknown>;
   const ch1 = normalizeChapterEntry(obj.ch1Cleared, obj.ch1Clears);
   const ch2 = normalizeChapterEntry(obj.ch2Cleared, obj.ch2Clears);
+  const ch3 = normalizeChapterEntry(obj.ch3Cleared, obj.ch3Clears);
   return {
     ch1Cleared: ch1.cleared,
     ch1Clears: ch1.clears,
     ch2Cleared: ch2.cleared,
     ch2Clears: ch2.clears,
+    ch3Cleared: ch3.cleared,
+    ch3Clears: ch3.clears,
   };
 }
 
 /** True when a chapter has been cleared at least once (reads the per-chapter flags). */
 export function isChapterCleared(chapter: ChapterState, chapterId: ChapterId): boolean {
+  if (chapterId === 'ch3') return chapter.ch3Cleared;
   return chapterId === 'ch2' ? chapter.ch2Cleared : chapter.ch1Cleared;
 }
 
-/** Clears recorded for a chapter (reads `ch1Clears` / `ch2Clears`). */
+/** Clears recorded for a chapter (reads `ch1Clears` / `ch2Clears` / `ch3Clears`). */
 export function chapterClearCount(chapter: ChapterState, chapterId: ChapterId): number {
+  if (chapterId === 'ch3') return chapter.ch3Clears;
   return chapterId === 'ch2' ? chapter.ch2Clears : chapter.ch1Clears;
 }
 
@@ -79,13 +88,13 @@ export function nextChapterZone(zone: string): ChapterZoneId | null {
   return idx >= 0 && idx < zones.length - 1 ? (zones[idx + 1] as ChapterZoneId) : null;
 }
 
-/** Chapter following the given one (ch1 → ch2, ch2 → null). */
+/** Chapter following the given one (ch1 → ch2 → ch3 → null). */
 export function nextChapterId(chapter: ChapterId): ChapterId | null {
   const idx = CHAPTER_IDS.indexOf(chapter);
   return idx >= 0 && idx < CHAPTER_IDS.length - 1 ? (CHAPTER_IDS[idx + 1] as ChapterId) : null;
 }
 
-/** First zone of the chapter that follows the given boss zone (ch1-boss → ch2-a, ch2-boss → null). */
+/** First zone of the chapter that follows the given boss zone (ch1-boss → ch2-a, ch2-boss → ch3-a, ch3-boss → null). */
 export function nextChapterStart(zone: string): ChapterZoneId | null {
   if (!isBossZone(zone)) return null;
   const chapter = chapterIdOfZone(zone);
@@ -133,7 +142,7 @@ export function chapterRewardSeed(characterSeed: number, clears: number, salt = 
   return h >>> 0;
 }
 
-const CHAPTER_REWARD_SALT: Record<ChapterId, number> = { ch1: 0, ch2: 0x7a1d5b3 };
+const CHAPTER_REWARD_SALT: Record<ChapterId, number> = { ch1: 0, ch2: 0x7a1d5b3, ch3: 0x3f9a1c7 };
 
 /** Apply a chapter clear (default Chapter 1): gold, XP, materials and one guaranteed item. */
 export function grantChapterClear(
@@ -179,9 +188,11 @@ export function grantChapterClear(
     inventory: inventory ?? profile.inventory,
   };
   const nextChapter: ChapterState =
-    chapterId === 'ch2'
-      ? { ...chapter, ch2Cleared: true, ch2Clears: prevClears + 1 }
-      : { ...chapter, ch1Cleared: true, ch1Clears: prevClears + 1 };
+    chapterId === 'ch3'
+      ? { ...chapter, ch3Cleared: true, ch3Clears: prevClears + 1 }
+      : chapterId === 'ch2'
+        ? { ...chapter, ch2Cleared: true, ch2Clears: prevClears + 1 }
+        : { ...chapter, ch1Cleared: true, ch1Clears: prevClears + 1 };
 
   return {
     chapterId,

@@ -892,9 +892,9 @@ function drawKnight(g: G, sx: number, sy: number, e: EnemyState, time: number): 
   }
 }
 
-/** Dispatch an enemy actor draw (vector fallback when an atlas is missing; Chapter 2 kinds borrow forms). */
+/** Dispatch an enemy actor draw (vector fallback when an atlas is missing; Chapter 2–3 kinds borrow forms). */
 export function drawEnemy(g: G, sx: number, sy: number, e: EnemyState, time: number): void {
-  if (e.kind === 'thrall' || e.kind === 'drowned') drawThrall(g, sx, sy, e, time);
+  if (e.kind === 'thrall' || e.kind === 'drowned' || e.kind === 'slaghusk') drawThrall(g, sx, sy, e, time);
   else drawKnight(g, sx, sy, e, time);
 }
 

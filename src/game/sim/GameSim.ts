@@ -123,6 +123,8 @@ function enemyAttackSpec(attack: EnemyAttackKind): EnemyAttackSpec {
   if (attack === 'shrikeCry') return ENEMIES.shrike.cry;
   if (attack === 'drownedSlash') return ENEMIES.drowned.slash;
   if (attack === 'archivistSlam') return ENEMIES.archivist.slam;
+  if (attack === 'slagSlash') return ENEMIES.slaghusk.slash;
+  if (attack === 'anvilSlam') return ENEMIES.furnaceKnight.slam;
   if (attack === 'bellSlam') return ENEMIES.bellwarden.slam;
   // Boss volley / nova / toll zones are resolved by the BossRuntime; these specs only feed recover timings.
   if (attack === 'bellVolley') {
@@ -160,7 +162,7 @@ function enemyAttackSpec(attack: EnemyAttackKind): EnemyAttackSpec {
 
 /** Enemy attacks that resolve as a ground circle (telegraphed at the hero's position) instead of a cone. */
 function isCircleAttack(attack: EnemyAttackKind): boolean {
-  return attack === 'knightSlam' || attack === 'archivistSlam';
+  return attack === 'knightSlam' || attack === 'archivistSlam' || attack === 'anvilSlam';
 }
 
 interface ClassicState {
@@ -2218,6 +2220,11 @@ export class GameSim {
           this.beginEnemyAttack(e, 'drownedSlash');
           return;
         }
+      } else if (e.kind === 'slaghusk') {
+        if (d <= ENEMIES.slaghusk.slash.triggerRange) {
+          this.beginEnemyAttack(e, 'slagSlash');
+          return;
+        }
       } else if (e.kind === 'briarhound') {
         if (d <= ENEMIES.briarhound.bite.triggerRange) {
           this.beginEnemyAttack(e, 'briarSlash');
@@ -2231,6 +2238,11 @@ export class GameSim {
       } else if (e.kind === 'archivist') {
         if (d <= ENEMIES.archivist.slam.triggerRange) {
           this.beginEnemyAttack(e, 'archivistSlam');
+          return;
+        }
+      } else if (e.kind === 'furnaceKnight') {
+        if (d <= ENEMIES.furnaceKnight.slam.triggerRange) {
+          this.beginEnemyAttack(e, 'anvilSlam');
           return;
         }
       } else {
@@ -3898,7 +3910,7 @@ export class GameSim {
   }
 
   private dropLootFor(enemy: EnemyState): void {
-    const isKnight = enemy.kind === 'knight' || enemy.kind === 'archivist';
+    const isKnight = enemy.kind === 'knight' || enemy.kind === 'archivist' || enemy.kind === 'furnaceKnight';
     const rewardMult = this.difficulty.rewardMult;
     this.emit({ type: 'xp-gain', amount: Math.round(enemyXp(enemy.kind, this.wave) * rewardMult), pos: { ...enemy.pos } });
     const waveScale = 1 + 0.06 * Math.max(0, this.wave - 1);

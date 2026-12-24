@@ -93,7 +93,19 @@ function killEnemy(sim: GameSim, enemy: EnemyState): SimEvent[] {
 
 describe('D-7 — Chapter 2 zones, arenas & save compatibility', () => {
   it('extends ZoneId with the three Chapter 2 zones and maps each to its own arena', () => {
-    expect(ZONE_IDS).toEqual(['hub', 'proving', 'ch1-a', 'ch1-b', 'ch1-boss', 'ch2-a', 'ch2-b', 'ch2-boss']);
+    expect(ZONE_IDS).toEqual([
+      'hub',
+      'proving',
+      'ch1-a',
+      'ch1-b',
+      'ch1-boss',
+      'ch2-a',
+      'ch2-b',
+      'ch2-boss',
+      'ch3-a',
+      'ch3-b',
+      'ch3-boss',
+    ]);
     for (const zone of ['ch2-a', 'ch2-b', 'ch2-boss'] as const) {
       expect(normalizeZoneId(zone)).toBe(zone);
       expect(isChapterZoneId(zone)).toBe(true);
@@ -117,17 +129,29 @@ describe('D-7 — Chapter 2 zones, arenas & save compatibility', () => {
   });
 
   it('chains Chapter 2 zones a → b → boss and exposes cross-chapter transitions', () => {
-    expect(CHAPTER_ZONE_IDS).toEqual(['ch1-a', 'ch1-b', 'ch1-boss', 'ch2-a', 'ch2-b', 'ch2-boss']);
+    expect(CHAPTER_ZONE_IDS).toEqual([
+      'ch1-a',
+      'ch1-b',
+      'ch1-boss',
+      'ch2-a',
+      'ch2-b',
+      'ch2-boss',
+      'ch3-a',
+      'ch3-b',
+      'ch3-boss',
+    ]);
     expect(nextChapterZone('ch2-a')).toBe('ch2-b');
     expect(nextChapterZone('ch2-b')).toBe('ch2-boss');
     expect(nextChapterZone('ch2-boss')).toBeNull();
     expect(nextChapterZone('ch1-boss')).toBeNull();
     expect(nextChapterZone('proving')).toBeNull();
     expect(nextChapterId('ch1')).toBe('ch2');
-    expect(nextChapterId('ch2')).toBeNull();
-    // Clearing the Chapter 1 boss points at the Chapter 2 start; the final chapter has no successor.
+    expect(nextChapterId('ch2')).toBe('ch3');
+    expect(nextChapterId('ch3')).toBeNull();
+    // Clearing a boss zone points at the next chapter's start; the final chapter has no successor.
     expect(nextChapterStart('ch1-boss')).toBe('ch2-a');
-    expect(nextChapterStart('ch2-boss')).toBeNull();
+    expect(nextChapterStart('ch2-boss')).toBe('ch3-a');
+    expect(nextChapterStart('ch3-boss')).toBeNull();
     expect(nextChapterStart('ch1-a')).toBeNull();
     expect(chapterZoneIndex('ch2-a')).toBe(0);
     expect(chapterZoneIndex('ch2-boss')).toBe(2);
@@ -159,16 +183,23 @@ describe('D-7 — Chapter 2 zones, arenas & save compatibility', () => {
   });
 
   it('tracks per-chapter clear state additively inside v4 saves', () => {
-    const fresh = { ch1Cleared: false, ch1Clears: 0, ch2Cleared: false, ch2Clears: 0 };
-    expect(createDefaultChapterState()).toEqual(fresh);
+    const fresh = createDefaultChapterState();
+    expect(fresh).toEqual({
+      ch1Cleared: false,
+      ch1Clears: 0,
+      ch2Cleared: false,
+      ch2Clears: 0,
+      ch3Cleared: false,
+      ch3Clears: 0,
+    });
     expect(normalizeChapterState(null)).toEqual(fresh);
     expect(normalizeChapterState('bad')).toEqual(fresh);
 
-    // D-5 saves only have ch1 fields: ch2 defaults to uncleared, still version 4.
+    // D-5 saves only have ch1 fields: ch2 / ch3 default to uncleared, still version 4.
     const legacyBase = makeSaveData({ zoneId: 'ch1-b', hub: createDefaultHubState() });
     const legacy = migrateSave({ ...legacyBase, chapter: { ch1Cleared: true, ch1Clears: 2 } });
     expect(legacy?.version).toBe(SAVE_VERSION);
-    expect(legacy?.chapter).toEqual({ ch1Cleared: true, ch1Clears: 2, ch2Cleared: false, ch2Clears: 0 });
+    expect(legacy?.chapter).toEqual({ ...fresh, ch1Cleared: true, ch1Clears: 2 });
     expect(legacy?.zoneId).toBe('ch1-b');
     const rawLegacy = JSON.parse(serializeSave(legacyBase)) as Record<string, unknown>;
     delete rawLegacy.chapter;
@@ -178,26 +209,24 @@ describe('D-7 — Chapter 2 zones, arenas & save compatibility', () => {
 
     // Chapter 2 progress normalizes and round-trips through serialize → parseImport.
     expect(normalizeChapterState({ ch2Cleared: true, ch2Clears: 3.7 })).toEqual({
-      ch1Cleared: false,
-      ch1Clears: 0,
+      ...fresh,
       ch2Cleared: true,
       ch2Clears: 3,
     });
     expect(normalizeChapterState({ ch2Clears: 2 })).toEqual({
-      ch1Cleared: false,
-      ch1Clears: 0,
+      ...fresh,
       ch2Cleared: true,
       ch2Clears: 2,
     });
     const inCh2 = makeSaveData({
       zoneId: 'ch2-b',
-      chapter: { ch1Cleared: true, ch1Clears: 1, ch2Cleared: true, ch2Clears: 2 },
+      chapter: { ...fresh, ch1Cleared: true, ch1Clears: 1, ch2Cleared: true, ch2Clears: 2 },
     });
     const parsed = parseImport(JSON.stringify(inCh2));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.save.zoneId).toBe('ch2-b');
-      expect(parsed.save.chapter).toEqual({ ch1Cleared: true, ch1Clears: 1, ch2Cleared: true, ch2Clears: 2 });
+      expect(parsed.save.chapter).toEqual({ ...fresh, ch1Cleared: true, ch1Clears: 1, ch2Cleared: true, ch2Clears: 2 });
     }
     // A pre-D-5 v4 save (no chapter field at all) still migrates inside v4.
     const rawOld = JSON.parse(serializeSave(makeSaveData({ zoneId: 'proving', hub: createDefaultHubState() }))) as Record<
@@ -443,7 +472,7 @@ describe('D-7 — Chapter 2 quests & settlement', () => {
     expect(activeQuestsForContext(state, 'ch2').map((q) => q.id)).toEqual(['q.ch2.enter']);
     expect(activeQuestsForContext(state, 'ch1').map((q) => q.id)).toEqual(['q.ch1.enter']);
     expect(activeQuestsForContext(state, false).map((q) => q.id)).toEqual(['q.firstBlood', 'q.ironClad', 'q.emberTrial']);
-    expect(activeQuestsForContext(state, true).map((q) => q.id)).toEqual(['q.ch1.enter', 'q.ch2.enter']);
+    expect(activeQuestsForContext(state, true).map((q) => q.id)).toEqual(['q.ch1.enter', 'q.ch2.enter', 'q.ch3.enter']);
     expect(questChapterId(questById('q.ch2.curator')!)).toBe('ch2');
     expect(questChapterId(questById('q.ch1.enter')!)).toBe('ch1');
     expect(questChapterId(questById('q.firstBlood')!)).toBeNull();
@@ -488,7 +517,7 @@ describe('D-7 — Chapter 2 quests & settlement', () => {
   it('grants deterministic Chapter 2 clear rewards without touching Chapter 1 progress', () => {
     const build = createDefaultBuild('cinderweaver');
     const profile = createDefaultProfile();
-    const chapter = { ch1Cleared: true, ch1Clears: 2, ch2Cleared: false, ch2Clears: 0 };
+    const chapter = { ...createDefaultChapterState(), ch1Cleared: true, ch1Clears: 2 };
     const bagBefore = profile.inventory.items.length;
     const goldBefore = profile.gold;
     const dustBefore = profile.materials.emberDust;
@@ -499,7 +528,7 @@ describe('D-7 — Chapter 2 quests & settlement', () => {
 
     const first = grantChapterClear(build, profile, chapter, 654321, 1, 'ch2');
     expect(first.chapterId).toBe('ch2');
-    expect(first.chapter).toEqual({ ch1Cleared: true, ch1Clears: 2, ch2Cleared: true, ch2Clears: 1 });
+    expect(first.chapter).toEqual({ ...chapter, ch2Cleared: true, ch2Clears: 1 });
     expect(first.reward.gold).toBe(240);
     expect(first.reward.xp).toBe(420);
     expect(first.reward.emberDust).toBe(9);

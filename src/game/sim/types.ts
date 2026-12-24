@@ -11,7 +11,10 @@ export type EnemyKind =
   | 'bellwarden'
   | 'drowned'
   | 'archivist'
-  | 'curator';
+  | 'curator'
+  | 'slaghusk'
+  | 'furnaceKnight'
+  | 'regent';
 export type EnemyAttackKind =
   | 'thrallSlash'
   | 'knightCleave'
@@ -23,15 +26,17 @@ export type EnemyAttackKind =
   | 'bellNova'
   | 'bellToll'
   | 'drownedSlash'
-  | 'archivistSlam';
+  | 'archivistSlam'
+  | 'slagSlash'
+  | 'anvilSlam';
 
-/** D-5 / D-7 — Boss ids (definitions live in content/chapter.ts `BOSSES`). */
-export type BossId = 'bellwarden' | 'curator';
+/** D-5 / D-7 / D-8 — Boss ids (definitions live in content/chapter.ts `BOSSES`). */
+export type BossId = 'bellwarden' | 'curator' | 'regent';
 /** D-5 — Boss runtime phases (see GameSim.updateBoss). */
 export type BossPhase = 1 | 2 | 3;
 export type BossAttackKind = 'slam' | 'volley' | 'nova';
-/** Fixed-point arena hazards: `toll` = bell sigils (Bellwarden), `tide` = tide pools (Curator). */
-export type BossHazardKind = 'toll' | 'tide';
+/** Fixed-point arena hazards: `toll` = bell sigils, `tide` = tide pools, `forge` = forge vents. */
+export type BossHazardKind = 'toll' | 'tide' | 'forge';
 export type BossZoneKind = BossAttackKind | BossHazardKind;
 
 /** Ground-projected telegraph/damage circle owned by the boss encounter. */

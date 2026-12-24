@@ -177,6 +177,61 @@ export const ENEMIES = {
       knockback: 1.2,
     },
   },
+  /** D-8 Chapter 3: slag-crusted forge thrall that swings a heavy, wide cleaver (reuses the thrall atlas, tinted ember). */
+  slaghusk: {
+    name: 'Slagbound',
+    hp: 112,
+    speed: 2.95,
+    radius: 0.34,
+    spawnDelay: 0.55,
+    xpLabel: 'slaghusk',
+    slash: {
+      triggerRange: 1.75,
+      range: 2.05,
+      arcDeg: 94,
+      windup: 0.44,
+      damage: 15,
+      recover: 0.38,
+      cooldown: 1.05,
+      knockback: 0.4,
+    },
+  },
+  /** D-8 Chapter 3: furnace-plated knight whose anvil slam marks the ground (reuses the knight atlas, tinted forge-orange). */
+  furnaceKnight: {
+    name: 'Furnace Knight',
+    hp: 220,
+    speed: 1.9,
+    radius: 0.46,
+    spawnDelay: 0.8,
+    xpLabel: 'furnaceKnight',
+    slam: {
+      triggerRange: 6.2,
+      radius: 2.25,
+      windup: 0.9,
+      damage: 25,
+      recover: 0.72,
+      cooldown: 1.9,
+      knockback: 1.3,
+    },
+  },
+  /** D-8 Chapter 3 boss: the Molten Regent of the Heartforge Throne (scripted phases in content/chapter.ts). */
+  regent: {
+    name: 'The Molten Regent',
+    hp: 2200,
+    speed: 1.7,
+    radius: 0.82,
+    spawnDelay: 0.9,
+    xpLabel: 'regent',
+    slam: {
+      triggerRange: 7.6,
+      radius: 2.5,
+      windup: 1.0,
+      damage: 28,
+      recover: 0.72,
+      cooldown: 2.35,
+      knockback: 1.3,
+    },
+  },
 } as const;
 
 export const WAVES = {
@@ -213,6 +268,9 @@ const HP_SCALE_PER_WAVE: Record<string, number> = {
   drowned: 0.06,
   archivist: 0.07,
   curator: 0,
+  slaghusk: 0.065,
+  furnaceKnight: 0.075,
+  regent: 0,
 };
 
 export function waveHpScale(wave: number, kind: string): number {

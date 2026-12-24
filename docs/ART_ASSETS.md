@@ -109,16 +109,16 @@
 
 | 子資料夾 | 檔案 | 尺寸／格式 | 來源（`art/incoming/` 或 raw） | 接入狀態 |
 |---|---|---|---|---|
-| `sprites/` | `ironbound.png`、`gloamhunter.png`、`cinderweaver.png`、`thrall.png`、`knight.png`、`briarhound.png`、`shrike.png` | 各 1024×1024 RGBA（4×4 cells 256） | `SPR_IRONBOUND`、`SPR_GLOAMHUNTER`、`SPR_CINDERWEAVER`、`SPR_THRALL`、`SPR_KNIGHT`、`SPR_BRIARHOUND`、`SPR_SHRIKE` | **已接入** `GameScene`：三職業玩家與空殼奴／墓縛騎士用 sprite 取代向量角色；棘犬／屍鴉 atlas 已備妥（等 D-5 新敵人） |
+| `sprites/` | `ironbound.png`、`gloamhunter.png`、`cinderweaver.png`、`thrall.png`、`knight.png`、`briarhound.png`、`shrike.png` | 各 1024×1024 RGBA（4×4 cells 256） | `SPR_IRONBOUND`、`SPR_GLOAMHUNTER`、`SPR_CINDERWEAVER`、`SPR_THRALL`、`SPR_KNIGHT`、`SPR_BRIARHOUND`、`SPR_SHRIKE` | **已接入** `GameScene`：三職業玩家與空殼奴／墓縛騎士用 sprite 取代向量角色；棘犬／屍鴉 atlas 已接入（D-5）；D-7／D-8 新敵人（潮溺者／沉海書吏／渣縛工／熔爐衛士）暫以 thrall／knight atlas 重配色佔位（`ENEMY_ATLAS_ALIASES`／`ENEMY_TINTS`） |
 | `sprites/` | `atlas.json` | JSON（cols/rows/cell/anchorX/anchorY） | 上述 7 張 + npc-hub | 文件／對照用；TS 端常數同步於 `src/game/render/sprites.ts` |
 | `sprites/npc-hub.png` | 768×768 RGBA（2×2 cells 384） | `NPC_HUB_SPRITES`（TL 瑪拉／TR 奧林／BL 佩爾／BR 艾洛溫） | 仍未使用（D-4 樞紐改用 `npc/` 4 張單圖；此 2×2 atlas 保留備用） |
 | `npc/` | `mara.png`、`orrin.png`、`oldPell.png`、`elowen.png` | 各 384×384 RGBA（各自內容置中） | 同上 | **已接入（D-4）**：`HubView` 4 位 NPC 站點圖＋`HubDialog` 對話框立繪（`npcArtUrl(id)`） |
-| `boss/` | `bellwarden-p1.png`、`bellwarden-p2.png`、`bellwarden-p3.png` | 各 640×640 RGBA | p1＝`art/raw/B1_BELLWARDEN.png`；p2／p3＝`B1_BELLWARDEN_P2/P3` | 待 D-5 接入（Boss 立繪／階段切換／血條頭像） |
+| `boss/` | `bellwarden-p1.png`、`bellwarden-p2.png`、`bellwarden-p3.png`、**`curator-p1.png`、`regent-p1.png`（D-8 新增）** | 各 640×640 RGBA | bellwarden：`art/raw/B1_BELLWARDEN.png`＋`B1_BELLWARDEN_P2/P3`；**curator-p1＝`art/raw/B2_TIDEBOUND_CURATOR.png`；regent-p1＝`art/raw/B3_MOLTEN_REGENT.png`（D-8 `--boss` 後製）** | **已接入**：鳴鐘守 P1–P3（D-5）；**潮縛館長 curator-p1 與熔鐵攝政 regent-p1（D-8）**——`src/app/assets.ts::BOSS_ART_MAX_PHASE = { bellwarden: 3, curator: 1, regent: 1 }`，`bossArtSrc(boss, phase)` 對未交付階段 clamp 到 P1（`curator`／`regent` 目前立繪皆顯示 P1）；Boss 血條頭像、結算視窗、戰場立繪（`GameScene` texture key `boss-<id>-p<phase>`）。`--boss` 已預留自動處理 `art/incoming/B2_CURATOR_P2/P3.png`、`B3_REGENT_P2/P3.png`（未交付 SKIP），交付後把 `BOSS_ART_MAX_PHASE` 改 3 即可 |
 | `items/` | `oathkeepersBand.png`、`brandbearersGauntlets.png`、`lastEmberPendant.png`、`cinderCirclet.png`、`legendaryEssence.png`、`oathHalberd.png`、`woodBuckler.png`、`sunKiteShield.png` | 各 256×256 PNG（不透明深炭底板 #16161B；內容四邊留白 ≥15px） | `ICON_SHEET_MISSING_01`（4×2，row-major 同檔名順序） | **已接入** `ItemIcon`（`src/ui/icons.tsx`）：背包格、裝備槽、物品提示表頭、材料列「傳奇精華」；其餘基底仍用原 SVG `ItemGlyph` fallback |
 | `vfx/` | `vfx-01.png`、`vfx-02.png` | 各 1024×1024 RGB（4×4 cells 256，純黑底加法用） | `VFX_SHEET_01`、`VFX_SHEET_02` | 未接入（待 D-6／特效貼圖整合） |
 | `ui/` | `crest-ironbound.png`、`crest-gloamhunter.png`、`crest-cinderweaver.png` + 對應 `-dim.png` 3 張 | 各 256×256 PNG | `UI_CLASS_CRESTS`（3×2：上排亮色、下排暗色） | **已接入**：HUD 左上職業徽記（`classCrestUrl`）、角色建立職業卡片小徽記 |
 | `ui/` | `tab-skills.png`、`tab-talents.png`、`tab-attributes.png`、`tab-inventory.png`、`tab-quests.png`、`tab-codex.png`、`tab-save.png`、`tab-settings.png` | 各 128×128 PNG | `UI_TAB_ICONS`（4×2 row-major） | **已接入**：BuildDialog 3 個分頁圖示（skills／talents／attributes）＋ **D-4 `HubView` 按鈕**（`tab-inventory` 背包、`tab-skills` 技能、`tab-settings` 暫停）與 **`HubDialog`**（`tab-quests` Mara 誓約紀錄、`tab-inventory`／`tab-codex` Old Pell 分頁）；`tab-save` 仍未使用（存檔面板在 PauseDialog 內無圖示） |
-| `maps/` | `map-ch1-hub.jpg`、`map-ch1-a.jpg`、`map-ch1-b.jpg`、`map-ch1-boss.jpg` 及 `ch2-*`、`ch3-*`、`ch4-*` 共 16 張 | 各 1920×1080 JPEG q82（327–509 KB） | `MAP_CH{1..4}_{HUB,A,B,BOSS}`（2720×1530） | **已接入**：`map-ch1-hub.jpg`（D-4 `HubView` 背景）；`ch1-a`／`ch1-b`（D-5，`ch1-b` 0.44 冷色遮罩氛圍底）／`ch1-boss`；**`ch2-a`（D-7，shade 0.34）／`ch2-b`（D-7，QA WARN → 0.46 深青 `0x06141c` 遮罩氛圍底）／`ch2-boss`（D-7，shade 0.28）**；未接入：`map-ch2-hub.jpg`、`ch3-*`、`ch4-*` 共 10 張（見 §3.4 地圖 QA 選用建議） |
+| `maps/` | `map-ch1-hub.jpg`、`map-ch1-a.jpg`、`map-ch1-b.jpg`、`map-ch1-boss.jpg` 及 `ch2-*`、`ch3-*`、`ch4-*` 共 16 張 | 各 1920×1080 JPEG q82（327–509 KB） | `MAP_CH{1..4}_{HUB,A,B,BOSS}`（2720×1530） | **已接入**：`map-ch1-hub.jpg`（D-4 `HubView` 背景）；`ch1-a`／`ch1-b`（D-5，`ch1-b` 0.44 冷色遮罩氛圍底）／`ch1-boss`；**`ch2-a`（D-7，shade 0.34）／`ch2-b`（D-7，QA WARN → 0.46 深青 `0x06141c` 遮罩氛圍底）／`ch2-boss`（D-7，shade 0.28）**；**`ch3-a`（D-8，shade 0.32）／`ch3-b`（D-8，shade 0.3）／`ch3-boss`（D-8，shade 0.3＋暖黑 `0x120a08` 遮罩）**；未接入：`map-ch2-hub.jpg`、`map-ch3-hub.jpg`、`ch4-*` 共 6 張（見 §3.4 地圖 QA 選用建議） |
 
 ### 3.3 視覺 QA 結論（`visual-qa` 子代理）
 
@@ -129,6 +129,7 @@
   - WARN：`SPR_CINDERWEAVER`（**列 4 為列 3 水平鏡像**→背面左上時法杖／提燈換到另一手；列 1/2 面向差異小）、`SPR_SHRIKE`（4 欄實為振翅循環相位；每格散落灰色碎羽雜點；各格大小不一致；部分翼尖貼界）。
 - **`NPC_HUB_SPRITES`（2×2）WARN**：四位皆全身、可辨識且無互疊：TL 瑪拉（兜帽年長女性；手持彎頭木杖，**燈籠構造不明顯**）、TR 奧林（扛鎚鐵匠；鎚頭偏小）、BL 佩爾（圓眼鏡、卷軸筒、黑鐵鑰匙）、BR 艾洛溫（酒紅頭紗、黃銅香爐；**乳白雙眼在縮圖無法確認**）；灰底有暗角非平塗。
 - **`B1_BELLWARDEN_P2`／`_P3` PASS**：與 raw P1 同角色；P2 裂縫加大、紫霧外洩；P3 鐘口碎裂、碎片與鎖鏈浮空、紫白強光；底部黑紫煙霧貼近底緣（~15–25px）。
+- **raw `B2_TIDEBOUND_CURATOR.png`／`B3_MOLTEN_REGENT.png` 後製裁切檢查（D-8）**：`visual-qa` 確認兩張皆為灰底（123／124）可去背全身 figure、構圖與 CH2／CH3 設定相符 → `--boss` 產出 `boss/curator-p1.png`（bbox (192,84)-(1843,1980)，524 KB）與 `boss/regent-p1.png`（bbox (206,0)-(1668,1995)，485 KB）；後製輸出去背 QA：`curator-p1.png` **PASS**（無灰暈、無切邊、框景佳）；`regent-p1.png` **可用（WARN）**（角色本體完整，僅 raw 冠頂煙霧本身貼畫布上緣，被切約 10px；如需完美可補 `B3_REGENT_P1-v2.png`）。raw `CH2_ENEMY_SHEET.png`（2×2：TL undead scribe／TR mossy hound／BL floating brass lantern／BR barnacle brute）與 `CH3_ENEMY_SHEET.png`（2×2：TL lava-cracked hound／TR undead smith with hammer／BL furnace golem／BR ember moth）為 2×2 角色插畫、非四向 sprite，經 QA 僅作生圖參考（見 `docs/ART_PROMPT_PACK_D8.md`）。
 - **`VFX_SHEET_01` PASS（附註）**：16 格無跨格；灰煙／塵土類 5 格偏中灰，純加法混合下偏弱、宜改 screen 或帶 alpha 使用。
 - **`VFX_SHEET_02` WARN**：16 格中 8 格貼近／碰到格界，**來源表 (1,1) 箭尾在整張圖最左緣已被硬切**；另有 3 格內容與清單小偏差（完整大雪花、紫電放射、金日芒）。本專案輸出保留等格構圖，未另行修補。
 - **`ICON_SHEET_MISSING_01` PASS**：4×2、8/8 順序完全正確（誓約者指環／烙印者護手／最後餘燼墜／餘燼冠冕／傳奇精華／誓約戟／木圓盾／日紋鳶盾）；小偏差：誓約戟的發光斷環紋在刃面而非柄身。
@@ -159,7 +160,7 @@
 
 **B. 後製切片 QA（去背／切圖輸出）**
 
-- **灰底去背圖（class atlases、enemy atlases、npc individuals、boss phases）**：以深色棋盤格合成預覽逐張檢查 → **全部 PASS／可用**：無明顯灰暈、破洞或內容切邊；燼術師法杖光暈、暮獵人斗篷、屍鴉羽毛、棘犬荊棘、鳴鐘守 P1–P3 王冠／鎚子／底部煙霧皆完整；NPC 4 張置中全身。備註：棘犬保留較大片腳底灰影；騎士長戟在部分格貼近格邊（少數儲存格邊界殘留 alpha ≤ 64/255 的微光，非內容切邊；`thrall`／`briarhound` 各 1 格、`shrike` 1 格邊界殘留 ≤ 28/255）。經調整 `lo=15, hi=38` 後，戰鬥畫面 QA 回報的「空殼奴腳下淺灰方塊／條狀」已消除（重測截圖無方塊）。
+- **灰底去背圖（class atlases、enemy atlases、npc individuals、boss phases；D-8 新增 `curator-p1`／`regent-p1` 見下）**：以深色棋盤格合成預覽逐張檢查 → **全部 PASS／可用**：無明顯灰暈、破洞或內容切邊；燼術師法杖光暈、暮獵人斗篷、屍鴉羽毛、棘犬荊棘、鳴鐘守 P1–P3 王冠／鎚子／底部煙霧皆完整；NPC 4 張置中全身。備註：棘犬保留較大片腳底灰影；騎士長戟在部分格貼近格邊（少數儲存格邊界殘留 alpha ≤ 64/255 的微光，非內容切邊；`thrall`／`briarhound` 各 1 格、`shrike` 1 格邊界殘留 ≤ 28/255）。經調整 `lo=15, hi=38` 後，戰鬥畫面 QA 回報的「空殼奴腳下淺灰方塊／條狀」已消除（重測截圖無方塊）。
 - **深底切片（items／crests／tabs）**：共 3 輪重切（1. 投影切 → 2. 區塊夾範圍導致切邊 → 3. 連通元件＋中點界線 refinement + 固定底板 + 內容中心對齊）。最終數值檢查（輸出檔內容 bbox 對比底板）：
   - `items/*.png`（8 張）：四邊留白最小 **15px**（多數 18–64px），內容尺寸 ≤ 222×226（256 格）；僅兩格 WARN 註記：`lastEmberPendant` 左側有原圖自帶的垂掛鏈飾（被 QA 讀成殘片）、`oathHalberd` 右緣弧形為刃部裝飾（經連通元件座標確認皆位於各自原圖名義格內，非鄰格混入）；`cinderCirclet` 內容較扁（視覺置中良好）。
   - `ui/crest-*.png`（6 張）：**PASS**，留白 ≥18px，6 格完整、底色一致；下排暗色版偏暗，適合未選中態。
@@ -172,17 +173,22 @@
 2. `SPR_SHRIKE` 各格大小略有差異、有碎羽雜點；4 欄以「振翅循環」播放（`enemyFrame(..., flying=true)` 依時間輪播 0–3 欄）。
 3. `VFX_SHEET_02` 來源表 (1,1) 箭尾在來源最左緣被切、8/16 格貼邊；`VFX_SHEET_01` 灰煙／塵土在加法混合下偏弱 → 接入特效系統時需逐格挑選與混合模式調整（`vfxArtUrl('01'|'02')` 已備）。
 4. 地圖：`MAP_CH1_B` FAIL（黑角、斜置）；`CH2_B`／`CH4_HUB`／`CH4_A`／`CH4_BOSS` WARN（見上表）。**D-4 已用 `MAP_CH1_HUB`（PASS）作為樞紐背景（`env-ch1-hub.jpg` 仍未用）**；D-5 泣松林用 `MAP_CH1_A`，Boss 場用 `MAP_CH1_BOSS`，禮拜堂先程式底板或遮罩 `MAP_CH1_B`。
-5. 缺失素材狀態：**配樂／音效已於 2026-12-23 收件**（`DUSKHOLLOW_Audio_Pack.zip` → `art/incoming/audio/` 65 檔＋`README.md`＋`MANIFEST.json`；收件、獨立驗證、風險與 D-6 接入紀錄見 **§5**，已驗證並已於 D-6 接入）。**仍未提供**：P1-7（CH2–4 新敵人／Boss sprite）、P2 可選（世界地圖、自訂游標、章節結算插畫、NPC 表情、PWA 圖示）；交付方自評想替換的擬聲類音效（`sfx_shrike_cry`／`sfx_briarhound_bite`／`sfx_hurt`）可用 `-v2` 補件。
+5. 缺失素材狀態：**配樂／音效已於 2026-12-23 收件**（`DUSKHOLLOW_Audio_Pack.zip` → `art/incoming/audio/` 65 檔＋`README.md`＋`MANIFEST.json`；收件、獨立驗證、風險與 D-6 接入紀錄見 **§5**，已驗證並已於 D-6 接入）。**仍未提供**：P1-7（CH2–4 新敵人四向 sprite 與 Boss P2／P3 立繪；D-8 已把 curators／regent 的 P1 由既有 raw 後製接入，其餘缺口與可直接貼用的生圖提示詞見 **`docs/ART_PROMPT_PACK_D8.md`**：`SPR_DROWNED`／`SPR_ARCHIVIST`／`SPR_SLAGHUSK`／`SPR_FURNACE_KNIGHT`＋`B2_CURATOR_P2/P3`、`B3_REGENT_P2/P3`，可選 `B2_CURATOR_P1-v2`／`B3_REGENT_P1-v2`、章節結算插畫）、P2 可選（世界地圖、自訂游標、章節結算插畫、NPC 表情、PWA 圖示）；交付方自評想替換的擬聲類音效（`sfx_shrike_cry`／`sfx_briarhound_bite`／`sfx_hurt`）可用 `-v2` 補件。**`scripts/process-incoming-art.ps1 --boss`／`--sprites` 已預留 CH2／CH3 敵人四向表（`SPR_DROWNED`／`SPR_ARCHIVIST`／`SPR_SLAGHUSK`／`SPR_FURNACE_KNIGHT`）與 Boss P2/P3（`B2_CURATOR_P2/P3`、`B3_REGENT_P2/P3`）的自動偵測處理**（缺檔 SKIP）。
 6. raw 56 張的既有缺口仍在：`NPC_CORE_PORTRAITS` 胸像、`CH1_PROPS_SHEET`、`ICON_SHEET_WEAPONS/ARMOR_JEWELRY/CONSUMABLES/LEGENDARIES/SET_EMBLEMS`、`ENV_CH1_*`、`KEY_LOADING_CH1` 尚未後製（本輪只後製了新圖包 + raw `B1_BELLWARDEN` 以配對 P2/P3）。目前背包中非 8 件新基底的物品仍顯示 SVG 圖示。
 
-### 3.5 D-4 接入紀錄（2026-12-23，灰燼堡樞紐）
+### 3.5 D-4～D-8 接入紀錄（2026-12-23～24）
 
 - **新增接入（無重新後製；沿用 `scripts/process-incoming-art.ps1` 既有輸出）**：
   - `maps/map-ch1-hub.jpg` → `src/ui/HubView.tsx` 背景（`mapArtUrl('ch1-hub')`）：以 16:9 `.hub__frame` 等比例置中（`width: min(100vw, 177.78vh)`），`background-size: cover`，疊 `.hub__shade` 深色漸層＋徑向暗角讓 DOM 可讀；無格線、無遮罩可走區（樞紐是 DOM 站點場景，角色不在地圖上行走）。
   - `npc/{mara,orrin,oldPell,elowen}.png`（4 張 384px）→ `HubView` 的 4 個 NPC 站點按鈕（`npcArtUrl(id)`、`object-fit: contain`、CSS idle 浮動 ±4px 可由 `prefers-reduced-motion` 關閉）與 `HubDialog` 標頭 92×104 立繪框（全圖 contain，未裁頭肩）。站點百分比座標（`src/content/hub.ts::HUB_NPCS`）：瑪拉 19%/44%、奧林 76%/52%、老佩爾 64%/78%、艾洛溫 37%/64%（以 16:9 底圖為準；`translate(-50%, -76%)`）。`visual-qa` 截圖：艾洛溫正好站在中央石爐旁、奧林在右側鐵匠舖前、瑪拉在左側攤位、老佩爾在右下方，與地圖景物相符；名牌不遮住人物或重要元素。
   - `ui/tab-{inventory,quests,codex,skills,settings}.png` → 樞紐頂部按鈕（背包／技能／暫停）、Mara 誓約紀錄標題（quests）、Old Pell 分頁（inventory／codex）；連同 BuildDialog 的 skills／talents／attributes，8 張分頁圖示僅 `tab-save.png` 尚未使用。
   - `ItemTooltip` 新增「淬煉 +N」區塊（`inv.refineBonus`）與 `itemName` 的 `+N` 後綴——純 DOM／文字，未新增圖像資產。
-- **D-5／D-6／D-7 已接入**：`boss/bellwarden-p1..p3.png`、`maps/map-ch1-a.jpg`／`map-ch1-b.jpg`（遮罩氛圍底）／`map-ch1-boss.jpg`、`sprites/briarhound.png`／`shrike.png`、`maps/map-ch2-a.jpg`／`map-ch2-b.jpg`（0.46 遮罩氛圍底）／`map-ch2-boss.jpg`、65 個音訊檔（§5.4）。**仍未使用的既有後製素材**：`sprites/npc-hub.png`（2×2 atlas，改以 4 張單圖取代）、`env-ch1-hub.jpg`（改以 `map-ch1-hub.jpg` 作背景）、`maps/map-ch2-hub.jpg` 與 `map-ch3-*`／`map-ch4-*` 共 10 張、`vfx/vfx-01..02.png`（D-6／D-7 選配未做）。**CH2–4 新敵人／Boss sprite 未提供**：D-7 以 `ENEMY_ATLAS_ALIASES`／`ENEMY_TINTS` 重配色 thrall／knight atlas 佔位（drowned／archivist／curator），Boss 血條與結算用 `BOSS_ART_IDS` sigil fallback。
+- **D-5／D-6／D-7 已接入**：`boss/bellwarden-p1..p3.png`、`maps/map-ch1-a.jpg`／`map-ch1-b.jpg`（遮罩氛圍底）／`map-ch1-boss.jpg`、`sprites/briarhound.png`／`shrike.png`、`maps/map-ch2-a.jpg`／`map-ch2-b.jpg`（0.46 遮罩氛圍底）／`map-ch2-boss.jpg`、65 個音訊檔（§5.4）。
+- **D-8 新增接入（2026-12-24，第三章）**：
+  - `maps/map-ch3-a.jpg`（燼脈礦坑，shade 0.32）、`maps/map-ch3-b.jpg`（深爐工坊，shade 0.3）、`maps/map-ch3-boss.jpg`（心爐王座，shade 0.3＋暖黑 `0x120a08` 遮罩）→ `GameScene.preload`／`applyZoneVisuals` 讀 `CHAPTER_ZONES`。
+  - `boss/curator-p1.png`、`boss/regent-p1.png`（640×640 RGBA，由 raw `B2_TIDEBOUND_CURATOR.png`／`B3_MOLTEN_REGENT.png` 經 `process-incoming-art.ps1 --boss` 後製）→ `assets.ts::BOSS_ART_MAX_PHASE`（bellwarden 3／curator 1／regent 1）、`bossArtSrc(boss, phase)`；`Hud` Boss 血條頭像（`.boss-bar[data-boss='curator'|'regent']` 主題）、`ChapterClearDialog` 結算立繪、`GameScene` 戰場立繪（`boss-<id>-p<phase>`，P2／P3 未交付時 clamp 到 P1）。
+  - CH2／CH3 新敵人（`drowned`／`archivist`／`slaghusk`／`furnaceKnight`）與 `regent` 無新 atlas → `ENEMY_ATLAS_ALIASES`（thrall／knight）＋`ENEMY_TINTS`（青／橙）重配色佔位；`BOSS_PHASE_TINTS` 僅在無立繪時作為 fallback（regent `[0xd98a5a, 0xff9a4a, 0xffd27a]`）。`CH2_ENEMY_SHEET.png`／`CH3_ENEMY_SHEET.png`（raw 2×2 插畫）與 `CH2_PROPS_SHEET.png`／`CH3_PROPS_SHEET.png`（raw 4×2）未後製、僅作生圖參考。
+  - **仍未使用的既有後製素材**：`sprites/npc-hub.png`（2×2 atlas，改以 4 張單圖取代）、`env-ch1-hub.jpg`（改以 `map-ch1-hub.jpg` 作背景）、`maps/map-ch2-hub.jpg`、`maps/map-ch3-hub.jpg` 與 `map-ch4-*` 共 **6 張**、`vfx/vfx-01..02.png`（D-6～D-8 選配未做）。**CH2–4 新敵人四向 sprite 與 Boss P2／P3 立繪未提供** → 補件提示詞包見 `docs/ART_PROMPT_PACK_D8.md`（8 張 P0＋可選 P1）。
 - **未新增後製偏差**：沿用 §3.3–3.4 已記錄的偏差（`NPC_HUB_SPRITES` 瑪拉燈籠不明顯、艾洛溫乳白瞳未確認；`MAP_CH1_HUB` 俯角偏陡 40–45°、可走區約 30–35%——作為 DOM 背景不影響可玩性；`MAP_CH1_B` FAIL 等）。
 - **未後製 raw 仍不變**：`NPC_CORE_PORTRAITS`（可作日後更精緻的 NPC 對話胸像）、`CH1_PROPS_SHEET`、5 張 raw 物品圖示表、`ENV_CH1_*`、`KEY_LOADING_CH1`、UI 套件等（選配，不阻塞 D-5）。
 

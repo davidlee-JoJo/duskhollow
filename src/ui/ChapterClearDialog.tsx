@@ -1,4 +1,4 @@
-import { BOSS_ART_IDS, bossArtUrl } from '../app/assets';
+import { BOSS_ART_IDS, bossArtSrc } from '../app/assets';
 import { itemName, rarityLabel } from '../app/format';
 import { useT } from '../app/i18n';
 import { leaveChapterClearAction, useUi } from '../app/store';
@@ -32,7 +32,7 @@ export function ChapterClearDialog() {
               {BOSS_ART_IDS.has(def.boss.id) ? (
                 <img
                   className="chapter-clear__art"
-                  src={bossArtUrl(3, def.boss.id)}
+                  src={bossArtSrc(def.boss.id, 3)}
                   alt=""
                   draggable={false}
                   onError={(e) => {
