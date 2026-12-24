@@ -817,7 +817,7 @@ export const zhTW = {
   'hub.eyebrow': '第一章 · 餘燼將熄',
   'hub.title': '灰燼堡',
   'hub.subtitle': '餘燼未熄的避風港',
-  'hub.hint': '點選人物交談；I 背包、K 技能、Esc 暫停。',
+  'hub.hint': '點選人物交談；I背包、K技能、Esc暫停。',
   'hub.leave': '結束對話',
   'hub.npcStationAria': '與{name}交談（{role}）',
   'hub.badge.report': '可回報',

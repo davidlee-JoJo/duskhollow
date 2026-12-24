@@ -118,7 +118,7 @@
 | `vfx/` | `vfx-01.png`、`vfx-02.png` | 各 1024×1024 RGB（4×4 cells 256，純黑底加法用） | `VFX_SHEET_01`、`VFX_SHEET_02` | 未接入（待 D-6／特效貼圖整合） |
 | `ui/` | `crest-ironbound.png`、`crest-gloamhunter.png`、`crest-cinderweaver.png` + 對應 `-dim.png` 3 張 | 各 256×256 PNG | `UI_CLASS_CRESTS`（3×2：上排亮色、下排暗色） | **已接入**：HUD 左上職業徽記（`classCrestUrl`）、角色建立職業卡片小徽記 |
 | `ui/` | `tab-skills.png`、`tab-talents.png`、`tab-attributes.png`、`tab-inventory.png`、`tab-quests.png`、`tab-codex.png`、`tab-save.png`、`tab-settings.png` | 各 128×128 PNG | `UI_TAB_ICONS`（4×2 row-major） | **已接入**：BuildDialog 3 個分頁圖示（skills／talents／attributes）＋ **D-4 `HubView` 按鈕**（`tab-inventory` 背包、`tab-skills` 技能、`tab-settings` 暫停）與 **`HubDialog`**（`tab-quests` Mara 誓約紀錄、`tab-inventory`／`tab-codex` Old Pell 分頁）；`tab-save` 仍未使用（存檔面板在 PauseDialog 內無圖示） |
-| `maps/` | `map-ch1-hub.jpg`、`map-ch1-a.jpg`、`map-ch1-b.jpg`、`map-ch1-boss.jpg` 及 `ch2-*`、`ch3-*`、`ch4-*` 共 16 張 | 各 1920×1080 JPEG q82（327–509 KB） | `MAP_CH{1..4}_{HUB,A,B,BOSS}`（2720×1530） | **已接入（D-4）**：`map-ch1-hub.jpg` 作為 `HubView` 背景（`mapArtUrl('ch1-hub')`；16:9 等比例置中框＋深色漸層遮罩、未疊格線）；其餘 15 張未接入（D-5 用 `ch1-a`／`ch1-boss`；`ch1-b` FAIL 需遮罩或程式底板；CH2–4 備用；見 §3.4 地圖 QA 選用建議） |
+| `maps/` | `map-ch1-hub.jpg`、`map-ch1-a.jpg`、`map-ch1-b.jpg`、`map-ch1-boss.jpg` 及 `ch2-*`、`ch3-*`、`ch4-*` 共 16 張 | 各 1920×1080 JPEG q82（327–509 KB） | `MAP_CH{1..4}_{HUB,A,B,BOSS}`（2720×1530） | **已接入**：`map-ch1-hub.jpg`（D-4 `HubView` 背景）；`ch1-a`／`ch1-b`（D-5，`ch1-b` 0.44 冷色遮罩氛圍底）／`ch1-boss`；**`ch2-a`（D-7，shade 0.34）／`ch2-b`（D-7，QA WARN → 0.46 深青 `0x06141c` 遮罩氛圍底）／`ch2-boss`（D-7，shade 0.28）**；未接入：`map-ch2-hub.jpg`、`ch3-*`、`ch4-*` 共 10 張（見 §3.4 地圖 QA 選用建議） |
 
 ### 3.3 視覺 QA 結論（`visual-qa` 子代理）
 
@@ -182,7 +182,7 @@
   - `npc/{mara,orrin,oldPell,elowen}.png`（4 張 384px）→ `HubView` 的 4 個 NPC 站點按鈕（`npcArtUrl(id)`、`object-fit: contain`、CSS idle 浮動 ±4px 可由 `prefers-reduced-motion` 關閉）與 `HubDialog` 標頭 92×104 立繪框（全圖 contain，未裁頭肩）。站點百分比座標（`src/content/hub.ts::HUB_NPCS`）：瑪拉 19%/44%、奧林 76%/52%、老佩爾 64%/78%、艾洛溫 37%/64%（以 16:9 底圖為準；`translate(-50%, -76%)`）。`visual-qa` 截圖：艾洛溫正好站在中央石爐旁、奧林在右側鐵匠舖前、瑪拉在左側攤位、老佩爾在右下方，與地圖景物相符；名牌不遮住人物或重要元素。
   - `ui/tab-{inventory,quests,codex,skills,settings}.png` → 樞紐頂部按鈕（背包／技能／暫停）、Mara 誓約紀錄標題（quests）、Old Pell 分頁（inventory／codex）；連同 BuildDialog 的 skills／talents／attributes，8 張分頁圖示僅 `tab-save.png` 尚未使用。
   - `ItemTooltip` 新增「淬煉 +N」區塊（`inv.refineBonus`）與 `itemName` 的 `+N` 後綴——純 DOM／文字，未新增圖像資產。
-- **仍未使用的既有後製素材**：`sprites/npc-hub.png`（2×2 atlas，改以 4 張單圖取代）、`env-ch1-hub.jpg`（raw `ENV_CH1_HUB`，改以 `map-ch1-hub.jpg` 作背景）、`boss/bellwarden-p1..p3.png`、`maps/map-ch1-a.jpg`／`map-ch1-b.jpg`／`map-ch1-boss.jpg` 與 CH2–4 地圖、`sprites/briarhound.png`／`shrike.png`、`vfx/vfx-01..02.png`（皆為 D-5／D-6 或備用）。
+- **D-5／D-6／D-7 已接入**：`boss/bellwarden-p1..p3.png`、`maps/map-ch1-a.jpg`／`map-ch1-b.jpg`（遮罩氛圍底）／`map-ch1-boss.jpg`、`sprites/briarhound.png`／`shrike.png`、`maps/map-ch2-a.jpg`／`map-ch2-b.jpg`（0.46 遮罩氛圍底）／`map-ch2-boss.jpg`、65 個音訊檔（§5.4）。**仍未使用的既有後製素材**：`sprites/npc-hub.png`（2×2 atlas，改以 4 張單圖取代）、`env-ch1-hub.jpg`（改以 `map-ch1-hub.jpg` 作背景）、`maps/map-ch2-hub.jpg` 與 `map-ch3-*`／`map-ch4-*` 共 10 張、`vfx/vfx-01..02.png`（D-6／D-7 選配未做）。**CH2–4 新敵人／Boss sprite 未提供**：D-7 以 `ENEMY_ATLAS_ALIASES`／`ENEMY_TINTS` 重配色 thrall／knight atlas 佔位（drowned／archivist／curator），Boss 血條與結算用 `BOSS_ART_IDS` sigil fallback。
 - **未新增後製偏差**：沿用 §3.3–3.4 已記錄的偏差（`NPC_HUB_SPRITES` 瑪拉燈籠不明顯、艾洛溫乳白瞳未確認；`MAP_CH1_HUB` 俯角偏陡 40–45°、可走區約 30–35%——作為 DOM 背景不影響可玩性；`MAP_CH1_B` FAIL 等）。
 - **未後製 raw 仍不變**：`NPC_CORE_PORTRAITS`（可作日後更精緻的 NPC 對話胸像）、`CH1_PROPS_SHEET`、5 張 raw 物品圖示表、`ENV_CH1_*`、`KEY_LOADING_CH1`、UI 套件等（選配，不阻塞 D-5）。
 
