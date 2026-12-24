@@ -2,6 +2,11 @@ import {
   BOUNTIES,
   CODEX_MONSTERS,
   CODEX_STORY,
+  GLOAM_EXCHANGES,
+  GLOAM_REROLL_GOLD_BASE,
+  GLOAM_REROLL_GOLD_PER_ILVL,
+  GLOAM_REROLL_RARITIES,
+  GLOAM_REROLL_RESIDUE,
   REFINE_MAX_LEVEL,
   RESPEC_FREE_COUNT,
   RESPEC_GOLD_STEP,
@@ -12,6 +17,7 @@ import {
   type BountyEventKind,
   type BountyReward,
   type CodexCategory,
+  type GloamExchangeDef,
 } from '../../content/hub';
 import {
   respecBuild,
@@ -20,9 +26,17 @@ import {
   spentTalentPoints,
   type BuildState,
 } from '../../content/build';
-import { EQUIP_SLOTS, LEGENDARIES, requireBase } from '../../content/items';
+import {
+  EQUIP_SLOTS,
+  LEGENDARIES,
+  RARITY_AFFIX_COUNT,
+  legendaryById,
+  requireBase,
+  type EquipSlot,
+  type MaterialId,
+} from '../../content/items';
 import { Rng } from './math';
-import { buyPrice, generateItem, normalizeItem, type ItemInstance } from './items';
+import { buyPrice, generateItem, normalizeItem, rollAffixes, type ItemInstance } from './items';
 import { addItemAuto, removeItem, type ProfileState } from './inventory';
 
 // ---------------------------------------------------------------------------
@@ -79,6 +93,8 @@ export interface HubState {
   /** Offer ids already bought from the current shelf. */
   shopPurchased: string[];
   bounty: BountyState;
+  /** D-11: how many Gloam Forge rerolls / exchanges have been performed (drives deterministic rolls). */
+  gloamForgeCount: number;
 }
 
 export function createDefaultHubState(): HubState {
@@ -89,6 +105,7 @@ export function createDefaultHubState(): HubState {
     shopRestock: 0,
     shopPurchased: [],
     bounty: { activeId: null, progress: 0, completed: false, claimedCount: 0 },
+    gloamForgeCount: 0,
   };
 }
 
@@ -99,6 +116,7 @@ export type HubFailReason =
   | 'notFound'
   | 'maxLevel'
   | 'material'
+  | 'rarity'
   | 'stashFull'
   | 'nothingToReset'
   | 'alreadyActive'
@@ -173,6 +191,7 @@ export function normalizeHubState(raw: unknown): HubState {
     shopRestock: nonNegInt(obj.shopRestock, 0),
     shopPurchased,
     bounty,
+    gloamForgeCount: nonNegInt(obj.gloamForgeCount, 0),
   };
 }
 
@@ -384,6 +403,159 @@ export function refineItem(profile: ProfileState, uid: string): HubResult<{ prof
     };
   }
   return { ok: false, reason: 'notFound' };
+}
+
+// ---------------------------------------------------------------------------
+// Orrin: Gloam Forge (D-11) — reroll rare/legendary affixes & exchange Gloam Residue
+// ---------------------------------------------------------------------------
+
+export interface GloamRerollCost {
+  gold: number;
+  gloamResidue: number;
+}
+
+/** True when an item can have its affixes rerolled at the Gloam Forge (rare / legendary only). */
+export function isGloamRerollable(item: ItemInstance): boolean {
+  return (GLOAM_REROLL_RARITIES as readonly string[]).includes(item.rarity);
+}
+
+/** Gold + Gloam Residue cost to reroll an item's affixes, or null for unsupported rarities. */
+export function gloamRerollCost(item: ItemInstance): GloamRerollCost | null {
+  if (!isGloamRerollable(item)) return null;
+  const key = item.rarity as 'rare' | 'legendary';
+  return {
+    gold: GLOAM_REROLL_GOLD_BASE[key] + GLOAM_REROLL_GOLD_PER_ILVL[key] * Math.max(1, item.ilvl),
+    gloamResidue: GLOAM_REROLL_RESIDUE[key],
+  };
+}
+
+export function gloamExchangeById(id: string): GloamExchangeDef | undefined {
+  return GLOAM_EXCHANGES.find((def) => def.id === id);
+}
+
+function hashSalt(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+/** Deterministic seed for a Gloam Forge action: character seed + forge counter + action salt. */
+function gloamForgeSeed(characterSeed: number, count: number, salt: number): number {
+  let h = (Math.floor(characterSeed) ^ 0x51ed270b) >>> 0;
+  h = Math.imul(h ^ (nonNegInt(count) + 0x9e3779b9), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (salt >>> 0), 0xc2b2ae35) >>> 0;
+  h ^= h >>> 15;
+  return h >>> 0;
+}
+
+/** Pure affix reroll: keeps base, rarity, ilvl, upgradeLevel, rareTitleId / legendaryId and uid. */
+export function rerollItemAffixes(item: ItemInstance, rng: Rng): ItemInstance {
+  if (!isGloamRerollable(item)) return item;
+  let count: number;
+  if (item.rarity === 'legendary') {
+    const legendary = item.legendaryId ? legendaryById(item.legendaryId) : undefined;
+    count = legendary?.affixCount ?? 3;
+  } else {
+    const counts = RARITY_AFFIX_COUNT[item.rarity];
+    count = rng.int(counts.min, counts.max);
+  }
+  return { ...item, affixes: rollAffixes(rng, count, item.ilvl) };
+}
+
+/** Reroll a bag or equipped rare/legendary item's affixes for gold + Gloam Residue. */
+export function gloamRerollItem(
+  profile: ProfileState,
+  hub: HubState,
+  uid: string,
+  characterSeed: number,
+): HubResult<{ profile: ProfileState; hub: HubState; item: ItemInstance; cost: GloamRerollCost }> {
+  let found: ItemInstance | undefined = profile.inventory.items.find((p) => p.item.uid === uid)?.item;
+  let slot: EquipSlot | null = null;
+  if (!found) {
+    for (const candidate of EQUIP_SLOTS) {
+      const item = profile.equipment[candidate];
+      if (item && item.uid === uid) {
+        found = item;
+        slot = candidate;
+        break;
+      }
+    }
+  }
+  if (!found) return { ok: false, reason: 'notFound' };
+  const cost = gloamRerollCost(found);
+  if (!cost) return { ok: false, reason: 'rarity' };
+  if (profile.gold < cost.gold) return { ok: false, reason: 'gold' };
+  if (profile.materials.gloamResidue < cost.gloamResidue) return { ok: false, reason: 'material' };
+
+  const rng = new Rng(gloamForgeSeed(characterSeed, hub.gloamForgeCount, hashSalt(`reroll:${uid}`)));
+  const rerolled = rerollItemAffixes(found, rng);
+  const paid: ProfileState = {
+    ...profile,
+    gold: profile.gold - cost.gold,
+    materials: { ...profile.materials, gloamResidue: profile.materials.gloamResidue - cost.gloamResidue },
+  };
+  const nextProfile: ProfileState = slot
+    ? { ...paid, equipment: { ...paid.equipment, [slot]: rerolled } }
+    : {
+        ...paid,
+        inventory: {
+          ...paid.inventory,
+          items: paid.inventory.items.map((p) => (p.item.uid === uid ? { ...p, item: rerolled } : p)),
+        },
+      };
+  return {
+    ok: true,
+    item: rerolled,
+    cost,
+    profile: nextProfile,
+    hub: { ...hub, gloamForgeCount: hub.gloamForgeCount + 1 },
+  };
+}
+
+/** Exchange Gloam Residue (+ gold where listed) for a cache item or materials. */
+export function gloamExchange(
+  profile: ProfileState,
+  hub: HubState,
+  packId: string,
+  characterSeed: number,
+): HubResult<{ profile: ProfileState; hub: HubState; pack: GloamExchangeDef; item?: ItemInstance }> {
+  const pack = gloamExchangeById(packId);
+  if (!pack) return { ok: false, reason: 'notFound' };
+  if (profile.gold < pack.costGold) return { ok: false, reason: 'gold' };
+  if (profile.materials.gloamResidue < pack.costResidue) return { ok: false, reason: 'material' };
+
+  let nextProfile: ProfileState = {
+    ...profile,
+    gold: profile.gold - pack.costGold,
+    materials: { ...profile.materials, gloamResidue: profile.materials.gloamResidue - pack.costResidue },
+  };
+  let grantedItem: ItemInstance | undefined;
+  if (pack.item) {
+    const rng = new Rng(gloamForgeSeed(characterSeed, hub.gloamForgeCount, hashSalt(`exchange:${pack.id}`)));
+    const legendary = rng.next() < pack.item.legendaryChance;
+    const rolled = generateItem(rng, pack.item.ilvl, { rarity: legendary ? 'legendary' : 'rare' });
+    const inventory = addItemAuto(nextProfile.inventory, rolled);
+    if (!inventory) return { ok: false, reason: 'space' };
+    grantedItem = rolled;
+    nextProfile = { ...nextProfile, inventory };
+  }
+  if (pack.grant) {
+    const materials = { ...nextProfile.materials };
+    for (const [key, amount] of Object.entries(pack.grant)) {
+      if (amount) materials[key as MaterialId] += amount;
+    }
+    nextProfile = { ...nextProfile, materials };
+  }
+  return {
+    ok: true,
+    pack,
+    item: grantedItem,
+    profile: nextProfile,
+    hub: { ...hub, gloamForgeCount: hub.gloamForgeCount + 1 },
+  };
 }
 
 // ---------------------------------------------------------------------------

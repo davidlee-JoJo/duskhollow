@@ -110,7 +110,7 @@ function mkRun(overrides: Partial<RiftRun> = {}): RiftRun {
 }
 
 describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
-  it('defines ten tiers, five affixes with real effects and validates generated runs', () => {
+  it('defines ten tiers, seven affixes with real effects and validates generated runs', () => {
     expect(RIFT_TIERS).toHaveLength(10);
     expect(clampRiftTier(-4)).toBe(1);
     expect(clampRiftTier(99)).toBe(10);
@@ -143,7 +143,7 @@ describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
       }
     }
 
-    expect(RIFT_AFFIX_IDS).toHaveLength(5);
+    expect(RIFT_AFFIX_IDS).toHaveLength(7);
     for (const id of RIFT_AFFIX_IDS) {
       const affix = RIFT_AFFIXES[id];
       expect(affix.nameKey).toBeTruthy();
@@ -151,7 +151,8 @@ describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
       const keys = Object.keys(affix).filter((k) => k !== 'id' && k !== 'nameKey' && k !== 'descKey');
       expect(keys.length, id).toBeGreaterThan(0);
     }
-    expect(RIFT_ARENAS.length).toBeGreaterThanOrEqual(5);
+    // D-11: nine arena modules (all four chapters' a/b zones + the Ashen Throne).
+    expect(RIFT_ARENAS).toEqual(['ch1-a', 'ch1-b', 'ch2-a', 'ch2-b', 'ch3-a', 'ch3-b', 'ch4-a', 'ch4-b', 'ch4-boss']);
     expect(RIFT_BOSS_ECHOES).toEqual(['bellwarden', 'curator', 'regent', 'sovereign']);
 
     const fresh = riftModsFor(null);
@@ -188,6 +189,24 @@ describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
       }
       expect(riftTotalWaves(run)).toBe(run.waves.length + 1);
     }
+  });
+
+  it('aggregates the D-11 affixes (Gilded Gloam / Gloam Veil) on top of the tier scaling', () => {
+    const gilded = riftModsFor(mkRun({ tier: 1, affixes: ['gildedGloam'] }));
+    expect(gilded.enemyHpMult).toBeCloseTo(1.15, 5);
+    expect(gilded.rewardMult).toBeCloseTo(1.3, 5);
+    expect(gilded.enemyDmgMult).toBeCloseTo(1, 5);
+
+    const veil = riftModsFor(mkRun({ tier: 1, affixes: ['gloamVeil'] }));
+    expect(veil.playerTakenMult).toBeCloseTo(0.85, 5);
+    expect(veil.enemyHpMult).toBeCloseTo(1.25, 5);
+    expect(veil.rewardMult).toBeCloseTo(1, 5);
+
+    // Both stack multiplicatively with each other and with the tier multiplier.
+    const combo = riftModsFor(mkRun({ tier: 3, affixes: ['gildedGloam', 'gloamVeil'] }));
+    expect(combo.enemyHpMult).toBeCloseTo(1.4 * 1.15 * 1.25, 5);
+    expect(combo.rewardMult).toBeCloseTo(1.28 * 1.3, 5);
+    expect(combo.playerTakenMult).toBeCloseTo(0.85, 5);
   });
 
   it('rolls deterministic runs that vary by character seed, attempt and tier', () => {

@@ -4,12 +4,14 @@ import {
   BOUNTIES,
   CODEX_MONSTERS,
   CODEX_STORY,
+  GLOAM_EXCHANGES,
   REFINE_MAX_LEVEL,
   RESPEC_GOLD_STEP,
   SHOP_RESTOCK_COST,
   STASH_CAPACITY,
   hubNpcById,
   type BountyReward,
+  type GloamExchangeDef,
   type HubNpcDef,
   type HubNpcId,
 } from '../content/hub';
@@ -26,6 +28,8 @@ import {
   claimBountyAction,
   depositStashAction,
   getUiState,
+  gloamExchangeAction,
+  gloamRerollAction,
   refineItemAction,
   reoathAction,
   respecAtElowenAction,
@@ -45,7 +49,9 @@ import { sellPrice, type ItemInstance } from '../game/sim/items';
 import {
   currentBounty,
   freeRespecsLeft,
+  gloamRerollCost,
   hasRespecTarget,
+  isGloamRerollable,
   nextBounty,
   ownedLegendaryIds,
   refineCost,
@@ -99,9 +105,16 @@ function failMessage(t: TranslateFn, reason?: HubFailReason): string {
       return t('hub.msg.bountyNotComplete');
     case 'maxLevel':
       return t('hub.orrin.refineMax', { n: REFINE_MAX_LEVEL });
+    case 'rarity':
+      return t('hub.orrin.gloamNeedsRarity');
     default:
       return t('hub.orrin.unknownOffer');
   }
+}
+
+function gloamFailMessage(t: TranslateFn, reason?: HubFailReason): string {
+  if (reason === 'material') return t('hub.orrin.needGloamResidue');
+  return failMessage(t, reason);
 }
 
 // ---------------------------------------------------------------------------
@@ -442,18 +455,21 @@ function MaraService({ t, setAnnounce }: ServiceProps) {
 }
 
 // ---------------------------------------------------------------------------
-// Orrin — Blacksmith: buy / sell / refine
+// Orrin — Blacksmith: buy / sell / refine / gloam forge
 // ---------------------------------------------------------------------------
 
-type OrrinTab = 'buy' | 'sell' | 'refine';
+type OrrinTab = 'buy' | 'sell' | 'refine' | 'gloam';
 
 function OrrinService({ t, setAnnounce }: ServiceProps) {
   const profile = useUi((s) => s.profile);
   const hub = useUi((s) => s.hub);
+  const chapter = useUi((s) => s.chapter);
   const createdAt = useUi((s) => s.character.createdAt);
   const [tab, setTab] = useState<OrrinTab>('buy');
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
+  const [rerollTarget, setRerollTarget] = useState<ItemInstance | null>(null);
   const panelId = 'hub-orrin-panel';
+  const riftUnlocked = isRiftUnlocked(chapter);
 
   const offers = useMemo(() => rollShopStock(createdAt, hub.shopRestock), [createdAt, hub.shopRestock]);
   const available = offers.filter((o) => !hub.shopPurchased.includes(o.id));
@@ -519,10 +535,44 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
     }
   };
 
+  const rerollTargets = owned.filter(({ item }) => isGloamRerollable(item));
+  const rerollCost = rerollTarget ? gloamRerollCost(rerollTarget) : null;
+
+  const handleRerollConfirm = () => {
+    if (!rerollTarget) return;
+    const target = rerollTarget;
+    const res = gloamRerollAction(target.uid);
+    setRerollTarget(null);
+    if (res.ok) {
+      setAnnounce(t('hub.orrin.gloamRerolled', { name: itemName(t, res.item ?? target) }));
+      sfx.play('forge');
+    } else {
+      setAnnounce(gloamFailMessage(t, res.reason));
+      sfx.play('deny');
+    }
+  };
+
+  const handleExchange = (pack: GloamExchangeDef) => {
+    const res = gloamExchangeAction(pack.id);
+    if (res.ok) {
+      if (res.item) {
+        setAnnounce(t('hub.orrin.gloamExchangedItem', { pack: t(pack.nameKey), item: itemName(t, res.item) }));
+        sfx.play('questComplete');
+      } else {
+        setAnnounce(t('hub.orrin.gloamExchanged', { pack: t(pack.nameKey) }));
+        sfx.play('coin');
+      }
+    } else {
+      setAnnounce(gloamFailMessage(t, res.reason));
+      sfx.play('deny');
+    }
+  };
+
   const tabs: HubTabDef<OrrinTab>[] = [
     { id: 'buy', label: t('hub.orrin.tabBuy') },
     { id: 'sell', label: t('hub.orrin.tabSell') },
     { id: 'refine', label: t('hub.orrin.tabRefine') },
+    { id: 'gloam', label: t('hub.orrin.tabGloam') },
   ];
 
   return (
@@ -628,6 +678,92 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
               </ul>
             )}
           </div>
+        ) : tab === 'gloam' ? (
+          <div className="hub-panel__col">
+            <p className="hub-hint">{t('hub.orrin.gloamHint')}</p>
+            {!riftUnlocked ? <p className="hub-hint">{t('hub.orrin.gloamSourceLocked')}</p> : null}
+
+            <section className="hub-section" aria-label={t('hub.orrin.gloamReroll')}>
+              <h3 className="section-title">{t('hub.orrin.gloamReroll')}</h3>
+              <p className="hub-hint">{t('hub.orrin.gloamRerollHint')}</p>
+              {rerollTargets.length === 0 ? (
+                <p className="hub-empty">{t('hub.orrin.gloamNoTargets')}</p>
+              ) : (
+                <ul className="shop-list">
+                  {rerollTargets.map(({ key, item, equipped }) => {
+                    const cost = gloamRerollCost(item);
+                    if (!cost) return null;
+                    const reason =
+                      profile.gold < cost.gold
+                        ? t('hub.orrin.needGold')
+                        : profile.materials.gloamResidue < cost.gloamResidue
+                          ? t('hub.orrin.needGloamResidue')
+                          : null;
+                    return (
+                      <li key={key} className="shop-row shop-row--static">
+                        <ItemRowBody
+                          t={t}
+                          item={item}
+                          meta={`${equipped ? t('hub.orrin.equipped') : t('hub.orrin.inBag')} · ${rarityLabel(t, item.rarity)} · ${t('inv.itemLevel', { n: item.ilvl })} · ${t('hub.orrin.gloamRerollCost', { gold: cost.gold, residue: cost.gloamResidue })}`}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn--small"
+                          disabled={reason !== null}
+                          title={reason ?? undefined}
+                          onClick={() => {
+                            sfx.play('uiClick');
+                            setRerollTarget(item);
+                          }}
+                        >
+                          {t('hub.orrin.gloamRerollBtn')}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            <section className="hub-section" aria-label={t('hub.orrin.gloamExchange')}>
+              <h3 className="section-title">{t('hub.orrin.gloamExchange')}</h3>
+              <ul className="shop-list">
+                {GLOAM_EXCHANGES.map((pack) => {
+                  const reason =
+                    profile.gold < pack.costGold
+                      ? t('hub.orrin.needGold')
+                      : profile.materials.gloamResidue < pack.costResidue
+                        ? t('hub.orrin.needGloamResidue')
+                        : null;
+                  const cost =
+                    pack.costGold > 0
+                      ? t('hub.orrin.gloamCost', { gold: pack.costGold, residue: pack.costResidue })
+                      : t('hub.orrin.gloamCostResidueOnly', { residue: pack.costResidue });
+                  return (
+                    <li key={pack.id} className="shop-row shop-row--static gloam-pack">
+                      <span className="gloam-pack__badge" aria-hidden="true">
+                        ✦
+                      </span>
+                      <span className="shop-row__main">
+                        <span className="gloam-pack__name">{t(pack.nameKey)}</span>
+                        <span className="shop-row__meta">{t(pack.descKey)}</span>
+                        <span className="gloam-pack__cost">{cost}</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn--small"
+                        disabled={reason !== null}
+                        title={reason ?? undefined}
+                        onClick={() => handleExchange(pack)}
+                      >
+                        {t('hub.orrin.gloamExchangeBtn')}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          </div>
         ) : (
           <div className="hub-panel__col">
             <p className="hub-hint">{t('hub.orrin.refineHint')}</p>
@@ -676,6 +812,44 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
           </div>
         )}
       </div>
+
+      <Modal
+        open={rerollTarget !== null}
+        labelledBy="gloam-reroll-title"
+        dismissible
+        onClose={() => {
+          sfx.play('uiClose');
+          setRerollTarget(null);
+        }}
+        className="modal--confirm"
+      >
+        {rerollTarget && rerollCost ? (
+          <div className="confirm">
+            <h3 id="gloam-reroll-title" className="modal__title">
+              {t('hub.orrin.gloamRerollConfirmTitle', { name: itemName(t, rerollTarget) })}
+            </h3>
+            <p className="confirm__body">
+              {t('hub.orrin.gloamRerollConfirmBody', { gold: rerollCost.gold, residue: rerollCost.gloamResidue })}
+            </p>
+            <div className="confirm__actions">
+              <button
+                type="button"
+                className="btn"
+                data-autofocus
+                onClick={() => {
+                  sfx.play('uiClose');
+                  setRerollTarget(null);
+                }}
+              >
+                {t('hub.orrin.gloamRerollCancel')}
+              </button>
+              <button type="button" className="btn btn--primary" onClick={handleRerollConfirm}>
+                {t('hub.orrin.gloamRerollConfirm')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
     </>
   );
 }

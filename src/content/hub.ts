@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { baseById, type Rarity } from './items';
+import { MATERIAL_IDS, baseById, type MaterialId, type Rarity } from './items';
 import type { LocaleKey } from './locales';
 
 // ---------------------------------------------------------------------------
@@ -190,6 +190,87 @@ export const REFINE_MAX_LEVEL = 5;
 export const REFINE_DAMAGE_PER_LEVEL = 1.5;
 /** Extra flat armor added per refine level (armour, shields, jewellery). */
 export const REFINE_ARMOR_PER_LEVEL = 2;
+
+// ---------------------------------------------------------------------------
+// D-11 — Orrin's Gloam Forge: endgame sink for Gloam Residue (from the Gloam Rifts)
+// ---------------------------------------------------------------------------
+
+/** Only rare and legendary items can have their affixes rerolled at the Gloam Forge. */
+export const GLOAM_REROLL_RARITIES: readonly Rarity[] = ['rare', 'legendary'];
+/** Gloam Residue cost per reroll, by rarity. */
+export const GLOAM_REROLL_RESIDUE: Record<'rare' | 'legendary', number> = { rare: 4, legendary: 7 };
+/** Flat gold cost per reroll, by rarity (before the per-ilvl surcharge). */
+export const GLOAM_REROLL_GOLD_BASE: Record<'rare' | 'legendary', number> = { rare: 80, legendary: 120 };
+/** Extra gold per item level for a reroll. */
+export const GLOAM_REROLL_GOLD_PER_ILVL: Record<'rare' | 'legendary', number> = { rare: 8, legendary: 10 };
+
+export type GloamExchangeId = 'riftCache' | 'legendaryEssence' | 'emberDust';
+
+export interface GloamExchangeDef {
+  id: GloamExchangeId;
+  nameKey: LocaleKey;
+  descKey: LocaleKey;
+  costGold: number;
+  costResidue: number;
+  /** Materials granted directly by this exchange. */
+  grant?: Partial<Record<MaterialId, number>>;
+  /** Item cache: rolls one item at this ilvl with an optional legendary chance. */
+  item?: { ilvl: number; legendaryChance: number };
+}
+
+/** Three deterministic Gloam Residue exchanges (item cache, legendary essence, ember dust). */
+export const GLOAM_EXCHANGES: readonly GloamExchangeDef[] = [
+  {
+    id: 'riftCache',
+    nameKey: 'hub.orrin.gloam.riftCache.name',
+    descKey: 'hub.orrin.gloam.riftCache.desc',
+    costGold: 300,
+    costResidue: 12,
+    item: { ilvl: 28, legendaryChance: 0.18 },
+  },
+  {
+    id: 'legendaryEssence',
+    nameKey: 'hub.orrin.gloam.legendaryEssence.name',
+    descKey: 'hub.orrin.gloam.legendaryEssence.desc',
+    costGold: 150,
+    costResidue: 10,
+    grant: { legendaryEssence: 1 },
+  },
+  {
+    id: 'emberDust',
+    nameKey: 'hub.orrin.gloam.emberDust.name',
+    descKey: 'hub.orrin.gloam.emberDust.desc',
+    costGold: 0,
+    costResidue: 4,
+    grant: { emberDust: 12 },
+  },
+];
+
+const KNOWN_MATERIALS: ReadonlySet<string> = new Set(MATERIAL_IDS);
+const gloamExchangeSchema = z
+  .object({
+    id: z.enum(['riftCache', 'legendaryEssence', 'emberDust']),
+    nameKey: z.string().min(1),
+    descKey: z.string().min(1),
+    costGold: z.number().int().min(0),
+    costResidue: z.number().int().min(1),
+    grant: z.record(z.string(), z.number().int().min(0)).optional(),
+    item: z
+      .object({
+        ilvl: z.number().int().min(1).max(30),
+        legendaryChance: z.number().min(0).max(1),
+      })
+      .optional(),
+  })
+  .refine((def) => Boolean(def.grant) || Boolean(def.item), 'exchange must grant materials or an item')
+  .refine(
+    (def) => Object.keys(def.grant ?? {}).every((key) => KNOWN_MATERIALS.has(key)),
+    'exchange grants an unknown material',
+  );
+z.array(gloamExchangeSchema)
+  .min(1)
+  .refine((list) => new Set(list.map((def) => def.id)).size === list.length, 'duplicate gloam exchange ids')
+  .parse(GLOAM_EXCHANGES);
 
 // ---------------------------------------------------------------------------
 // Old Pell: stash & codex skeleton

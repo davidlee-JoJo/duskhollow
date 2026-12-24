@@ -43,6 +43,8 @@ import {
   createDefaultHubState,
   depositToStash,
   discoverCodex,
+  gloamExchange,
+  gloamRerollItem,
   refineItem,
   respecAtElowen,
   restockShop,
@@ -1044,6 +1046,29 @@ export function refineItemAction(uid: string): { ok: boolean; reason?: HubFailRe
   setState({ ...state, profile: res.profile });
   scheduleSave();
   return { ok: true, level: res.level };
+}
+
+export function gloamRerollAction(uid: string): { ok: boolean; reason?: HubFailReason; item?: ItemInstance } {
+  const res = gloamRerollItem(state.profile, state.hub, uid, state.character.createdAt);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  persistProfile(res.profile);
+  setState({ ...state, profile: res.profile, hub: res.hub });
+  scheduleSave();
+  return { ok: true, item: res.item };
+}
+
+export function gloamExchangeAction(packId: string): {
+  ok: boolean;
+  reason?: HubFailReason;
+  packId?: string;
+  item?: ItemInstance;
+} {
+  const res = gloamExchange(state.profile, state.hub, packId, state.character.createdAt);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  persistProfile(res.profile);
+  setState({ ...state, profile: res.profile, hub: res.hub });
+  scheduleSave();
+  return { ok: true, packId: res.pack.id, item: res.item };
 }
 
 export function depositStashAction(uid: string): { ok: boolean; reason?: HubFailReason } {

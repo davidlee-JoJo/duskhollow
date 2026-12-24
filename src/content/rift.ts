@@ -11,6 +11,8 @@ import type { BossId, EnemyKind } from '../game/sim/types';
 //   2–3 elite waves + the echo boss. Tiers I–X unlock one after another; clearing
 //   a new best tier unlocks the next one. Rewards are item level 24–30 with a
 //   guaranteed item and Gloam Residue materials.
+//   D-11: expanded to 7 affixes and 9 arena modules (all four chapters' a/b
+//   zones plus the Ashen Throne); Gloam Residue can be spent at Orrin's Gloam Forge.
 // ---------------------------------------------------------------------------
 
 export const RIFT_TIER_MIN = 1;
@@ -82,7 +84,15 @@ export function riftTierRoman(raw: number): string {
 // Affixes (rolled 3–5 per run; every affix has a real simulation effect)
 // ---------------------------------------------------------------------------
 
-export const RIFT_AFFIX_IDS = ['gloamRise', 'bloodless', 'emberdrought', 'fragileOath', 'eclipseOverload'] as const;
+export const RIFT_AFFIX_IDS = [
+  'gloamRise',
+  'bloodless',
+  'emberdrought',
+  'fragileOath',
+  'eclipseOverload',
+  'gildedGloam',
+  'gloamVeil',
+] as const;
 export type RiftAffixId = (typeof RIFT_AFFIX_IDS)[number];
 
 export interface RiftAffixDef {
@@ -142,6 +152,20 @@ export const RIFT_AFFIXES: Record<RiftAffixId, RiftAffixDef> = {
     itemChanceMult: 1.25,
     rareChanceBonus: 0.08,
   },
+  gildedGloam: {
+    id: 'gildedGloam',
+    nameKey: 'rift.affix.gildedGloam.name',
+    descKey: 'rift.affix.gildedGloam.desc',
+    enemyHpMult: 1.15,
+    rewardMult: 1.3,
+  },
+  gloamVeil: {
+    id: 'gloamVeil',
+    nameKey: 'rift.affix.gloamVeil.name',
+    descKey: 'rift.affix.gloamVeil.desc',
+    playerTakenMult: 0.85,
+    enemyHpMult: 1.25,
+  },
 };
 
 export const RiftAffixIdSchema = z.enum(RIFT_AFFIX_IDS);
@@ -151,7 +175,17 @@ export const RiftAffixIdSchema = z.enum(RIFT_AFFIX_IDS);
 // ---------------------------------------------------------------------------
 
 /** Chapter arenas reused (with their map plates/shades) as rift modules. */
-export const RIFT_ARENAS = ['ch1-a', 'ch2-a', 'ch3-a', 'ch4-a', 'ch4-b', 'ch4-boss'] as const;
+export const RIFT_ARENAS = [
+  'ch1-a',
+  'ch1-b',
+  'ch2-a',
+  'ch2-b',
+  'ch3-a',
+  'ch3-b',
+  'ch4-a',
+  'ch4-b',
+  'ch4-boss',
+] as const;
 export type RiftArenaId = (typeof RIFT_ARENAS)[number];
 
 /** The echo boss is one of the four campaign bosses (scaled by tier/cycle/affixes). */
