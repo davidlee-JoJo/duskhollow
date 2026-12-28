@@ -1,30 +1,5 @@
 import type { TranslateFn } from '../content/locales';
-import type { ControlScheme } from '../game/sim/types';
 import { useUi, updateSettings } from '../app/store';
-
-export function SchemeChooser({ t }: { t: TranslateFn }) {
-  const current = useUi((s) => s.settings.controlScheme);
-  const options: { id: ControlScheme; title: string; hint: string }[] = [
-    { id: 'modern', title: t('settings.schemeModern'), hint: t('settings.schemeModernHint') },
-    { id: 'classic', title: t('settings.schemeClassic'), hint: t('settings.schemeClassicHint') },
-  ];
-  return (
-    <div className="scheme-grid" role="group" aria-label={t('settings.controlScheme')}>
-      {options.map((opt) => (
-        <button
-          key={opt.id}
-          type="button"
-          className={`choice-btn${current === opt.id ? ' is-active' : ''}`}
-          aria-pressed={current === opt.id}
-          onClick={() => updateSettings({ controlScheme: opt.id })}
-        >
-          <span className="choice-btn__title">{opt.title}</span>
-          <span className="choice-btn__hint">{opt.hint}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
 
 export function LanguageChooser({ t }: { t: TranslateFn }) {
   const locale = useUi((s) => s.settings.locale);
@@ -127,8 +102,7 @@ export function GameSettings({ t }: { t: TranslateFn }) {
   const settings = useUi((s) => s.settings);
   return (
     <div className="settings-block">
-      <h3 className="section-title">{t('settings.controlScheme')}</h3>
-      <SchemeChooser t={t} />
+      <h3 className="section-title">{t('settings.heading')}</h3>
       <LanguageChooser t={t} />
       <ToggleRow
         label={t('settings.screenShake')}
@@ -174,16 +148,11 @@ export function GameSettings({ t }: { t: TranslateFn }) {
   );
 }
 
-export function ControlsList({ t, scheme, compact = false }: { t: TranslateFn; scheme?: ControlScheme; compact?: boolean }) {
-  const current = useUi((s) => s.settings.controlScheme);
-  const active = scheme ?? current;
+export function ControlsList({ t, compact = false }: { t: TranslateFn; compact?: boolean }) {
   const rows: { label: string; value: string }[] = [
-    { label: t('controls.move'), value: active === 'modern' ? t('controls.moveModern') : t('controls.moveClassic') },
+    { label: t('controls.move'), value: t('controls.moveValue') },
     ...(compact ? [] : [{ label: t('controls.aim'), value: t('controls.aimValue') }]),
-    {
-      label: t('controls.basic'),
-      value: active === 'modern' ? t('controls.basicModern') : t('controls.basicClassic'),
-    },
+    { label: t('controls.basic'), value: t('controls.basicValue') },
     { label: t('controls.skill1'), value: t('controls.skill1Value') },
     { label: t('controls.skills'), value: t('controls.skillsValue') },
     { label: t('controls.build'), value: t('controls.buildValue') },

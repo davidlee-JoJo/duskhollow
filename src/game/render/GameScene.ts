@@ -49,8 +49,6 @@ import type { ZoneId } from '../sim/hub';
 import type {
   BossId,
   BossPhase,
-  BufferedAction,
-  ControlScheme,
   EnemyKind,
   EnemyState,
   FrameInput,
@@ -242,7 +240,6 @@ export class GameScene extends Phaser.Scene {
 
   private accumulator = 0;
   private hitStop = 0;
-  private leftPressed = false;
   private hudTimer = 0;
   private visualTime = 0;
   private burnEmberTimer = 0;
@@ -406,7 +403,6 @@ export class GameScene extends Phaser.Scene {
     this.destroyFloaters();
     this.accumulator = 0;
     this.hitStop = 0;
-    this.leftPressed = false;
     this.hudTimer = 0;
     this.burnEmberTimer = 0;
     this.lastFootstepStep = -999;
@@ -465,7 +461,6 @@ export class GameScene extends Phaser.Scene {
     this.applyZoom();
     this.snapCamera();
 
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
     registerGameBridge({ restartRun: () => this.restartRun(), restAtHub: () => this.restAtHub() });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.onShutdown, this);
@@ -483,7 +478,6 @@ export class GameScene extends Phaser.Scene {
             rightDown: p.rightButtonDown(),
             isDown: p.isDown,
             buttons: p.buttons,
-            leftPressedFlag: this.leftPressed,
             zoom: this.cameras.main.zoom,
             scrollX: this.cameras.main.scrollX,
             scrollY: this.cameras.main.scrollY,
@@ -521,17 +515,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onShutdown(): void {
-    this.input.off(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this);
     this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.keys.dispose();
     this.destroyFloaters();
     registerGameBridge(null);
-  }
-
-  private onPointerDown(pointer: Phaser.Input.Pointer): void {
-    const ui = getUiState();
-    if (ui.phase !== 'playing' || ui.pauseOpen || ui.dead || ui.zoneId === 'hub') return;
-    if (pointer.button === 0) this.leftPressed = true;
   }
 
   /** D-4: Elowen's free town blessing — refill life, potions and dodge charges without touching the wave. */
@@ -615,15 +602,11 @@ export class GameScene extends Phaser.Scene {
 
     if (!frozen) {
       if (active) {
-        this.tickSimulation(ui, dt);
-      } else {
-        this.leftPressed = false;
+        this.tickSimulation(dt);
       }
       this.updateFx(dt);
       this.updateFloaters(dt);
       this.publishHud(false, dt);
-    } else {
-      this.leftPressed = false;
     }
 
     this.renderAll(getUiState());
@@ -640,21 +623,19 @@ export class GameScene extends Phaser.Scene {
     this.publishHud(true);
   }
 
-  private tickSimulation(ui: UiState, dt: number): void {
+  private tickSimulation(dt: number): void {
     if (this.hitStop > 0) {
       this.hitStop = Math.max(0, this.hitStop - dt);
       return;
     }
 
-    const base = this.buildInput(ui, [], this.leftPressed);
+    const base = this.buildInput();
     this.accumulator += dt;
 
     let steps = 0;
     let first = true;
     while (this.accumulator >= FIXED_DT && steps < 4) {
-      const frame: FrameInput = first
-        ? { ...base, actions: this.keys.drainActions() }
-        : { ...base, actions: [], primaryPressed: false };
+      const frame: FrameInput = first ? { ...base, actions: this.keys.drainActions() } : base;
       this.sim.step(FIXED_DT, frame);
       this.accumulator -= FIXED_DT;
       steps += 1;
@@ -663,7 +644,6 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (steps > 0) {
-      this.leftPressed = false;
       if (this.accumulator > FIXED_DT) this.accumulator = 0;
       this.handleEvents();
       this.updateFootsteps();
@@ -684,24 +664,20 @@ export class GameScene extends Phaser.Scene {
     sfx.play(`footstep${this.footstepIndex + 1}` as SfxName);
   }
 
-  private buildInput(ui: UiState, actions: BufferedAction[], includePress: boolean): FrameInput {
+  private buildInput(): FrameInput {
     const pointer = this.input.activePointer;
     const wp = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
     const ground = screenToGround(wp.x, wp.y);
     const aim = { x: clamp(ground.x, 0.4, COLS - 0.4), y: clamp(ground.y, 0.4, ROWS - 0.4) };
     const axes = this.keys.getScreenAxes();
     const move = screenDirToGround(axes.x, axes.y);
-    const scheme: ControlScheme = ui.settings.controlScheme;
 
     return {
-      scheme,
       move,
       aim,
       primaryHeld: pointer.leftButtonDown(),
-      primaryPressed: includePress && this.leftPressed,
       secondaryHeld: pointer.rightButtonDown(),
-      shiftHeld: this.keys.isShiftDown(),
-      actions,
+      actions: [],
     };
   }
 
@@ -753,7 +729,6 @@ export class GameScene extends Phaser.Scene {
       guardTimer: p.guardTimer,
       unbrokenTimer: p.unbrokenTimer,
       dead: p.dead,
-      controlScheme: ui.settings.controlScheme,
       skills,
       chapterZone: isChapterZoneId(sim.zoneId) ? sim.zoneId : sim.zoneId === 'rift' ? 'rift' : null,
       chapterWave: sim.wave,

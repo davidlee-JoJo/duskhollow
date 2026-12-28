@@ -13,13 +13,10 @@ function makeSim(): GameSim {
 
 function input(overrides: Partial<FrameInput> = {}): FrameInput {
   return {
-    scheme: 'modern',
     move: { x: 0, y: 0 },
     aim: { x: 18, y: 13 },
     primaryHeld: false,
-    primaryPressed: false,
     secondaryHeld: false,
-    shiftHeld: false,
     actions: [],
     ...overrides,
   };
@@ -258,48 +255,30 @@ describe('GameSim — core actions', () => {
   });
 });
 
-describe('GameSim — control schemes', () => {
-  it('Classic click-to-move walks around the rubble obstacle to the clicked point', () => {
-    const sim = makeSim();
-    const goal = { x: 22, y: 13 };
-    sim.step(DT, input({ scheme: 'classic', aim: goal, primaryPressed: true, primaryHeld: true }));
-    // Releasing LMB keeps the command until arrival.
-    stepFrames(sim, 180, () => input({ scheme: 'classic', aim: goal }));
-
-    expect(dist(sim.player.pos, goal)).toBeLessThan(0.3);
-    expect(collides(ARENA, sim.player.pos.x, sim.player.pos.y, sim.player.radius)).toBe(false);
-    expect(sim.player.pos.x).toBeGreaterThan(21.5);
-  });
-
-  it('Classic clicking an enemy chases and attacks until it dies', () => {
-    const sim = makeSim();
-    const thrall = sim.spawnEnemy('thrall', { x: 18.5, y: 10.5 }, 1, 0);
-    const click = { x: 18.5, y: 10.5 };
-    sim.step(DT, input({ scheme: 'classic', aim: click, primaryPressed: true, primaryHeld: true }));
-    stepFrames(sim, 90, () => input({ scheme: 'classic', aim: click, primaryHeld: true }));
-
-    expect(sim.getEnemyById(thrall.id)).toBeUndefined();
-    expect(sim.kills).toBe(1);
-    // The hero took some chip damage or at least stayed alive during the duel.
-    expect(sim.player.dead).toBe(false);
-  });
-
-  it('Classic Shift + click performs an attack in place without moving', () => {
-    const sim = makeSim();
-    const start = { ...sim.player.pos };
-    sim.step(DT, input({ scheme: 'classic', aim: { x: 18, y: 13 }, primaryPressed: true, shiftHeld: true }));
-    expect(sim.player.action.kind).toBe('attack');
-    stepFrames(sim, 20, () => input({ scheme: 'classic', aim: { x: 18, y: 13 } }));
-    expect(dist(sim.player.pos, start)).toBeLessThan(0.01);
-  });
-
-  it('Modern WASD movement and held LMB attacks work without click commands', () => {
+describe('GameSim — modern controls (D-13: classic scheme removed)', () => {
+  it('WASD movement walks without click commands', () => {
     const sim = makeSim();
     // Screen-right is ground dir (1, -1) normalized.
     stepFrames(sim, 30, () => input({ move: normalize({ x: 1, y: -1 }) }));
     expect(sim.player.pos.x).toBeGreaterThan(17);
     expect(sim.player.pos.y).toBeLessThan(12);
     expect(sim.player.action.kind).toBe('idle');
+  });
+
+  it('held LMB attacks toward the cursor in place without moving the hero', () => {
+    const sim = makeSim();
+    const start = { ...sim.player.pos };
+    sim.step(DT, input({ aim: { x: 22, y: 13 }, primaryHeld: true }));
+    expect(sim.player.action.kind).toBe('attack');
+    expect(sim.player.action.kind === 'attack' ? sim.player.action.skill : null).toBe('basic');
+    stepFrames(sim, 20, () => input({ aim: { x: 22, y: 13 } }));
+    expect(dist(sim.player.pos, start)).toBeLessThan(0.01);
+  });
+
+  it('held RMB casts the slotted skill toward the cursor', () => {
+    const sim = makeSim();
+    sim.step(DT, input({ aim: { x: 21, y: 13 }, secondaryHeld: true }));
+    expect(sim.player.action.kind).not.toBe('idle');
   });
 });
 

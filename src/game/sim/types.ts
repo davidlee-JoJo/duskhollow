@@ -2,7 +2,6 @@ import type { Vec2 } from '../shared/iso';
 import type { MaterialId, Rarity } from '../../content/items';
 import type { ItemInstance } from './items';
 
-export type ControlScheme = 'modern' | 'classic';
 export type EnemyKind =
   | 'thrall'
   | 'knight'
@@ -142,15 +141,13 @@ export type TalentProc =
   | 'smokeBurst';
 
 export interface FrameInput {
-  scheme: ControlScheme;
   /** Desired movement from WASD, already converted to normalized ground space. */
   move: Vec2;
   /** Ground-space cursor position. */
   aim: Vec2;
+  /** D-13: modern-only controls — held LMB attacks toward the cursor, RMB casts the slotted skill. */
   primaryHeld: boolean;
-  primaryPressed: boolean;
   secondaryHeld: boolean;
-  shiftHeld: boolean;
   actions: BufferedAction[];
 }
 

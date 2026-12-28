@@ -73,7 +73,7 @@ import {
   type SaveSlotId,
   type SaveSummary,
 } from '../game/save/saveStore';
-import type { BossId, BossPhase, ControlScheme } from '../game/sim/types';
+import type { BossId, BossPhase } from '../game/sim/types';
 import {
   canReoath,
   chapterClearCount,
@@ -98,7 +98,6 @@ import {
 } from '../game/sim/rift';
 
 export interface Settings {
-  controlScheme: ControlScheme;
   locale: Locale;
   screenShake: boolean;
   damageNumbers: boolean;
@@ -171,7 +170,6 @@ export interface HudState {
   guardTimer: number;
   unbrokenTimer: number;
   dead: boolean;
-  controlScheme: ControlScheme;
   skills: Record<string, SkillHudState>;
   /** D-5: active chapter zone id (null in hub / proving ground). */
   chapterZone: string | null;
@@ -243,7 +241,8 @@ const PROFILE_KEY = 'duskhollow.p2.profile';
 const volumeSchema = z.number().int().min(0).max(100).catch(100).default(100);
 
 export const SettingsSchema = z.object({
-  controlScheme: z.enum(['modern', 'classic']),
+  // D-13: classic click-to-move was removed; legacy blobs with `controlScheme` still parse
+  // (Zod strips the unknown key) and always run with modern WASD + mouse-aim controls.
   locale: z.enum(['zh-TW', 'en']),
   screenShake: z.boolean(),
   damageNumbers: z.boolean(),
@@ -261,7 +260,6 @@ function prefersReducedMotion(): boolean {
 
 function defaultSettings(): Settings {
   return {
-    controlScheme: 'modern',
     locale: 'zh-TW',
     screenShake: !prefersReducedMotion(),
     damageNumbers: true,
@@ -386,7 +384,6 @@ function defaultSkillHud(build: BuildState): Record<string, SkillHudState> {
 }
 
 export function makeInitialHud(
-  settings: Settings,
   bestWave: number,
   build: BuildState = createDefaultBuild(),
   profile?: ProfileState,
@@ -417,7 +414,6 @@ export function makeInitialHud(
     guardTimer: 0,
     unbrokenTimer: 0,
     dead: false,
-    controlScheme: settings.controlScheme,
     skills: defaultSkillHud(build),
     chapterZone: null,
     chapterWave: 0,
@@ -443,7 +439,7 @@ function createInitialState(): UiState {
     buildOpen: false,
     inventoryOpen: false,
     dead: false,
-    hud: makeInitialHud(settings, bestWave, build, profile),
+    hud: makeInitialHud(bestWave, build, profile),
     settings,
     build,
     profile,
@@ -535,11 +531,7 @@ export function updateSettings(patch: Partial<Settings>): void {
   const settings: Settings = { ...state.settings, ...patch };
   persistSettings(settings);
   applyDocumentLang(settings.locale);
-  const hud =
-    settings.controlScheme !== state.settings.controlScheme
-      ? { ...state.hud, controlScheme: settings.controlScheme }
-      : state.hud;
-  setState({ ...state, settings, hud });
+  setState({ ...state, settings });
 }
 
 export function pushToast(key: LocaleKey, vars?: Record<string, string | number>, tone: ToastState['tone'] = 'info'): void {
@@ -588,7 +580,7 @@ export function resetUiForNewRun(): void {
     chapterClear: null,
     riftClear: null,
     subtitle: null,
-    hud: makeInitialHud(state.settings, state.hud.bestWave, state.build, state.profile),
+    hud: makeInitialHud(state.hud.bestWave, state.build, state.profile),
   });
 }
 
@@ -1170,7 +1162,7 @@ function applySaveData(save: SaveData): void {
   persistBuild(save.build);
   persistProfile(save.profile);
   persistBestWave(save.bestWave);
-  const baseHud = makeInitialHud(state.settings, save.bestWave, save.build, save.profile);
+  const baseHud = makeInitialHud(save.bestWave, save.build, save.profile);
   const hub = save.zoneId === 'hub' ? markHubArrival(save.hub) : save.hub;
   setState({
     ...state,
@@ -1193,7 +1185,7 @@ function applySaveData(save: SaveData): void {
     inventoryOpen: false,
     toast: null,
     banner: null,
-    hud: { ...baseHud, controlScheme: state.settings.controlScheme },
+    hud: baseHud,
     save: { ...state.save, hydrated: true, lastSavedAt: save.savedAt },
   });
 }
@@ -1361,7 +1353,7 @@ export async function clearCurrentSaveAction(): Promise<void> {
     pauseOpen: false,
     buildOpen: false,
     inventoryOpen: false,
-    hud: makeInitialHud(state.settings, 0, build, profile),
+    hud: makeInitialHud(0, build, profile),
     save: { ...state.save, lastSavedAt: null, hydrated: true },
   });
 }
@@ -1446,7 +1438,7 @@ export async function createCharacterAction(slot: SaveSlotId, opts: NewCharacter
     pauseOpen: false,
     buildOpen: false,
     inventoryOpen: false,
-    hud: makeInitialHud(state.settings, 0, build, profile),
+    hud: makeInitialHud(0, build, profile),
     save: { ...state.save, lastSavedAt: data.savedAt, hydrated: true },
   });
   return true;

@@ -14,6 +14,7 @@ import { InventoryDialog } from '../ui/InventoryDialog';
 import { PauseDialog } from '../ui/PauseDialog';
 import { RiftClearDialog } from '../ui/RiftClearDialog';
 import { StartDialog } from '../ui/StartDialog';
+import { TitleScreen } from '../ui/TitleScreen';
 import {
   autosaveNow,
   getUiState,
@@ -83,6 +84,8 @@ export function App() {
   const zoneId = useUi((s) => s.zoneId);
   // Character select / create overlay: opened from the title screen or the pause menu.
   const [charSelectOpen, setCharSelectOpen] = useState(false);
+  // D-13: the opening title screen comes first; the start menu opens only after entering.
+  const [titleEntered, setTitleEntered] = useState(false);
 
   // Unlock WebAudio (SFX + music director) on the first user gesture (browser autoplay policy).
   useEffect(() => {
@@ -200,9 +203,21 @@ export function App() {
     if (dead && pauseOpen) setPauseOpen(false);
   }, [dead, pauseOpen]);
 
+  const handleTitleEnter = () => {
+    sfx.unlock();
+    audioDirector.unlock();
+    sfx.play('portal');
+    setTitleEntered(true);
+  };
+
+  const handleBackToTitle = () => {
+    setTitleEntered(false);
+  };
+
   const handleEnter = () => {
     sfx.unlock();
     audioDirector.unlock();
+    sfx.play('uiClick');
     setCharSelectOpen(true);
   };
 
@@ -280,7 +295,12 @@ export function App() {
         <Hud onPause={handleOpenPause} onOpenBuild={handleOpenBuild} onOpenInventory={handleOpenInventory} />
       ) : null}
 
-      <StartDialog open={phase === 'intro' && !charSelectOpen} onEnter={handleEnter} />
+      <TitleScreen open={phase === 'intro' && !titleEntered} onEnter={handleTitleEnter} />
+      <StartDialog
+        open={phase === 'intro' && titleEntered && !charSelectOpen}
+        onEnter={handleEnter}
+        onBack={handleBackToTitle}
+      />
       <CharacterSelectDialog
         open={charSelectOpen}
         onClose={() => setCharSelectOpen(false)}

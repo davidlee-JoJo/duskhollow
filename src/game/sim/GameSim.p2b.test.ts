@@ -15,13 +15,10 @@ const DT = 1 / 60;
 
 function input(overrides: Partial<FrameInput> = {}): FrameInput {
   return {
-    scheme: 'modern',
     move: { x: 0, y: 0 },
     aim: { x: 18, y: 13 },
     primaryHeld: false,
-    primaryPressed: false,
     secondaryHeld: false,
-    shiftHeld: false,
     actions: [],
     ...overrides,
   };

@@ -78,10 +78,6 @@ export class KeyboardInput {
     return this.held.has(code);
   }
 
-  isShiftDown(): boolean {
-    return this.held.has('ShiftLeft') || this.held.has('ShiftRight');
-  }
-
   /** Raw screen-space axes: x = right, y = down. */
   getScreenAxes(): { x: number; y: number } {
     const x = (this.held.has('KeyD') ? 1 : 0) - (this.held.has('KeyA') ? 1 : 0);

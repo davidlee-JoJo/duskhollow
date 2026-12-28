@@ -233,13 +233,11 @@ export function Hud({
     return () => window.clearTimeout(timer);
   }, [subtitle]);
 
-  const isModern = hud.controlScheme === 'modern';
   const countdown = Math.max(0, Math.ceil(hud.waveTimer));
 
   return (
     <div
       className={`hud${hud.boss ? ' hud--boss' : ''}`}
-      data-scheme={hud.controlScheme}
       data-class={kit.id}
       style={{ '--class-accent': kit.color } as CSSProperties}
     >
@@ -309,7 +307,6 @@ export function Hud({
         )}
 
         <div className="hud__actions">
-          <span className="scheme-chip">{isModern ? t('hud.schemeModern') : t('hud.schemeClassic')}</span>
           <span className="gold-chip" aria-label={t('hud.gold', { n: gold })}>
             <span className="gold-chip__coin" aria-hidden="true">
               ◆
@@ -478,7 +475,7 @@ export function Hud({
         </div>
       </div>
 
-      <p className="hud__hint">{isModern ? t('hud.hintModern') : t('hud.hintClassic')}</p>
+      <p className="hud__hint">{t('hud.hint')}</p>
     </div>
   );
 }

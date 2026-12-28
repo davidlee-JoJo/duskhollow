@@ -229,8 +229,8 @@ describe('D-12 — music director suspends / resumes with page visibility', () =
   });
 });
 
-describe('D-6 — settings migration for volume tracks', () => {
-  it('fills master / sfx / music volumes with 100 for pre-D-6 localStorage blobs', () => {
+describe('D-6 / D-13 — settings migration for volume tracks and modern-only controls', () => {
+  it('fills master / sfx / music volumes with 100 for pre-D-6 blobs and drops legacy controlScheme', () => {
     const legacy = {
       controlScheme: 'classic',
       locale: 'en',
@@ -240,7 +240,6 @@ describe('D-6 — settings migration for volume tracks', () => {
     };
     const migrated = migrateSettings(legacy);
     expect(migrated).toMatchObject({
-      controlScheme: 'classic',
       locale: 'en',
       screenShake: false,
       damageNumbers: false,
@@ -249,11 +248,12 @@ describe('D-6 — settings migration for volume tracks', () => {
       sfxVolume: 100,
       musicVolume: 100,
     });
+    // D-13: classic click-to-move was removed; stored scheme values are ignored/stripped.
+    expect('controlScheme' in migrated).toBe(false);
   });
 
   it('keeps valid volume values and falls back to 100 for invalid ones', () => {
     const migrated = migrateSettings({
-      controlScheme: 'modern',
       locale: 'zh-TW',
       screenShake: true,
       damageNumbers: true,

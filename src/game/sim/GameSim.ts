@@ -61,7 +61,6 @@ import type {
   BurnPatch,
   CastSkill,
   ChestState,
-  ControlScheme,
   EnemyAttackKind,
   EnemyKind,
   EnemyState,
@@ -169,36 +168,11 @@ function isCircleAttack(attack: EnemyAttackKind): boolean {
   return attack === 'knightSlam' || attack === 'archivistSlam' || attack === 'anvilSlam' || attack === 'eclipseSlam';
 }
 
-interface ClassicState {
-  attackTargetId: number | null;
-  moveTarget: Vec2 | null;
-  path: Vec2[];
-  pathIndex: number;
-  pathTarget: Vec2;
-  lastAimIssued: Vec2 | null;
-  repathTimer: number;
-}
-
-function emptyClassic(): ClassicState {
-  return {
-    attackTargetId: null,
-    moveTarget: null,
-    path: [],
-    pathIndex: 0,
-    pathTarget: { x: 0, y: 0 },
-    lastAimIssued: null,
-    repathTimer: 0,
-  };
-}
-
 const EMPTY_INPUT: FrameInput = {
-  scheme: 'modern',
   move: { x: 0, y: 0 },
   aim: { x: 16, y: 10 },
   primaryHeld: false,
-  primaryPressed: false,
   secondaryHeld: false,
-  shiftHeld: false,
   actions: [],
 };
 
@@ -265,8 +239,6 @@ export class GameSim {
   private readonly autoWaves: boolean;
   private events: SimEvent[] = [];
   private input: FrameInput = EMPTY_INPUT;
-  private scheme: ControlScheme = 'modern';
-  private classic: ClassicState = emptyClassic();
   private buffered: { action: BufferedAction; expiresAt: number }[] = [];
   private nextEnemyId = 1;
   private nextLootId = 1;
@@ -613,11 +585,6 @@ export class GameSim {
   step(dt: number, input: FrameInput): void {
     if (dt <= 0) return;
 
-    if (input.scheme !== this.scheme) {
-      this.scheme = input.scheme;
-      this.classic = emptyClassic();
-      this.buffered = [];
-    }
     this.input = input;
     this.aim = { x: input.aim.x, y: input.aim.y };
     this.time += dt;
@@ -858,7 +825,6 @@ export class GameSim {
         p.facing = length(dir) > 0.01 ? normalize(dir) : normalize({ x: 1, y: -1 });
         p.resource -= cost;
         p.cooldowns[skillId] = this.getSkillCooldownTotal(skillId);
-        this.clearClassic();
         p.action = {
           kind: 'attack',
           skill: skillId,
@@ -881,7 +847,6 @@ export class GameSim {
         p.guardTimer = def.guardDuration + fx.guardDurationBonus;
         p.guardReduction = clamp(def.guardReduction + fx.guardReductionBonus, 0, 0.9);
         p.facing = { ...dir };
-        this.clearClassic();
         p.action = {
           kind: 'bulwark',
           timer: 0,
@@ -907,7 +872,6 @@ export class GameSim {
         p.resource -= cost;
         p.cooldowns.gravebreaker = this.getSkillCooldownTotal('gravebreaker');
         p.facing = { ...dir };
-        this.clearClassic();
         p.action = {
           kind: 'gravebreaker',
           timer: 0,
@@ -928,7 +892,6 @@ export class GameSim {
         p.resource -= cost;
         p.cooldowns.unbroken = this.getSkillCooldownTotal('unbroken');
         p.facing = this.aimDir(aim);
-        this.clearClassic();
         p.action = { kind: 'unbroken', timer: 0, duration: def.castDuration };
         p.lastCombatTime = this.time;
         this.emit({ type: 'cast', skill: 'unbroken', pos: { ...p.pos }, facing: { ...p.facing } });
@@ -953,7 +916,6 @@ export class GameSim {
       p.resource -= cost;
       p.cooldowns.huntersMark = this.getSkillCooldownTotal('huntersMark');
       p.facing = normalize(sub(target.pos, p.pos));
-      this.clearClassic();
       p.action = {
         kind: 'attack', skill: 'huntersMark', timer: 0, hitAt: markDef.hitAt, endAt: markDef.endAt, hitDone: false,
         facing: { ...p.facing }, aim: { ...target.pos },
@@ -971,7 +933,6 @@ export class GameSim {
       p.resource -= cost;
       p.cooldowns.smokeVeil = this.getSkillCooldownTotal('smokeVeil');
       p.facing = { ...dir };
-      this.clearClassic();
       if (this.tn('smokeEvade') > 0) {
         p.iframes = Math.max(p.iframes, 0.6);
         p.dodgeCharges = Math.min(PLAYER.dodge.charges, p.dodgeCharges + 1);
@@ -1008,7 +969,6 @@ export class GameSim {
     p.facing = length(dir) > 0.01 ? normalize(dir) : normalize({ x: 1, y: -1 });
     p.resource -= cost;
     p.cooldowns[skillId] = this.getSkillCooldownTotal(skillId);
-    this.clearClassic();
     p.action = {
       kind: 'attack',
       skill: skillId,
@@ -1033,7 +993,6 @@ export class GameSim {
     p.facing = length(dir) > 0.01 ? normalize(dir) : normalize({ x: 1, y: -1 });
     p.resource -= cost;
     p.cooldowns[skillId] = this.getSkillCooldownTotal(skillId);
-    this.clearClassic();
     p.action = {
       kind: 'attack',
       skill: skillId,
@@ -1123,7 +1082,6 @@ export class GameSim {
     if (p.dodgeRecharge <= 0) p.dodgeRecharge = this.getDodgeRechargeTotal();
     p.iframes = Math.max(p.iframes, def.iframes);
     p.facing = { ...dir };
-    this.clearClassic();
     p.action = {
       kind: 'dodge',
       timer: 0,
@@ -1136,213 +1094,17 @@ export class GameSim {
   }
 
   // -------------------------------------------------------------------------
-  // Idle intent (held inputs, click-to-move, WASD)
+  // Idle intent (modern-only controls: WASD movement + held LMB / RMB)
   // -------------------------------------------------------------------------
 
   private updateIdleIntent(input: FrameInput, dt: number): void {
-    // Held RMB always tries the skill loaded in the RMB slot (both schemes).
+    // Held RMB always tries the skill loaded in the RMB slot.
     if (input.secondaryHeld) {
       const res = this.tryStartSkill(this.build.loadout.RMB, input.aim);
       if (res.ok) return;
     }
-
-    if (input.scheme === 'modern') {
-      if (input.primaryHeld && this.tryStartBasic(this.aimDir(input.aim)).ok) return;
-      this.moveFromWasd(input, dt);
-      return;
-    }
-
-    // Classic scheme: WASD stays available as a fallback and cancels click commands.
-    if (length(input.move) > 0.1) {
-      this.clearClassic();
-      this.moveFromWasd(input, dt);
-      return;
-    }
-    if (input.secondaryHeld) return;
-    this.updateClassicIntent(input, dt);
-  }
-
-  private updateClassicIntent(input: FrameInput, dt: number): void {
-    const p = this.player;
-    const c = this.classic;
-
-    if (input.primaryPressed) {
-      if (input.shiftHeld) {
-        c.attackTargetId = null;
-        c.moveTarget = null;
-        c.path = [];
-        const res = this.tryStartBasic(this.aimDir(input.aim));
-        if (res.ok) {
-          c.lastAimIssued = { ...input.aim };
-          return;
-        }
-      } else {
-        const target = this.findEnemyNearPoint(input.aim, 0.95);
-        if (target) {
-          c.attackTargetId = target.id;
-          c.moveTarget = null;
-          c.path = [];
-          c.pathIndex = 0;
-          c.pathTarget = { ...target.pos };
-          c.repathTimer = 0;
-          c.lastAimIssued = null;
-        } else {
-          c.attackTargetId = null;
-          this.setClassicMoveTarget(input.aim);
-          c.lastAimIssued = { ...input.aim };
-        }
-      }
-    }
-
-    // Hold-to-steer: while LMB is held, dragging the cursor reissues a move command.
-    if (input.primaryHeld && !input.shiftHeld && c.attackTargetId == null) {
-      const last = c.lastAimIssued;
-      if (!last || dist(last, input.aim) > 0.3) {
-        this.setClassicMoveTarget(input.aim);
-        c.lastAimIssued = { ...input.aim };
-      }
-    }
-
-    // Attack-target command persists until the target dies or another command replaces it.
-    if (c.attackTargetId != null) {
-      const target = this.enemies.find((e) => e.id === c.attackTargetId && !e.dead);
-      if (!target) {
-        c.attackTargetId = null;
-        c.moveTarget = null;
-        c.path = [];
-        return;
-      }
-      const d = dist(p.pos, target.pos);
-      if (d <= this.kit.basic.range) {
-        if (this.tryStartBasic(normalize(sub(target.pos, p.pos))).ok) return;
-      }
-      this.chaseClassicTarget(target, dt);
-      return;
-    }
-
-    if (c.moveTarget != null) {
-      this.followClassicPath(dt);
-    }
-  }
-
-  private findEnemyNearPoint(point: Vec2, maxDist: number): EnemyState | null {
-    let best: EnemyState | null = null;
-    let bestD = Infinity;
-    for (const e of this.enemies) {
-      if (e.dead) continue;
-      const d = dist(e.pos, point);
-      const score = d - e.radius;
-      if (d <= maxDist + e.radius && score < bestD) {
-        best = e;
-        bestD = score;
-      }
-    }
-    return best;
-  }
-
-  private setClassicMoveTarget(goal: Vec2): void {
-    const p = this.player;
-    const path = findPath(this.arena, p.pos, goal);
-    const c = this.classic;
-    if (path.length === 0) {
-      c.moveTarget = null;
-      c.path = [];
-      c.pathIndex = 0;
-      return;
-    }
-    c.attackTargetId = null;
-    c.path = path;
-    c.pathIndex = 0;
-    c.moveTarget = { ...(path[path.length - 1] as Vec2) };
-  }
-
-  private followClassicPath(dt: number): void {
-    const c = this.classic;
-    if (c.moveTarget == null) return;
-    const reached = this.moveAlongClassicPath(dt);
-    if (reached) {
-      c.moveTarget = null;
-      c.path = [];
-      c.pathIndex = 0;
-    }
-  }
-
-  /** Move along this.classic.path. Returns true when the end is reached or the path is empty. */
-  private moveAlongClassicPath(dt: number): boolean {
-    const p = this.player;
-    const c = this.classic;
-    if (c.path.length === 0) return true;
-
-    while (c.pathIndex < c.path.length - 1 && dist(p.pos, c.path[c.pathIndex] as Vec2) < 0.2) {
-      c.pathIndex += 1;
-    }
-    let wp = c.path[c.pathIndex] as Vec2;
-    const dToWp = dist(p.pos, wp);
-    if (dToWp < 0.18) {
-      c.pathIndex += 1;
-      if (c.pathIndex >= c.path.length) return true;
-      wp = c.path[c.pathIndex] as Vec2;
-    }
-    const dir = normalize(sub(wp, p.pos));
-    const step = Math.min(this.moveSpeed * dt, dist(p.pos, wp));
-    const moved = moveWithCollision(this.arena, p.pos, dir.x * step, dir.y * step, p.radius);
-    const actuallyMoved = dist(p.pos, { x: moved.x, y: moved.y });
-    p.pos.x = moved.x;
-    p.pos.y = moved.y;
-    p.facing = dir;
-    p.movePhase += actuallyMoved * 11;
-
-    if (moved.blocked && actuallyMoved < step * 0.25 && c.pathIndex < c.path.length - 1) {
-      // Reroute around the snag from the current position.
-      const goal = c.moveTarget ?? wp;
-      c.path = findPath(this.arena, p.pos, goal);
-      c.pathIndex = 0;
-      if (c.path.length === 0) return true;
-    }
-    return false;
-  }
-
-  private chaseClassicTarget(target: EnemyState, dt: number): void {
-    const p = this.player;
-    const c = this.classic;
-    const stopAt = this.kit.basic.range - 0.25;
-
-    if (hasLineOfSight(this.arena, p.pos, target.pos, p.radius)) {
-      const d = dist(p.pos, target.pos);
-      const dir = normalize(sub(target.pos, p.pos));
-      const step = Math.min(this.moveSpeed * dt, Math.max(0, d - stopAt));
-      if (step > 0) {
-        const moved = moveWithCollision(this.arena, p.pos, dir.x * step, dir.y * step, p.radius);
-        const actuallyMoved = dist(p.pos, { x: moved.x, y: moved.y });
-        p.pos.x = moved.x;
-        p.pos.y = moved.y;
-        p.movePhase += actuallyMoved * 11;
-      }
-      p.facing = dir;
-      return;
-    }
-
-    c.repathTimer -= dt;
-    const needsPath =
-      c.path.length === 0 ||
-      c.pathIndex >= c.path.length ||
-      c.repathTimer <= 0 ||
-      dist(c.pathTarget, target.pos) > 0.8;
-    if (needsPath) {
-      c.path = findPath(this.arena, p.pos, target.pos);
-      c.pathTarget = { ...target.pos };
-      c.pathIndex = 0;
-      c.repathTimer = 0.3;
-    }
-    if (c.path.length === 0) {
-      c.repathTimer = 0;
-      return;
-    }
-    c.moveTarget = { ...target.pos };
-    const reached = this.moveAlongClassicPath(dt);
-    if (reached) {
-      c.repathTimer = 0;
-    }
+    if (input.primaryHeld && this.tryStartBasic(this.aimDir(input.aim)).ok) return;
+    this.moveFromWasd(input, dt);
   }
 
   private moveFromWasd(input: FrameInput, dt: number): void {
@@ -1356,10 +1118,6 @@ export class GameSim {
     p.pos.y = moved.y;
     p.facing = dir;
     p.movePhase += actuallyMoved * 11;
-  }
-
-  private clearClassic(): void {
-    this.classic = emptyClassic();
   }
 
   // -------------------------------------------------------------------------
@@ -2872,7 +2630,6 @@ export class GameSim {
       p.ward = 0;
       p.wardTimer = 0;
       p.wardAuraTimer = 0;
-      this.clearClassic();
       this.buffered = [];
       this.emit({ type: 'player-died', pos: { ...p.pos } });
     }
@@ -3947,13 +3704,6 @@ export class GameSim {
   private cleanupDead(): void {
     if (this.enemies.some((e) => e.dead)) {
       this.enemies = this.enemies.filter((e) => !e.dead);
-    }
-    const c = this.classic;
-    if (c.attackTargetId != null && !this.enemies.some((e) => e.id === c.attackTargetId)) {
-      c.attackTargetId = null;
-      c.moveTarget = null;
-      c.path = [];
-      c.pathIndex = 0;
     }
   }
 

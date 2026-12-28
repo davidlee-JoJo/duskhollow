@@ -3,20 +3,29 @@ import { useT } from '../app/i18n';
 import { assetUrl } from '../app/assets';
 import { ArrowIcon } from './icons';
 import { Modal } from './Modal';
-import { ControlsList, LanguageChooser, SchemeChooser } from './SettingsControls';
+import { ControlsList, LanguageChooser } from './SettingsControls';
 
 const START_ART_STYLE: CSSProperties = {
   backgroundImage: `linear-gradient(90deg, rgba(5, 6, 10, 0.9) 0%, rgba(5, 6, 10, 0.68) 38%, rgba(5, 6, 10, 0.22) 72%, rgba(5, 6, 10, 0.42) 100%), linear-gradient(180deg, rgba(5, 6, 10, 0.5) 0%, rgba(5, 6, 10, 0) 22%, rgba(5, 6, 10, 0) 74%, rgba(5, 6, 10, 0.72) 100%), url("${assetUrl('art/title-bg.jpg')}")`,
 };
 
-export function StartDialog({ open, onEnter }: { open: boolean; onEnter: () => void }) {
+export function StartDialog({
+  open,
+  onEnter,
+  onBack,
+}: {
+  open: boolean;
+  onEnter: () => void;
+  onBack: () => void;
+}) {
   const t = useT();
 
   return (
     <Modal
       open={open}
       labelledBy="start-title"
-      dismissible={false}
+      dismissible
+      onClose={onBack}
       className="modal--start modal--art"
       style={open ? START_ART_STYLE : undefined}
     >
@@ -33,10 +42,10 @@ export function StartDialog({ open, onEnter }: { open: boolean; onEnter: () => v
         </header>
 
         <div className="start__grid">
-          <section className="start__col" aria-label={t('settings.controlScheme')}>
-            <h2 className="section-title">{t('settings.controlScheme')}</h2>
-            <SchemeChooser t={t} />
+          <section className="start__col" aria-label={t('start.setupHeading')}>
+            <h2 className="section-title">{t('start.setupHeading')}</h2>
             <LanguageChooser t={t} />
+            <p className="start__mode">{t('start.controlNote')}</p>
           </section>
           <section className="start__col" aria-label={t('controls.heading')}>
             <ControlsList t={t} compact />
@@ -45,10 +54,15 @@ export function StartDialog({ open, onEnter }: { open: boolean; onEnter: () => v
 
         <footer className="start__footer">
           <p className="start__footnote">{t('start.footnote')}</p>
-          <button type="button" className="btn btn--primary btn--cta" data-autofocus onClick={onEnter}>
-            <span>{t('start.cta')}</span>
-            <ArrowIcon className="btn__arrow" />
-          </button>
+          <div className="start__actions">
+            <button type="button" className="btn" onClick={onBack}>
+              {t('start.backToTitle')}
+            </button>
+            <button type="button" className="btn btn--primary btn--cta" data-autofocus onClick={onEnter}>
+              <span>{t('start.cta')}</span>
+              <ArrowIcon className="btn__arrow" />
+            </button>
+          </div>
         </footer>
       </div>
     </Modal>
