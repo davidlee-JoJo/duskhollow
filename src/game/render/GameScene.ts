@@ -7,7 +7,7 @@ import type { EquipSlot, Rarity } from '../../content/items';
 import type { ItemInstance } from '../sim/items';
 import { canAddItem } from '../sim/inventory';
 import { itemName, rarityLabel } from '../../app/format';
-import { BOSS_ART_IDS, BOSS_ART_MAX_PHASE, bossArtUrl, mapArtUrl } from '../../app/assets';
+import { BOSS_ART_IDS, BOSS_ART_MAX_PHASE, bossArtUrl, itemArtUrl, ITEM_ART_IDS, mapArtUrl } from '../../app/assets';
 import {
   addGoldAction,
   addMaterialAction,
@@ -81,6 +81,16 @@ import {
   playerFrame,
   type ActorAtlasDef,
 } from './sprites';
+import {
+  LOOT_ART,
+  SCENE_PROPS,
+  itemLootTextureKey,
+  lootArtUrl,
+  materialLootArtId,
+  propArtUrl,
+  type LootArtId,
+  type ScenePropId,
+} from './sceneArt';
 import { easeOutCubic, groundArcPoints, groundCircle, groundCrescent, groundSector, isoEllipseRadii, smoothstep } from './geo';
 import { C } from './palette';
 
@@ -235,6 +245,8 @@ export class GameScene extends Phaser.Scene {
   /** Pool of per-drawable Graphics so vector obstacles/actors keep y-sorting with sprite actors. */
   private worldPool: G[] = [];
   private readonly actorSprites = new Map<string, Phaser.GameObjects.Image>();
+  /** D-18: pooled images for dropped loot (gold piles, materials, item icon floaters). */
+  private readonly lootSprites = new Map<string, Phaser.GameObjects.Image>();
   private readonly atlasesReady = new Set<string>();
   private lastPlayerMovePhase = 0;
   private topGfx!: G;
@@ -286,6 +298,21 @@ export class GameScene extends Phaser.Scene {
         const key = `boss-${id}-p${phase}`;
         if (!this.textures.exists(key)) this.load.image(key, bossArtUrl(phase as 1 | 2 | 3, id));
       }
+    }
+    // D-18: generated transparent scene props (pillar / brazier / rubble / chest / fallen hero),
+    // ground loot cutouts and all 35 item icons (shown as floating icons on dropped item loot).
+    for (const id of Object.keys(SCENE_PROPS) as ScenePropId[]) {
+      const def = SCENE_PROPS[id];
+      if (!this.textures.exists(def.key)) this.load.image(def.key, propArtUrl(id));
+    }
+    for (const id of Object.keys(LOOT_ART) as LootArtId[]) {
+      const def = LOOT_ART[id];
+      if (!this.textures.exists(def.key)) this.load.image(def.key, lootArtUrl(id));
+    }
+    for (const id of ITEM_ART_IDS) {
+      const key = itemLootTextureKey(id);
+      const url = itemArtUrl(id);
+      if (url && !this.textures.exists(key)) this.load.image(key, url);
     }
   }
 
@@ -349,6 +376,59 @@ export class GameScene extends Phaser.Scene {
     } else if (img.isTinted) {
       img.clearTint();
     }
+  }
+
+  /** D-18: place / update a raster scene prop or fallen-hero image on the shared actor sprite map. */
+  private placeSceneImage(
+    id: string,
+    texKey: string,
+    x: number,
+    y: number,
+    depth: number,
+    display: number,
+    anchorX: number,
+    anchorY: number,
+  ): void {
+    let img = this.actorSprites.get(id);
+    if (!img) {
+      img = this.add.image(x, y, texKey);
+      this.actorSprites.set(id, img);
+    } else if (img.texture.key !== texKey) {
+      img.setTexture(texKey);
+    }
+    img.setOrigin(anchorX, anchorY);
+    img.setDisplaySize(display, display);
+    img.setPosition(x, y);
+    img.setDepth(depth);
+    img.setAlpha(1);
+    img.setVisible(true);
+    if (img.isTinted) img.clearTint();
+  }
+
+  /** D-18: place / update a pooled ground-loot icon above the world FX graphics layer. */
+  private placeLootImage(
+    id: string,
+    texKey: string,
+    x: number,
+    y: number,
+    depth: number,
+    display: number,
+    anchorX: number,
+    anchorY: number,
+  ): void {
+    let img = this.lootSprites.get(id);
+    if (!img) {
+      img = this.add.image(x, y, texKey);
+      this.lootSprites.set(id, img);
+    } else if (img.texture.key !== texKey) {
+      img.setTexture(texKey);
+    }
+    img.setOrigin(anchorX, anchorY);
+    img.setDisplaySize(display, display);
+    img.setPosition(x, y);
+    img.setDepth(depth);
+    img.setAlpha(1);
+    img.setVisible(true);
   }
 
   /** Map a zone to the simulation that should run for it (the DOM hub reuses the proving ground sim). */
@@ -500,6 +580,7 @@ export class GameScene extends Phaser.Scene {
 
     if (import.meta.env.DEV) {
       (window as unknown as { __duskhollow?: unknown }).__duskhollow = {
+        scene: () => this,
         sim: () => this.sim,
         state: () => getUiState(),
         pointer: () => {
@@ -551,6 +632,7 @@ export class GameScene extends Phaser.Scene {
     this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.keys.dispose();
     this.destroyFloaters();
+    this.lootSprites.clear();
     registerGameBridge(null);
   }
 
@@ -2467,6 +2549,10 @@ export class GameScene extends Phaser.Scene {
         lift = Math.sin(clamp(p.action.timer / p.action.jumpDuration, 0, 1) * Math.PI) * 76;
       }
       drawShadow(g, iso.x, iso.y, PLAYER.radius * 1.24, 0.5, lift);
+    } else if (this.textures.exists(SCENE_PROPS['fallen-hero'].key)) {
+      // D-18: raster fallen-hero cutout gets the same soft contact shadow as other scene props.
+      const iso = isoProject(p.pos.x, p.pos.y);
+      drawShadow(g, iso.x, iso.y, 0.72, 0.5);
     }
 
     // Guard ward ring under the hero.
@@ -2627,12 +2713,40 @@ export class GameScene extends Phaser.Scene {
 
     for (const ob of sim.arena.obstacles) {
       const iso = isoProject(ob.pos.x, ob.pos.y);
-      drawables.push({ y: iso.y, vector: (g) => drawObstacle(g, iso.x, iso.y, ob, time) });
+      // D-18: generated transparent prop cutouts (pillar / brazier / rubble), vector fallback when missing.
+      const propId: ScenePropId = ob.kind === 'pillar' ? 'pillar' : ob.kind === 'brazier' ? 'brazier' : 'rubble';
+      const propDef = SCENE_PROPS[propId];
+      if (this.textures.exists(propDef.key)) {
+        const key = `prop-${ob.id}`;
+        const flicker = ob.kind === 'brazier';
+        drawables.push({
+          y: iso.y,
+          sprite: (depth) => {
+            usedSprites.add(key);
+            const pulse = flicker ? 1 + 0.018 * Math.sin(time * 9 + iso.x * 0.1) : 1;
+            this.placeSceneImage(key, propDef.key, iso.x, iso.y, depth, propDef.display * pulse, 0.5, propDef.anchorY);
+          },
+        });
+      } else {
+        drawables.push({ y: iso.y, vector: (g) => drawObstacle(g, iso.x, iso.y, ob, time) });
+      }
     }
 
     {
       const chestIso = isoProject(sim.chest.pos.x, sim.chest.pos.y);
-      drawables.push({ y: chestIso.y - 0.4, vector: (g) => this.drawChest(g, time) });
+      const chestId: ScenePropId = sim.chest.opened ? 'chest-open' : 'chest-closed';
+      const chestDef = SCENE_PROPS[chestId];
+      if (this.textures.exists(chestDef.key)) {
+        drawables.push({
+          y: chestIso.y - 0.4,
+          sprite: (depth) => {
+            usedSprites.add('chest');
+            this.placeSceneImage('chest', chestDef.key, chestIso.x, chestIso.y, depth, chestDef.display, 0.5, chestDef.anchorY);
+          },
+        });
+      } else {
+        drawables.push({ y: chestIso.y - 0.4, vector: (g) => this.drawChest(g, time) });
+      }
     }
 
     for (const e of sim.enemies) {
@@ -2804,7 +2918,12 @@ export class GameScene extends Phaser.Scene {
 
     if (p.dead) {
       const iso = isoProject(p.pos.x, p.pos.y);
-      this.drawFallenHero(iso.x, iso.y);
+      const fallenDef = SCENE_PROPS['fallen-hero'];
+      if (this.textures.exists(fallenDef.key)) {
+        this.placeSceneImage('fallen-hero', fallenDef.key, iso.x, iso.y, 1990, fallenDef.display, 0.5, fallenDef.anchorY);
+      } else {
+        this.drawFallenHero(iso.x, iso.y);
+      }
     }
   }
 
@@ -2883,11 +3002,20 @@ export class GameScene extends Phaser.Scene {
       g.strokePath();
     };
 
+    const activeLoot = new Set<string>();
     for (const loot of this.sim.loot) {
       const iso = isoProject(loot.pos.x, loot.pos.y);
       const bob = Math.sin(time * 2.6 + loot.id * 1.7) * 2;
 
       if (loot.kind === 'gold') {
+        // D-18: generated gold-coin pile cutout, vector ellipses fallback when missing.
+        const goldDef = LOOT_ART.gold;
+        if (this.textures.exists(goldDef.key)) {
+          const id = `loot-${loot.id}`;
+          activeLoot.add(id);
+          this.placeLootImage(id, goldDef.key, iso.x, iso.y + 2, 2002, goldDef.display, 0.5, goldDef.anchorY);
+          continue;
+        }
         g.fillStyle(C.amber, 0.95);
         g.fillEllipse(iso.x - 4, iso.y - 1, 9, 5);
         g.fillEllipse(iso.x + 3, iso.y - 1, 9, 5);
@@ -2896,6 +3024,15 @@ export class GameScene extends Phaser.Scene {
         g.fillStyle(C.amberPale, 0.9);
         g.fillCircle(iso.x - 1.5, iso.y - 5.5, 1.1);
       } else if (loot.kind === 'material') {
+        // D-18: generated ground material icons (emberDust / shard / gloamResidue), diamond fallback.
+        const artId = materialLootArtId(loot.material);
+        const matDef = artId ? LOOT_ART[artId] : null;
+        if (matDef && this.textures.exists(matDef.key)) {
+          const id = `loot-${loot.id}`;
+          activeLoot.add(id);
+          this.placeLootImage(id, matDef.key, iso.x, iso.y - 10 + bob * 0.5, 2002, matDef.display, 0.5, matDef.anchorY);
+          continue;
+        }
         const col = MATERIAL_COLORS[loot.material] ?? C.steel;
         const cy = iso.y - 10 + bob * 0.5;
         drawDiamond(iso.x, cy, 7, col, true);
@@ -2918,10 +3055,25 @@ export class GameScene extends Phaser.Scene {
         g.lineStyle(1.8, col, 0.85);
         g.strokeEllipse(iso.x, iso.y, 18, 8);
 
-        // Shape-coded rarity pips floating above the beam.
+        // D-18: floating raster item icon in a rarity frame (falls back to vector rarity pips).
         const px = iso.x;
         const py = iso.y - h - 8 + bob;
-        if (rarity === 'common') {
+        const texKey = itemLootTextureKey(loot.item.baseId);
+        if (this.textures.exists(texKey)) {
+          const size = rarity === 'legendary' || rarity === 'set' ? 44 : rarity === 'rare' ? 40 : 36;
+          const id = `loot-${loot.id}`;
+          activeLoot.add(id);
+          g.fillStyle(0x06070b, 0.82);
+          g.fillRect(px - size / 2 - 3, py - size / 2 - 3, size + 6, size + 6);
+          g.lineStyle(2, col, 0.92);
+          g.strokeRect(px - size / 2 - 3, py - size / 2 - 3, size + 6, size + 6);
+          g.lineStyle(1, C.white, 0.22);
+          g.strokeRect(px - size / 2 - 1.5, py - size / 2 - 1.5, size + 3, size + 3);
+          this.placeLootImage(id, texKey, px, py, 2003, size, 0.5, 0.5);
+          // Soft warm highlight over the dark-plate item icon so it stays readable on dark ground.
+          this.topGfx.fillStyle(0xffe8cc, 0.14);
+          this.topGfx.fillRect(px - size / 2, py - size / 2, size, size);
+        } else if (rarity === 'common') {
           g.fillStyle(col, 0.95);
           g.fillCircle(px, py, 3.2);
         } else if (rarity === 'magic') {
@@ -2939,6 +3091,11 @@ export class GameScene extends Phaser.Scene {
           drawDiamond(px + 7, py, 4, col, true);
         }
       }
+    }
+    for (const [id, img] of this.lootSprites) {
+      if (activeLoot.has(id)) continue;
+      img.destroy();
+      this.lootSprites.delete(id);
     }
   }
 

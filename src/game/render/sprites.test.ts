@@ -25,18 +25,37 @@ import {
   itemArtUrl,
   mapArtUrl,
   npcArtUrl,
+  rarityIconUrl,
   skillArtUrl,
   spriteAtlasUrl,
   tabIconUrl,
+  uiIconUrl,
   vfxArtUrl,
 } from '../../app/assets';
 import { PROVING_ARENA_PLATE } from '../../content/proving';
+import {
+  LOOT_ART,
+  PROP_ANCHOR_Y,
+  SCENE_PROPS,
+  itemLootTextureKey,
+  lootArtUrl,
+  materialLootArtId,
+  propArtUrl,
+} from './sceneArt';
 
 // Vite glob keys give the exact file listings without needing Node typings in the test file.
 const baseName = (p: string): string => p.slice(p.lastIndexOf('/') + 1);
 const publicItemIcons = new Set(Object.keys(import.meta.glob('../../../public/assets/art/items/*.png')).map(baseName));
 const publicUiActionIcons = new Set(
   Object.keys(import.meta.glob('../../../public/assets/art/ui/action-*.png')).map(baseName),
+);
+const publicPropIcons = new Set(Object.keys(import.meta.glob('../../../public/assets/art/props/*.png')).map(baseName));
+const publicLootIcons = new Set(Object.keys(import.meta.glob('../../../public/assets/art/loot/*.png')).map(baseName));
+const publicUiGlyphIcons = new Set(
+  Object.keys(import.meta.glob('../../../public/assets/art/ui/icon-*.png')).map(baseName),
+);
+const publicUiRarityIcons = new Set(
+  Object.keys(import.meta.glob('../../../public/assets/art/ui/rarity-*.png')).map(baseName),
 );
 
 describe('actor sprite atlases (Missing Art Pack)', () => {
@@ -202,6 +221,58 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(endingArtUrl('shatter')).toContain('assets/art/endings/ending-shatter.jpg');
     expect(endingArtUrl('bear')).toContain('assets/art/endings/ending-bear.jpg');
     expect(vfxArtUrl('02')).toContain('assets/art/vfx/vfx-02.png');
+  });
+
+  it('addresses D-18 generated scene props, ground loot cutouts and UI glyph / rarity icons', () => {
+    // Scene props (transparent cutouts; vector fallbacks remain in drawActors / GameScene when missing).
+    const propIds = ['pillar', 'brazier', 'rubble', 'chest-closed', 'chest-open', 'fallen-hero'] as const;
+    expect(Object.keys(SCENE_PROPS).sort()).toEqual([...propIds].sort());
+    const propKeys = new Set<string>();
+    for (const id of propIds) {
+      const def = SCENE_PROPS[id];
+      expect(def.key).toBe(`prop-${id}`);
+      expect(def.file).toBe(`art/props/prop-${id}.png`);
+      expect(propArtUrl(id)).toContain(`assets/art/props/prop-${id}.png`);
+      expect(def.anchorY).toBe(PROP_ANCHOR_Y);
+      expect(def.display).toBeGreaterThan(60);
+      expect(propKeys.has(def.key)).toBe(false);
+      propKeys.add(def.key);
+      expect(publicPropIcons.has(`prop-${id}.png`), `public assets/art/props/prop-${id}.png`).toBe(true);
+    }
+    expect(publicPropIcons.size).toBe(6);
+
+    // Ground loot cutouts + item-icon floater texture keys.
+    const lootIds = ['gold', 'emberDust', 'shard', 'gloamResidue'] as const;
+    expect(Object.keys(LOOT_ART).sort()).toEqual([...lootIds].sort());
+    const lootKeys = new Set<string>();
+    for (const id of lootIds) {
+      const def = LOOT_ART[id];
+      expect(def.key).toBe(`loot-${id}`);
+      expect(def.file).toBe(`art/loot/loot-${id}.png`);
+      expect(lootArtUrl(id)).toContain(`assets/art/loot/loot-${id}.png`);
+      expect(def.display).toBeGreaterThan(20);
+      expect(lootKeys.has(def.key)).toBe(false);
+      lootKeys.add(def.key);
+      expect(publicLootIcons.has(`loot-${id}.png`), `public assets/art/loot/loot-${id}.png`).toBe(true);
+    }
+    expect(publicLootIcons.size).toBe(4);
+    expect(materialLootArtId('emberDust')).toBe('emberDust');
+    expect(materialLootArtId('shard')).toBe('shard');
+    expect(materialLootArtId('gloamResidue')).toBe('gloamResidue');
+    expect(materialLootArtId('legendaryEssence')).toBeNull();
+    expect(itemLootTextureKey('ironSword')).toBe('item-art-ironSword');
+
+    // D-18 UI glyphs (pause / arrow / voice) + five rarity emblems replace the last visible inline SVGs.
+    for (const id of ['pause', 'arrow', 'voice'] as const) {
+      expect(uiIconUrl(id)).toContain(`assets/art/ui/icon-${id}.png`);
+      expect(publicUiGlyphIcons.has(`icon-${id}.png`), `public assets/art/ui/icon-${id}.png`).toBe(true);
+    }
+    expect(publicUiGlyphIcons.size).toBe(3);
+    for (const rarity of ['common', 'magic', 'rare', 'legendary', 'set'] as const) {
+      expect(rarityIconUrl(rarity)).toContain(`assets/art/ui/rarity-${rarity}.png`);
+      expect(publicUiRarityIcons.has(`rarity-${rarity}.png`), `public assets/art/ui/rarity-${rarity}.png`).toBe(true);
+    }
+    expect(publicUiRarityIcons.size).toBe(5);
   });
 
   it('gives Chapter 2–4 enemies their own art pack atlases (no aliases or placeholder tints)', () => {

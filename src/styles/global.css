@@ -220,9 +220,19 @@ button:focus-visible,
   flex-shrink: 0;
 }
 
+.ui-glyph {
+  display: block;
+  flex: none;
+  object-fit: contain;
+  user-select: none;
+}
+
 .btn__arrow {
+  display: block;
+  flex: none;
   width: 18px;
   height: 18px;
+  object-fit: contain;
 }
 
 .btn--pause {
@@ -234,9 +244,12 @@ button:focus-visible,
 }
 
 .btn__icon {
+  display: block;
+  flex: none;
   width: 13px;
   height: 13px;
   opacity: 0.85;
+  object-fit: contain;
 }
 
 .btn__kbd {
@@ -1414,9 +1427,11 @@ dialog.modal::backdrop {
 }
 
 .title-screen__voice-icon {
+  display: block;
   width: 18px;
   height: 18px;
   flex: none;
+  object-fit: contain;
 }
 
 .title-screen__hint {
@@ -2572,6 +2587,8 @@ dialog.modal--art[open] {
   width: 1em;
   height: 1em;
   vertical-align: -0.12em;
+  object-fit: contain;
+  user-select: none;
 }
 
 .rarity-mark--common {

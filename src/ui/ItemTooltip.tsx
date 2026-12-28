@@ -3,7 +3,7 @@ import { affixById } from '../content/affixes';
 import { ITEM_STATS, baseById, legendaryById, type ItemStat, type Rarity } from '../content/items';
 import type { TranslateFn } from '../content/locales';
 import { itemStatLines, salvageYield, sellPrice, type ItemInstance } from '../game/sim/items';
-import { itemArtUrl } from '../app/assets';
+import { itemArtUrl, rarityIconUrl } from '../app/assets';
 import {
   baseSlotLabelKey,
   formatMaterialList,
@@ -14,43 +14,16 @@ import {
   statLabelKey,
 } from '../app/format';
 
-/** Shape + colour rarity mark so rarity never relies on colour alone. */
+/** D-18 shape + colour rarity emblem (generated transparent PNG: circle / diamond / nested diamond / star / crown). */
 export function RarityMark({ rarity, className }: { rarity: Rarity; className?: string }) {
-  const cls = `rarity-mark rarity-mark--${rarity}${className ? ` ${className}` : ''}`;
-  if (rarity === 'common') {
-    return (
-      <svg className={cls} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        <circle cx="8" cy="8" r="4" fill="currentColor" />
-      </svg>
-    );
-  }
-  if (rarity === 'magic') {
-    return (
-      <svg className={cls} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        <path d="M8 1.5 14.5 8 8 14.5 1.5 8Z" fill="currentColor" />
-      </svg>
-    );
-  }
-  if (rarity === 'rare') {
-    return (
-      <svg className={cls} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        <path d="M8 1 15 8 8 15 1 8Z" fill="none" stroke="currentColor" strokeWidth="1.6" />
-        <path d="M8 4.6 11.4 8 8 11.4 4.6 8Z" fill="currentColor" />
-      </svg>
-    );
-  }
-  if (rarity === 'legendary') {
-    return (
-      <svg className={cls} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        <path d="M8 0.8 9.9 5.9 15.2 8 9.9 10.1 8 15.2 6.1 10.1 0.8 8 6.1 5.9Z" fill="currentColor" />
-      </svg>
-    );
-  }
   return (
-    <svg className={cls} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path d="M1.5 12.5 3.2 4.5 6.2 8 8 2.5 9.8 8l3-3.5 1.7 8Z" fill="currentColor" />
-      <path d="M2 14h12" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
+    <img
+      className={`rarity-mark rarity-mark--${rarity}${className ? ` ${className}` : ''}`}
+      src={rarityIconUrl(rarity)}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+    />
   );
 }
 

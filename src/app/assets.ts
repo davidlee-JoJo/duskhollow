@@ -84,6 +84,20 @@ export function actionIconUrl(id: ActionIconId): string {
   return assetUrl(`art/ui/action-${id}.png`);
 }
 
+export type UiIconId = 'pause' | 'arrow' | 'voice';
+
+/** D-18 generated transparent UI glyph icons (pause / arrow / voice). */
+export function uiIconUrl(id: UiIconId): string {
+  return assetUrl(`art/ui/icon-${id}.png`);
+}
+
+export type RarityMarkId = 'common' | 'magic' | 'rare' | 'legendary' | 'set';
+
+/** D-18 generated transparent rarity emblems (circle / diamond / nested diamond / star / crown). */
+export function rarityIconUrl(rarity: RarityMarkId): string {
+  return assetUrl(`art/ui/rarity-${rarity}.png`);
+}
+
 /** Sprite atlas URL under `art/sprites/` (see sprites/atlas.json for cell layout). */
 export function spriteAtlasUrl(key: string): string {
   return assetUrl(`art/sprites/${key}.png`);

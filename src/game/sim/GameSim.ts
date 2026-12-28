@@ -3713,17 +3713,26 @@ export class GameSim {
 
   private scatterAround(pos: Vec2, radius = 0.6): Vec2 {
     const angle = this.rng.range(0, Math.PI * 2);
-    const r = this.rng.range(0.2, radius);
+    // D-18: keep drops on a visible ring around the source (not stacked on the chest/source center).
+    const r = this.rng.range(radius * 0.45, radius);
     const candidate = { x: pos.x + Math.cos(angle) * r, y: pos.y + Math.sin(angle) * r };
-    if (collides(this.arena, candidate.x, candidate.y, 0.25)) return { x: pos.x, y: pos.y };
-    return candidate;
+    if (!collides(this.arena, candidate.x, candidate.y, 0.25)) return candidate;
+    for (let k = 1; k <= 3; k += 1) {
+      const a = angle + (Math.PI * k) / 2;
+      for (const scale of [0.8, 0.55]) {
+        const alt = { x: pos.x + Math.cos(a) * r * scale, y: pos.y + Math.sin(a) * r * scale };
+        if (!collides(this.arena, alt.x, alt.y, 0.25)) return alt;
+      }
+    }
+    return { x: pos.x, y: pos.y };
   }
 
   private spawnLootGold(pos: Vec2, amount: number): void {
     const loot: GroundLoot = {
       id: this.nextLootId++,
       kind: 'gold',
-      pos: this.scatterAround(pos, 0.5),
+      // D-18: slightly wider ground scatter so chest loot piles/frames do not stack on each other.
+      pos: this.scatterAround(pos, 0.65),
       amount: Math.max(1, Math.round(amount)),
       age: 0,
     };
@@ -3735,7 +3744,7 @@ export class GameSim {
     const loot: GroundLoot = {
       id: this.nextLootId++,
       kind: 'material',
-      pos: this.scatterAround(pos, 0.75),
+      pos: this.scatterAround(pos, 0.95),
       material,
       amount: Math.max(1, Math.round(amount)),
       age: 0,
@@ -3748,7 +3757,7 @@ export class GameSim {
     const loot: GroundLoot = {
       id: this.nextLootId++,
       kind: 'item',
-      pos: this.scatterAround(pos, 0.8),
+      pos: this.scatterAround(pos, 1.15),
       item,
       age: 0,
       blocked: false,
