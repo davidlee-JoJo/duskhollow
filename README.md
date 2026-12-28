@@ -4,7 +4,7 @@
 
 > **線上試玩（GitHub Pages）**：<https://davidlee-jojo.github.io/duskhollow/> — 建議使用桌面版 Chrome／Edge（鍵鼠操作）；首次點擊畫面或按鍵後會解鎖音訊（瀏覽器 autoplay policy）。原始碼：<https://github.com/davidlee-JoJo/duskhollow>。
 
-> 目前階段：**P1 戰鬥原型、P2A 戰鬥縱深、P2B 戰利品／背包／裝備、P2C 進度／存檔／任務基礎，以及 P2D 的 D-0～D-12 全部完成（第一～四章＋三結局＋終局暮蝕裂隙與重宣誓約＋暮蝕鍛造與詞綴昇華可完整遊玩）**——D-0 職業抽象＋投射物、D-1 暮獵人、D-2 燼術師、D-3 角色建立與選擇、D-4 灰燼堡樞紐、**D-5 第一章流程（泣松林 → 沉鐘禮拜堂 → 鳴鐘守 Boss → 章節結算；新敵人棘犬／屍鴉；4 條章節任務）**、**D-6 音訊接入（65 個外部音訊檔：配樂 7／音效 55／環境 loop 3 → `public/assets/audio/`；55 事件音效＋fallback；音樂／環境播放器；主／音效／音樂音量分軌；Boss 字幕；使用者已實聽確認音效無問題）**、**D-7 第二章流程（霧潮沼 → 沉海書庫 → 潮縛館長 Boss → 章節結算；新敵人潮溺者／沉海書吏；`BossDef` 資料驅動 Boss；4 條 `q.ch2.*` 任務）**、**D-8 第三章流程（燼脈礦坑 → 深爐工坊 → 熔鐵攝政 Boss → 章節結算；新敵人渣縛工／熔爐衛士；`forge` 爐壓 hazard；潮縛館長／熔鐵攝政 P1 立繪由 raw 後製接入；4 條 `q.ch3.*` 任務；第三章 gate 需通關第二章）**、**D-8 美術補件（`DUSKHOLLOW_D8_Art_Pack.zip` 8 張 P0：潮縛館長／熔鐵攝政 P2–P3 立繪＋潮溺者／沉海書吏／渣縛工／熔爐衛士專屬四向 atlas，三隻 Boss 全 3 階段立繪、所有 CH1–CH3 敵人專屬 sprite）**、**D-9 第四章流程＋三結局（寂靜長堤 → 空殼大教堂 → 灰燼王座・空殼君王 Boss → 章節結算 → 三結局復燃／碎火／承火 → 結局收藏；新敵人空殼哨衛／日蝕侍僧；`eclipse` 日蝕印記 hazard；`sovereign-p1.png` 與三張結局插畫由 raw 後製接入；4 條 `q.ch4.*` 任務；第四道 gate；Old Pell 圖鑑「結局收藏」）**、**CH4 美術補件（`DUSKHOLLOW_CH4_Art_Pack.zip` 4 張 P0：空殼君王 P2／P3 立繪＋空殼哨衛／日蝕侍僧專屬四向 atlas；四隻 Boss 全 P1–P3 每階段換圖、CH1–CH4 全部敵人專屬 sprite）**、**D-10 終局系統（暮蝕裂隙 Gloam Rifts：通關第四章解鎖、10 層 I–X 逐層解鎖、每層隨機 3–5 詞綴＋2–3 波精英＋首領回聲、重組競技場模組、ilvl 24–30 保證物品＋暮蝕殘渣；重宣誓約 New Game+：cycle 1–3、保留角色裝備／結局／裂隙進度並重置四章 gates、敵人與獎勵依輪次提升）**、**D-11 暮蝕鍛造＋裂隙擴充（奧林對話框第 4 分頁「暮蝕」：以金幣＋暮蝕殘渣重鑄稀有／傳奇裝備詞綴（巢狀確認框）、3 種暮蝕殘渣兌換（裂隙寶匣／傳奇精華／燼塵補給）；裂隙擴充至 7 詞綴與 9 個重組競技場模組；NPC 對話框 sticky footer 讓 live 回饋固定可見）**、**D-12 詞綴昇華＋背景分頁暫停音樂（奧林「暮蝕」分頁第三區塊「詞綴昇華」：以金幣＋暮蝕殘渣（傳奇裝備另需傳奇精華 ×1）將稀有／傳奇裝備的任一條詞綴提升一階（最多 3 階），新值於新階範圍重擲且不低於原值；分頁切到背景時暫停音樂與環境音、返回前景續播）**。美術：Missing Art Pack 31 張＋D8 Art Pack 8 張＋CH4 Art Pack 4 張＋raw 空殼君王／結局插畫已後製並接入角色／敵人 atlas、8 物品圖示、徽記、分頁圖示、樞紐背景與 NPC、**第一～四章地圖（`map-ch1-*`、`map-ch2-a/b/boss`、`map-ch3-a/b/boss`、`map-ch4-a/b/boss` 共 16 張；`ch1-b`／`ch2-b`／`ch3-boss`／`ch4-a`／`ch4-boss` 為遮罩氛圍底）、鳴鐘守／潮縛館長／熔鐵攝政／空殼君王全 P1–P3 立繪（12 張）、三張結局插畫（`art/endings/ending-{rekindle,shatter,bear}.jpg`）、棘犬／屍鴉／潮溺者／沉海書吏／渣縛工／熔爐衛士／空殼哨衛／日蝕侍僧 atlas（`ACTOR_ATLASES` 13 筆）**。**下一階段：D-12 延伸（ComfyUI 新裂隙底板／結算插畫、ACE-Step 裂隙配樂等新工具活用、定向重鑄或鎖定詞綴、新裂隙佈局與機制詞綴、等級上限與終局成長）、VFX 貼圖、章節獨立樞紐、Lighthouse 回歸、平衡與可選 `-v2` 美術微調**。美術清單見 `docs/ART_ASSETS.md`（§3 新圖包、§5 音訊），音訊清單見 `docs/AUDIO_BRIEF.md`，交接見 `docs/HANDOFF.md`。
+> 目前階段：**P1 戰鬥原型、P2A 戰鬥縱深、P2B 戰利品／背包／裝備、P2C 進度／存檔／任務基礎，以及 P2D 的 D-0～D-12 全部完成（第一～四章＋三結局＋終局暮蝕裂隙與重宣誓約＋暮蝕鍛造與詞綴昇華可完整遊玩）**——D-0 職業抽象＋投射物、D-1 暮獵人、D-2 燼術師、D-3 角色建立與選擇、D-4 灰燼堡樞紐、**D-5 第一章流程（泣松林 → 沉鐘禮拜堂 → 鳴鐘守 Boss → 章節結算；新敵人棘犬／屍鴉；4 條章節任務）**、**D-6 音訊接入（65 個外部音訊檔：配樂 7／音效 55／環境 loop 3 → `public/assets/audio/`；55 事件音效＋fallback；音樂／環境播放器；主／音效／音樂音量分軌；Boss 字幕；使用者已實聽確認音效無問題）**、**D-7 第二章流程（霧潮沼 → 沉海書庫 → 潮縛館長 Boss → 章節結算；新敵人潮溺者／沉海書吏；`BossDef` 資料驅動 Boss；4 條 `q.ch2.*` 任務）**、**D-8 第三章流程（燼脈礦坑 → 深爐工坊 → 熔鐵攝政 Boss → 章節結算；新敵人渣縛工／熔爐衛士；`forge` 爐壓 hazard；潮縛館長／熔鐵攝政 P1 立繪由 raw 後製接入；4 條 `q.ch3.*` 任務；第三章 gate 需通關第二章）**、**D-8 美術補件（`DUSKHOLLOW_D8_Art_Pack.zip` 8 張 P0：潮縛館長／熔鐵攝政 P2–P3 立繪＋潮溺者／沉海書吏／渣縛工／熔爐衛士專屬四向 atlas，三隻 Boss 全 3 階段立繪、所有 CH1–CH3 敵人專屬 sprite）**、**D-9 第四章流程＋三結局（寂靜長堤 → 空殼大教堂 → 灰燼王座・空殼君王 Boss → 章節結算 → 三結局復燃／碎火／承火 → 結局收藏；新敵人空殼哨衛／日蝕侍僧；`eclipse` 日蝕印記 hazard；`sovereign-p1.png` 與三張結局插畫由 raw 後製接入；4 條 `q.ch4.*` 任務；第四道 gate；Old Pell 圖鑑「結局收藏」）**、**CH4 美術補件（`DUSKHOLLOW_CH4_Art_Pack.zip` 4 張 P0：空殼君王 P2／P3 立繪＋空殼哨衛／日蝕侍僧專屬四向 atlas；四隻 Boss 全 P1–P3 每階段換圖、CH1–CH4 全部敵人專屬 sprite）**、**D-10 終局系統（暮蝕裂隙 Gloam Rifts：通關第四章解鎖、10 層 I–X 逐層解鎖、每層隨機 3–5 詞綴＋2–3 波精英＋首領回聲、重組競技場模組、ilvl 24–30 保證物品＋暮蝕殘渣；重宣誓約 New Game+：cycle 1–3、保留角色裝備／結局／裂隙進度並重置四章 gates、敵人與獎勵依輪次提升）**、**D-11 暮蝕鍛造＋裂隙擴充（奧林對話框第 4 分頁「暮蝕」：以金幣＋暮蝕殘渣重鑄稀有／傳奇裝備詞綴（巢狀確認框）、3 種暮蝕殘渣兌換（裂隙寶匣／傳奇精華／燼塵補給）；裂隙擴充至 7 詞綴與 9 個重組競技場模組；NPC 對話框 sticky footer 讓 live 回饋固定可見）**、**D-12 詞綴昇華＋背景分頁暫停音樂（奧林「暮蝕」分頁第三區塊「詞綴昇華」：以金幣＋暮蝕殘渣（傳奇裝備另需傳奇精華 ×1）將稀有／傳奇裝備的任一條詞綴提升一階（最多 3 階），新值於新階範圍重擲且不低於原值；分頁切到背景時暫停音樂與環境音、返回前景續播）**、**D-13 初始標題畫面＋現代模式單一化（全螢幕初始畫面「踏入暮淵」→ 開始選單 → 角色選擇，不再一開場直接跳進選單；完全移除經典點擊移動模式，只保留現代 WASD＋滑鼠瞄準操作；開始選單 912×686 中／英文皆免滾動）**。美術：Missing Art Pack 31 張＋D8 Art Pack 8 張＋CH4 Art Pack 4 張＋raw 空殼君王／結局插畫已後製並接入角色／敵人 atlas、8 物品圖示、徽記、分頁圖示、樞紐背景與 NPC、**第一～四章地圖（`map-ch1-*`、`map-ch2-a/b/boss`、`map-ch3-a/b/boss`、`map-ch4-a/b/boss` 共 16 張；`ch1-b`／`ch2-b`／`ch3-boss`／`ch4-a`／`ch4-boss` 為遮罩氛圍底）、鳴鐘守／潮縛館長／熔鐵攝政／空殼君王全 P1–P3 立繪（12 張）、三張結局插畫（`art/endings/ending-{rekindle,shatter,bear}.jpg`）、棘犬／屍鴉／潮溺者／沉海書吏／渣縛工／熔爐衛士／空殼哨衛／日蝕侍僧 atlas（`ACTOR_ATLASES` 13 筆）**。**下一階段：D-14 建議（ComfyUI 新裂隙底板／結算插畫、ACE-Step 裂隙／結局配樂、Voice Stack 語音等新工具活用、定向重鑄或鎖定詞綴、新裂隙佈局與機制詞綴、等級上限與終局成長）、VFX 貼圖、章節獨立樞紐、Lighthouse 回歸、平衡與可選 `-v2` 美術微調**。美術清單見 `docs/ART_ASSETS.md`（§3 新圖包、§5 音訊），音訊清單見 `docs/AUDIO_BRIEF.md`，交接見 `docs/HANDOFF.md`。
 
 ## 快速開始
 
@@ -13,34 +13,37 @@
 ```bash
 npm install
 npm run dev        # http://127.0.0.1:5173
-npm test           # 228 個單元測試（Vitest，17 個測試檔）
+npm test           # 227 個單元測試（Vitest，17 個測試檔）
 npm run typecheck  # TypeScript strict 檢查
 npm run build      # 型別檢查＋production build（dist/）
 npm run preview    # 預覽 production build（http://127.0.0.1:4173）
 ```
 
-首次進入會看到標題畫面（`title-bg.jpg` 背景與 `emblem.jpg` 徽記）；按 **Enter** 或點「開始遊戲」進入**角色選擇**：三個存檔格（顯示職業、角色名、等級、金幣、最佳波次與任務）、建立新角色（職業／外觀名／難度）或載入既有角色。建立或載入後會先抵達**灰燼堡樞紐**：點選瑪拉、奧林、老佩爾、艾洛溫交談（委託／商店與淬煉／倉庫與圖鑑／治療、重置配點與傳送），再從底部傳送門或艾洛溫的傳送點前往**灰燼試煉場**戰鬥，或進入**第一章：泣松林 → 沉鐘禮拜堂 → 鳴鐘塔（鳴鐘守 Boss）→ 章節結算**；通關第一章後解鎖**第二章：霧潮沼 → 沉海書庫 → 沉讀深淵（潮縛館長 Boss）→ 章節結算**；通關第二章後解鎖**第三章：燼脈礦坑 → 深爐工坊 → 心爐王座（熔鐵攝政 Boss）→ 章節結算**；通關第三章後解鎖**第四章：寂靜長堤 → 空殼大教堂 → 灰燼王座（空殼君王 Boss）→ 章節結算 → 三結局抉擇（復燃／碎火／承火）與結局收藏**；通關第四章（或進入重宣誓約）後解鎖終局**暮蝕裂隙 Gloam Rifts**：從樞紐第六顆傳送鈕或艾洛溫的傳送點進入裂隙層級選擇（I–X 逐層解鎖；每輪隨機 3–5 個詞綴、2–3 波精英＋一位章節首領回聲、保證 ilvl 24–30 物品＋暮蝕殘渣），並可在艾洛溫對話框**重宣誓約（New Game+，cycle 2–3）**：保留角色、裝備、倉庫、結局與裂隙進度，四章重新鎖上、敵人與獎勵依輪次提升；在奧林對話框的**「暮蝕」分頁**可用金幣＋暮蝕殘渣**重鑄稀有／傳奇裝備的詞綴**（保留稀有度、基底、物品等級、淬煉等級與傳奇效果）、**兌換**裂隙寶匣／傳奇精華／燼塵補給，或**昇華詞綴**（任一條詞綴提升一階，最多 3 階；傳奇裝備另需傳奇精華 ×1）；分頁切到背景時音樂與環境音會自動暫停、返回前景續播；在任何戰鬥區按 **Esc** 開啟暫停（含音量分軌與「返回灰燼堡」），進出樞紐與章節結算都會自動存檔。
+首次進入會先看到**全螢幕初始標題畫面**（`title-bg.jpg` 背景與 `emblem.jpg` 徽記；點「踏入暮淵」或按 **Enter**／**Space**）→ 進入**開始選單**（語言切換、現代模式操作說明、操作一覽；可「返回標題」或按 Esc 回初始畫面）→ 按 **Enter** 或點「開始遊戲」進入**角色選擇**：三個存檔格（顯示職業、角色名、等級、金幣、最佳波次與任務）、建立新角色（職業／外觀名／難度）或載入既有角色。建立或載入後會先抵達**灰燼堡樞紐**：點選瑪拉、奧林、老佩爾、艾洛溫交談（委託／商店與淬煉／倉庫與圖鑑／治療、重置配點與傳送），再從底部傳送門或艾洛溫的傳送點前往**灰燼試煉場**戰鬥，或進入**第一章：泣松林 → 沉鐘禮拜堂 → 鳴鐘塔（鳴鐘守 Boss）→ 章節結算**；通關第一章後解鎖**第二章：霧潮沼 → 沉海書庫 → 沉讀深淵（潮縛館長 Boss）→ 章節結算**；通關第二章後解鎖**第三章：燼脈礦坑 → 深爐工坊 → 心爐王座（熔鐵攝政 Boss）→ 章節結算**；通關第三章後解鎖**第四章：寂靜長堤 → 空殼大教堂 → 灰燼王座（空殼君王 Boss）→ 章節結算 → 三結局抉擇（復燃／碎火／承火）與結局收藏**；通關第四章（或進入重宣誓約）後解鎖終局**暮蝕裂隙 Gloam Rifts**：從樞紐第六顆傳送鈕或艾洛溫的傳送點進入裂隙層級選擇（I–X 逐層解鎖；每輪隨機 3–5 個詞綴、2–3 波精英＋一位章節首領回聲、保證 ilvl 24–30 物品＋暮蝕殘渣），並可在艾洛溫對話框**重宣誓約（New Game+，cycle 2–3）**：保留角色、裝備、倉庫、結局與裂隙進度，四章重新鎖上、敵人與獎勵依輪次提升；在奧林對話框的**「暮蝕」分頁**可用金幣＋暮蝕殘渣**重鑄稀有／傳奇裝備的詞綴**（保留稀有度、基底、物品等級、淬煉等級與傳奇效果）、**兌換**裂隙寶匣／傳奇精華／燼塵補給，或**昇華詞綴**（任一條詞綴提升一階，最多 3 階；傳奇裝備另需傳奇精華 ×1）；分頁切到背景時音樂與環境音會自動暫停、返回前景續播；在任何戰鬥區按 **Esc** 開啟暫停（含音量分軌與「返回灰燼堡」），進出樞紐與章節結算都會自動存檔。
 
 ## 開發與部署（GitHub Pages）
 
 - **自動部署**：push 到 `main`（或手動觸發 `Deploy to GitHub Pages` workflow）→ `.github/workflows/deploy.yml` 以 Node 22 執行 `npm ci` → `npm run build` → 上傳 `dist/` → 部署 GitHub Pages（約 45–60 秒）。試玩網址：<https://davidlee-jojo.github.io/duskhollow/>。
-- **推送前**：`npm run typecheck`、`npm test`（228 tests／17 檔）、`cmd /c "npm run build"` 全綠；CI 只跑 build，**不跑測試**。
+- **推送前**：`npm run typecheck`、`npm test`（227 tests／17 檔）、`cmd /c "npm run build"` 全綠；CI 只跑 build，**不跑測試**。
 - **Repo 內容**：`.gitignore` 排除根目錄 3 個交付 zip（約 475 MB）、`art/incoming/*.png` 原始 31 張圖（約 165 MB）、`art/raw/*`、`node_modules/`、`dist/`；已入庫的是 `src/`、`docs/`、`scripts/`、`public/assets/`（後製美術＋65 音訊）與 `art/incoming/audio/`（音訊原檔，測試依賴它）。新 clone 要重跑 `scripts/process-incoming-art.ps1` 需自備原圖／zip。
 - **敏感資訊**：`art/incoming/audio/README.md` 的內部 ACE-Step 端點已改為「（內部端點位址已移除）」；**請勿**在 repo 任何檔案加入內部主機位址、MCP 端點、token 或密鑰。
 - **更新流程**：`git add -A && git commit -m "..." && git push` → `gh run list --repo davidlee-JoJo/duskhollow --limit 3` 確認 `success` → 開線上站確認。詳 `docs/HANDOFF.md` §3.4 與交接文件 [`docs/NEXT_SESSION_PROMPT.txt`](docs/NEXT_SESSION_PROMPT.txt)。
 
 ## 操作一覽
 
-| 動作 | 現代模式（預設） | 經典模式 |
-|---|---|---|
-| 移動 | `W A S D` | 左鍵點擊地面／按住跟隨；`Shift`＋左鍵原地攻擊 |
-| 基本攻擊 | 左鍵（朝游標；遠程職業發射投射物） | 左鍵點擊敵人（自動追擊至射程內攻擊） |
-| 技能槽（4 槽） | 右鍵＝RMB 槽｜`Q`｜`E`｜`R`（技能由各職業裝載決定） | 相同 |
-| 翻滾 | `Space`（2 充能、短暫無敵、可取消攻擊收招） | 相同 |
-| 藥水 | `1`–`4`（每鍵消耗一格，4 格，冷卻 1.1 秒） | 相同 |
-| 技能／誓約／天賦／屬性 | `K`（或 HUD「技能」按鈕） | 相同 |
-| 背包與裝備 | `I`（或 HUD「背包」按鈕；開啟時模擬暫停） | 相同 |
-| 暫停／設定／存檔 | `Esc` | 相同 |
+> 操作模式：**只保留現代模式**（D-13 已完全移除經典點擊移動模式；舊設定中的 `controlScheme` 會自動忽略）。
+
+| 動作 | 操作方式（現代模式） |
+|---|---|
+| 移動 | `W A S D` |
+| 瞄準 | 滑鼠游標 |
+| 基本攻擊 | 左鍵（朝游標；遠程職業發射投射物） |
+| 技能槽（4 槽） | 右鍵＝RMB 槽｜`Q`｜`E`｜`R`（技能由各職業裝載決定） |
+| 翻滾 | `Space`（2 充能、短暫無敵、可取消攻擊收招） |
+| 藥水 | `1`–`4`（每鍵消耗一格，4 格，冷卻 1.1 秒） |
+| 技能／誓約／天賦／屬性 | `K`（或 HUD「技能」按鈕） |
+| 背包與裝備 | `I`（或 HUD「背包」按鈕；開啟時模擬暫停） |
+| 暫停／設定／存檔 | `Esc` |
 
 **背包鍵盤操作**：聚焦物品後 `Space`／`Enter` 拿起 → 方向鍵移動游標 → `Space`／`Enter` 放下 → `Esc` 取消（再按 `Esc` 關閉背包）。也可用滑鼠／觸控筆拖放（Pointer Events）。物品提示與裝備比較使用原生 Popover。
 
@@ -65,6 +68,7 @@ npm run preview    # 預覽 production build（http://127.0.0.1:4173）
 - **終局系統（D-10）**：**暮蝕裂隙 Gloam Rifts**——通關第四章（或 cycle > 1）解鎖，樞紐第六顆傳送鈕「暮蝕裂隙 · 深淵第 N 層」或艾洛溫傳送點開啟 `RiftDialog`（I–X 層級格、敵人強度／波次／詞綴數／保證 ilvl／基礎獎勵、7 條可能詞綴說明、`aria-pressed`；D-11 緊湊化後 912×686 免滾動）；每層縮放：敵人生命 1+0.2×(tier−1)／傷害 1+0.11×(tier−1)／獎勵 1+0.14×(tier−1)，詞綴 3／4／5 個（tier 4／7 起），精英波 2／3 波（tier 5 起 3 波；總波數 3／4，最後為首領回聲），保證物品 ilvl 24–30，基礎金幣 320×獎勵倍率／經驗 520×獎勵倍率／燼塵 `10+⌊(tier−1)/2⌋`／碎片 `5+⌊(tier−1)/3⌋`／暮蝕殘渣 `2+⌊tier/2⌋`，背包滿折算金幣；每輪由 `(characterSeed, attempt = riftClears, tier)` 決定性擲出 9 個重組競技場模組之一（`ch1-a`／`ch1-b`／`ch2-a`／`ch2-b`／`ch3-a`／`ch3-b`／`ch4-a`／`ch4-b`／`ch4-boss`，重用章節底板並加深 shade 0.06）、4 位首領回聲之一（鳴鐘守／潮縛館長／熔鐵攝政／空殼君王，沿用 `BOSSES` 階段／hazard／P1–P3 立繪）、詞綴與精英波（精英 knight／archivist／furnaceKnight／eclipseAcolyte＋支援 thrall／briarhound／shrike／drowned／slaghusk／hollowSentinel）；**7 詞綴**皆有真實模擬效果：**暮蝕上漲**（敵人生命 +18%／移速 +8%）、**無血之軀**（藥水治療 -50%／非首領擊殺回 2% 最大生命）、**燼火乾旱**（資源自然回復 -50%／玩家傷害 +20%）、**易碎誓約**（玩家承傷 +20%／獎勵 +20%）、**日蝕超載**（敵人傷害 +15%／掉落 ilvl +1／掉寶率 ×1.25／稀有率 +0.08）、**鎏金暮蝕**（敵人生命 +15%／金幣與經驗 +30%）、**暮幕庇護**（玩家承傷 -15%／敵人生命 +25%）；擊敗首領回聲發 `rift-cleared`（不發 `boss-defeated`／`zone-clear`）→ `RiftClearDialog`「RIFT CLEARED／暮蝕平息」（立繪、詞綴 chips、獎勵含暮蝕殘渣、首次最佳層級保證稀有物品、刷新最佳層級）；逐層解鎖（`maxUnlockedRiftTier = min(10, max(1, riftBestTier + 1))`）；裂隙為暫態（重整回灰燼堡）。**重宣誓約 New Game+**——`CYCLE_MAX = 3`、`CYCLE_DEFS`（cycle 1 全 1／0；cycle 2 生命 ×1.35／傷害 ×1.25／獎勵 ×1.25／掉落 ilvl +1；cycle 3 ×1.8／×1.55／×1.55／+2）；艾洛溫對話框「重宣誓約」區塊（nested 確認框）→ `cycle+1`、重置四章 Cleared／Clears、保留結局與裂隙進度（cycle > 1 時裂隙免重破第四章仍解鎖）；`ChapterState` 擴為 13 欄（+`cycle`／`riftBestTier`／`riftClears`，v4 加值）；`GameSim` 有效倍率＝難度×輪次×裂隙，章節結算金幣／經驗亦乘輪次倍率。無新增美術／音訊（沿用章節底板、Boss 立繪與 ch1 曲目；`musicScenes` 加 `rift` 場景，首領 P3 切 `ch1-boss-p3`，結算回 `victory`）。
 - **暮蝕鍛造＋裂隙擴充（D-11）**：奧林對話框第 4 分頁**「暮蝕」**——（1）**暮蝕重鑄**：列出背包與裝備中的稀有／傳奇裝備；重鑄只重骰全部詞綴（rare 依 `RARITY_AFFIX_COUNT` 擲 3–4 條、legendary 依 `legendaryById.affixCount` 擲 3 條），保留 uid／基底／稀有度／物品等級／淬煉等級／`rareTitleId`／`legendaryId`；費用 rare `80+8×ilvl` 金幣＋暮蝕殘渣 4、legendary `120+10×ilvl` 金幣＋暮蝕殘渣 7；點「重鑄」先開巢狀確認框（費用與保留項目），金幣或殘渣不足 disabled；`gloamRerollItem` 可重鑄背包或裝備中物品，`notFound`／`rarity`／`gold`／`material` 失敗無副作用；決定性種子 `gloamForgeSeed(character.createdAt, hub.gloamForgeCount, 'reroll:<uid>')`。（2）**暮蝕兌換**（`GLOAM_EXCHANGES`，3 種）：裂隙寶匣（300 金幣＋殘渣 ×12 → 1 件 ilvl 28 稀有裝備，18% 機率傳奇；背包滿回 `space` 不扣款）、傳奇精華（150 金幣＋殘渣 ×10 → 傳奇精華 ×1）、燼塵補給（殘渣 ×4 → 燼塵 ×12）；每次成功重鑄／兌換 `hub.gloamForgeCount + 1`（`HubState` 新欄位，v4 加值、舊存檔補 0），`store` 新增 `gloamRerollAction(uid)`／`gloamExchangeAction(packId)`（自動存檔）。**裂隙擴充**：詞綴 5→7（+**鎏金暮蝕**／**暮幕庇護**）、競技場模組 6→9（+`ch1-b`／`ch2-b`／`ch3-b`）；`RiftDialog` 自動列 7 詞綴並緊縮版面維持免滾動。**sticky footer**：NPC 對話框（`Modal--hub-npc`）的狀態列／「結束對話」固定在捲動視窗底部（實色深色底），長清單（如 27 列重鑄清單）在頂部也能看到重鑄／兌換的 live 回饋。
 - **詞綴昇華＋背景分頁暫停音樂（D-12）**：奧林「暮蝕」分頁新增第三區塊**「詞綴昇華」**（`GLOAM_ASCEND_*`）：限稀有／傳奇裝備（`isGloamAscendable`），任一條詞綴可提升一階（tier 0→1→2，UI 顯示 1–3 階）；費用 rare `100+10×ilvl` 金幣＋暮蝕殘渣 6、legendary `150+12×ilvl` 金幣＋暮蝕殘渣 9＋**傳奇精華 ×1**（傳奇精華首個消耗用途）；`gloamAscendAffix` 在新階範圍內以決定性種子（`ascend:<uid>:<affixIndex>`）重擲且 `max(舊值, 新擲值)` 不降，保留 uid／基底／稀有度／物品等級／淬煉等級／`rareTitleId`／`legendaryId` 與其他詞綴；`notFound`／`rarity`／`maxTier`／`gold`／`material`／`essence` 失敗無副作用；`store` 新增 `gloamAscendAction(uid, affixIndex)`；UI 為兩欄版面（左：可昇華裝備清單 `aria-pressed`、右：`ItemTooltipContent`（max-height 280px，傳奇能力橙框完整可見）＋逐詞綴列顯示名稱／數值／屬性／階級／費用／「昇華」按鈕，最高階顯示「最高階」disabled，金幣／殘渣／精華不足 disabled＋title）；locale zh-TW／en 新增 13 key。**背景分頁暫停音樂**：`AudioDirector.setPageHidden(hidden)` 在分頁隱藏時 `ctx.suspend()`、返回前景 `ctx.resume()`（無 AudioContext 安全 no-op；`unlock()` 在 pageHidden 時不 resume）；`App.tsx` 的 `visibilitychange` 同時 flush 自動存檔與暫停／續播音樂。
+- **初始標題畫面＋現代模式單一化（D-13）**：啟動時先顯示全螢幕初始畫面 `TitleScreen`（`title-bg.jpg`＋`emblem.jpg`、左側標題／副標／標語、橙金 CTA「踏入暮淵」；Enter／Space 或點按鈕進入）→ 才打開開始選單（語言、現代模式操作說明、操作一覽；可「返回標題」／Esc 回初始畫面）→ 角色選擇。**經典模式已完全移除**：`Settings`／`HudState`／`SettingsSchema` 無 `controlScheme`（舊設定值由 Zod 忽略）、`SettingsControls` 無 `SchemeChooser`、HUD 無 `.scheme-chip`、`GameSim` 刪除全部經典尋路／點擊移動程式（−250 行）與 `FrameInput` 的 `scheme`／`primaryPressed`／`shiftHeld`、`GameScene` 只讀 WASD 與滑鼠左右鍵。開始選單在 912×686 中／英文皆免滾動（`.start .controls-list__row`、max-height 780 緊湊規則、英文標題縮小）。
 - **音訊（D-6）**：`scripts/process-audio.ps1` 將 `art/incoming/audio/` 65 檔輸出到 `public/assets/audio/`；`Sfx.ts` **55 事件**（既有 25 保留合成 fallback＋新增 30：技能 11／Boss・新敵人 6／樞紐 UI 13；解鎖後預載 55 WAV、`AudioBufferSourceNode` 播報、缺檔／失敗只影響該事件）；`AudioDirector` 音樂／環境播放器：21 場景（標題 `music_title`、樞紐 `music_hub`＋`amb_hub_embers`、試煉場 `music_ch1_explore`、泣松林 `music_ch1_explore`＋`amb_ch1_wind`、禮拜堂 `music_ch1_chapel`＋`amb_ch1_chapel`、鳴鐘守 `music_boss_bellwarden`、P3 `music_ch1_boss_p3`、結算 `music_victory` 單次後回落 `music_hub`；D-7 第二章 `ch2-a`／`ch2-b`／`ch2-boss`／`ch2-boss-p3`、D-8 第三章 `ch3-a`／`ch3-b`／`ch3-boss`／`ch3-boss-p3`、D-9 第四章 `ch4-a`／`ch4-b`／`ch4-boss`／`ch4-boss-p3` 與 D-10 裂隙 `rift`（`music_ch1_explore`＋`amb_ch1_wind`，首領 P3 → `ch1-boss-p3`）沿用對應曲目；共 21 場景）；`music_boss_bellwarden`／`music_ch1_chapel` loop 接縫每圈 6 ms gain ramp；交叉淡化；首次手勢同時解鎖 SFX 與音樂（autoplay policy）；`Settings` 新增 **主音量／音效音量／音樂與環境音量** 三滑桿（0–100，localStorage 舊設定自動補 100，`sound` 為總靜音）；腳步四變體（±5% 隨機音高）。
 - **委託（懸賞）**：3 個循環委託（清剿試煉場 12 擊殺／守住火線 2 波次／補給巡檢 2 次寶箱），由瑪拉發放與回報；遊戲事件（擊殺、清波、開箱）同時推進委託進度。
 - **圖鑑與倉庫**：擊殺怪物解鎖怪物圖鑑（空殼奴／墓縛騎士／棘犬／屍鴉／鳴鐘守／潮溺者／沉海書吏／潮縛館長／渣縛工／熔爐衛士／熔鐵攝政／空殼哨衛／日蝕侍僧／空殼君王，共 14 種）；持有或拾取傳奇解鎖傳奇圖鑑（6）；抵達灰燼堡解鎖故事「承誓者與初火」「灰燼堡」，首次回報委託解鎖「沉鐘的傳聞」，通關第二／三／四章解鎖「鹽霧鎮」「潮寫索引」「燼門關」「心爐王座」「最後壁壘」「初火本體」（故事共 9 則）；D-9 新增「結局收藏」區塊（復燃／碎火／承火 3 卡，已達成顯示縮圖／摘要／現行結局徽章，未達成斜紋鎖定）。
@@ -87,7 +91,7 @@ npm run preview    # 預覽 production build（http://127.0.0.1:4173）
   - **第三章素材（D-8／補件已接入）**：`maps/map-ch3-a.jpg`（燼脈礦坑，shade 0.32）、`maps/map-ch3-b.jpg`（深爐工坊，shade 0.3）、`maps/map-ch3-boss.jpg`（心爐王座，shade 0.3＋暖黑 `0x120a08` 遮罩）；`boss/regent-p1..p3.png`（P1 raw 後製、P2–P3 D8 補件；raw 冠頂煙霧略貼上緣）；`sprites/slaghusk.png`、`sprites/furnaceKnight.png`（D8 補件；4×4 atlas）。
   - **第四章素材（D-9／CH4 美術包已接入）**：`maps/map-ch4-a.jpg`（寂靜長堤，shade 0.42＋午夜靛藍 `0x0a0e1e`）、`maps/map-ch4-b.jpg`（空殼大教堂，shade 0.3＋`0x0d1024`）、`maps/map-ch4-boss.jpg`（灰燼王座，shade 0.42＋蝕黑 `0x0b0a12`；`ch4-a`／`ch4-boss` 為重遮罩氛圍底）；`boss/sovereign-p1..p3.png`（空殼君王 P1–P3，每階段換圖）；`sprites/hollowSentinel.png`／`eclipseAcolyte.png`（CH4 敵人專屬 4×4 atlas）；`endings/ending-{rekindle,shatter,bear}.jpg`（三結局插畫 1600×900）。`CH4_ENEMY_SHEET.png`／`CH4_PROPS_SHEET.png` 未後製（僅參考）。仍未接入：`vfx/vfx-01..02.png`、`sprites/npc-hub.png`、`env-ch1-hub.jpg`、`maps/map-ch2-hub.jpg`、`maps/map-ch3-hub.jpg`、`maps/map-ch4-hub.jpg` 共 6 項。
   - **外部音訊（D-6 已接入）**：`art/incoming/audio/` 65 個音訊檔（配樂 7 `music_*.ogg`：`music_title`／`music_hub`／`music_ch1_explore`／`music_boss_bellwarden`／`music_ch1_chapel`／`music_ch1_boss_p3`／`music_victory`；環境 3 `amb_*.ogg`：`amb_hub_embers`／`amb_ch1_wind`／`amb_ch1_chapel`；音效 55 `sfx_*.wav`＝技能 11＋Boss／新敵人 6＋樞紐 UI 13＋既有 25 事件 1:1）＋交付方 `README.md`＋`MANIFEST.json`。`scripts/process-audio.ps1` 輸出 65 檔到 `public/assets/audio/`（27.76 MB，SHA-256 自檢；原檔不動）；`Sfx.ts` 55 事件、`AudioDirector` 音樂／環境播放器、`Settings` 三音量滑桿、Boss 字幕均已接入並經 dev 實測（`sfxLoaded 55/55`、`sfxFailed []`、場景切換成功）。配樂為 ACE-Step 1.5（MIT）AI 生成＋後製、音效／環境為程式化 DSP（CC0 等效）；**使用者已實聽確認音效無問題**（D-7 完成時）。
-- **尚未實作／待補**：D-12 延伸（ComfyUI 新裂隙底板／結算插畫、ACE-Step 裂隙／結局配樂、Voice Stack 語音等新工具活用、定向重鑄或鎖定詞綴、更多裂隙佈局與機制詞綴、`MAX_LEVEL` 30 上限與終局成長曲線、真人完整試玩與平衡、Lighthouse 回歸）、第二～四章獨立樞紐場景（`map-ch2-hub.jpg` 鹽霧鎮、`map-ch3-hub.jpg` 燼門關、`map-ch4-hub.jpg` 最後壁壘未用，仍共用灰燼堡）、CH2–4 專屬配樂／音效（沿用現有 65 檔）、VFX 貼圖接入、`talk` 任務接取流程、按鍵重綁、鍛造重鑄／調和、套裝與其餘傳奇、跨角色共享倉庫與倉庫 4 頁分類、完整圖鑑（套裝頁）、Playwright、PWA 離線、技能等級解鎖門檻、章節中途檢查點；美術僅剩可選 `-v2` 微調（`SPR_DROWNED-v2`、`SPR_FURNACE_KNIGHT-v2`、`B3_REGENT_P1/P2/P3-v2`、`KEY_CHAPTER_CLEAR_CH1..3`、空殼君王 P3 獨立浮空劍刃／頂端留白、日蝕侍僧腰飾與步幅等）。
+- **尚未實作／待補**：D-14 建議（ComfyUI 新裂隙底板／結算插畫、ACE-Step 裂隙／結局配樂、Voice Stack 語音等新工具活用、定向重鑄或鎖定詞綴、更多裂隙佈局與機制詞綴、`MAX_LEVEL` 30 上限與終局成長曲線、真人完整試玩與平衡、Lighthouse 回歸）、第二～四章獨立樞紐場景（`map-ch2-hub.jpg` 鹽霧鎮、`map-ch3-hub.jpg` 燼門關、`map-ch4-hub.jpg` 最後壁壘未用，仍共用灰燼堡）、CH2–4 專屬配樂／音效（沿用現有 65 檔）、VFX 貼圖接入、`talk` 任務接取流程、按鍵重綁、鍛造調和、套裝與其餘傳奇、跨角色共享倉庫與倉庫 4 頁分類、完整圖鑑（套裝頁）、Playwright、PWA 離線、技能等級解鎖門檻、章節中途檢查點；美術僅剩可選 `-v2` 微調（`SPR_DROWNED-v2`、`SPR_FURNACE_KNIGHT-v2`、`B3_REGENT_P1/P2/P3-v2`、`KEY_CHAPTER_CLEAR_CH1..3`、空殼君王 P3 獨立浮空劍刃／頂端留白、日蝕侍僧腰飾與步幅等）。
 
 ## 目錄
 
@@ -100,10 +104,10 @@ src/
     save/      # 版本化存檔 v4（IndexedDB／memory backend、v0–v3 遷移、`chapter` 加值含 ending／endings／cycle／riftBestTier／riftClears、匯入匯出）
     render/    # Phaser GameScene（sprite atlas＋章節底板／D-10 裂隙底板重用章節模組／Boss 立繪（boss-<id>-p<phase>，四隻 Boss 各 P1–P3）或佔位 Boss／預警圈（含 toll 鐘印、tide 潮印、forge 爐壓、eclipse 日蝕月牙印）／向量 fallback；樞紐時凍結）、sprites.ts（ACTOR_ATLASES 13 筆、ENEMY_ATLAS_ALIASES 只餘 Boss fallback、ENEMY_TINTS 空、BOSS_PHASE_TINTS）、drawActors、ArenaArt、geo、調色盤
     audio/     # Sfx.ts（55 事件外部 WAV＋既有 25 合成 fallback）、AudioDirector.ts（音樂／環境播放器；D-12 背景分頁 suspend/resume）、musicScenes.ts（21 場景路由，含 ch2-*、ch3-*、ch4-*、rift）、audio.test.ts
-    input/     # 鍵盤輸入佇列（DOM）
+      input/     # 鍵盤輸入佇列（DOM；現代模式 WASD＋動作鍵）
     shared/    # 2:1 等距投影
-  styles/      # global.css（標題、角色選擇、HUD、面板、背包、存檔、樞紐與 NPC 對話框、Boss 血條／字幕／章節結算／結局視窗／結局收藏／裂隙層級與結算視窗／音量滑桿、響應式、無障礙）
-  ui/          # Hud、HubView、HubDialog、ChapterClearDialog、EndingDialog、RiftDialog、RiftClearDialog、CharacterSelectDialog、BuildDialog、InventoryDialog、ItemTooltip、SavePanel、Start/Pause/DeathDialog、Modal、icons
+  styles/      # global.css（全螢幕初始標題畫面、開始選單、角色選擇、HUD、面板、背包、存檔、樞紐與 NPC 對話框、Boss 血條／字幕／章節結算／結局視窗／結局收藏／裂隙層級與結算視窗／音量滑桿、響應式、無障礙）
+  ui/          # TitleScreen（D-13 初始畫面）、Hud、HubView、HubDialog、ChapterClearDialog、EndingDialog、RiftDialog、RiftClearDialog、CharacterSelectDialog、BuildDialog、InventoryDialog、ItemTooltip、SavePanel、Start/Pause/DeathDialog、Modal、icons
 public/assets/art/   # 後製美術：skills/、sprites/（13 張 actor atlas＋npc-hub＋atlas.json）、npc/、boss/（12 張：bellwarden／curator／regent／sovereign 各 p1–p3）、endings/（ending-{rekindle,shatter,bear}.jpg）、items/、vfx/、ui/、maps/（16 張；見 docs/ART_ASSETS.md）
 public/assets/audio/ # D-6 輸出：65 檔（music_*.ogg 7、amb_*.ogg 3、sfx_*.wav 55；由 scripts/process-audio.ps1 從 art/incoming/audio 複製）
 scripts/       # process-p2d-art.ps1、process-incoming-art.ps1、process-audio.ps1（D-6 音訊輸出／-CheckOnly 驗證）
@@ -116,8 +120,8 @@ art/incoming/  # 外部新圖／音訊收件夾：Missing Art Pack 31 張＋note
 
 | 文件 | 內容 |
 |---|---|
-| [`docs/HANDOFF.md`](docs/HANDOFF.md) | **交接文件（2026-12-28 D-12 詞綴昇華＋背景分頁暫停音樂）**：P2D D-0–**D-12 全部完成**（三職業、灰燼堡樞紐、第一章鳴鐘守、第二章潮縛館長、第三章熔鐵攝政、第四章空殼君王與三結局、CH4 美術包 4 張 P0、D-10 暮蝕裂隙 I–X＋重宣誓約 cycle 1–3、D-11 暮蝕鍛造（奧林「暮蝕」分頁）＋7 詞綴／9 模組＋sticky footer、**D-12 詞綴昇華（1–3 階，消耗傳奇精華）＋背景分頁暫停音樂**、65 音訊接入＋音量分軌、GitHub Pages 發布、HUD dock 改版、四隻 Boss 全 P1–P3 立繪＋三結局插畫、CH2–CH4 敵人四向 atlas 接入）現況、架構與陷阱 1–61、**§3.4 Git／GitHub／部署規則**、已知限制、驗證結果（228 tests／線上站實測）、D-5～D-12 接入紀錄、D-13 建議（含 ComfyUI／ACE-Step／Voice 等新工具活用）、接手規則 |
-| [`docs/NEXT_SESSION_PROMPT.txt`](docs/NEXT_SESSION_PROMPT.txt) | **下一個新對話的完整 PROMPT（2026-12-28 D-12 詞綴昇華＋背景分頁暫停音樂交接版）**：「D-0～D-12 全部完成（第一～四章＋三結局＋暮蝕裂隙＋重宣誓約＋暮蝕鍛造＋詞綴昇華可玩）；下一階段＝ComfyUI／ACE-Step 新素材或 D-12 延伸／章節獨立樞紐／VFX 貼圖／可選 `-v2`」版（228 tests／17 檔基線、repo／Pages 規則、D-12 實作位置與陷阱 59–61、已知限制、發布流程與注意事項），**整份複製給新對話即可** |
+| [`docs/HANDOFF.md`](docs/HANDOFF.md) | **交接文件（2026-12-28 D-13 初始標題畫面＋現代模式單一化）**：P2D D-0–**D-13 全部完成**（三職業、灰燼堡樞紐、第一章鳴鐘守、第二章潮縛館長、第三章熔鐵攝政、第四章空殼君王與三結局、CH4 美術包 4 張 P0、D-10 暮蝕裂隙 I–X＋重宣誓約 cycle 1–3、D-11 暮蝕鍛造（奧林「暮蝕」分頁）＋7 詞綴／9 模組＋sticky footer、D-12 詞綴昇華（1–3 階，消耗傳奇精華）＋背景分頁暫停音樂、**D-13 全螢幕初始標題畫面＋完全移除經典模式（只留現代 WASD／滑鼠瞄準操作）**、65 音訊接入＋音量分軌、GitHub Pages 發布、HUD dock 改版、四隻 Boss 全 P1–P3 立繪＋三結局插畫、CH2–CH4 敵人四向 atlas 接入）現況、架構與陷阱 1–65、**§3.4 Git／GitHub／部署規則**、已知限制 1–52、驗證結果（227 tests／線上站實測）、D-5～D-13 接入紀錄、D-14 建議（含 ComfyUI／ACE-Step／Voice 等新工具活用）、接手規則 |
+| [`docs/NEXT_SESSION_PROMPT.txt`](docs/NEXT_SESSION_PROMPT.txt) | **下一個新對話的完整 PROMPT（2026-12-28 D-13 初始標題畫面＋現代模式單一化交接版）**：「D-0～D-13 全部完成（初始標題畫面、現代模式單一化、第一～四章＋三結局＋暮蝕裂隙＋重宣誓約＋暮蝕鍛造＋詞綴昇華可玩）；下一階段＝D-14 新工具素材活用／暮蝕鍛造再延伸／章節獨立樞紐／VFX 貼圖／Lighthouse 回歸／可選 `-v2`」版（227 tests／17 檔基線、repo／Pages 規則、D-13 實作位置與陷阱 62–65、已知限制、發布流程與注意事項），**整份複製給新對話即可** |
 | [`docs/ART_PROMPT_PACK_D9.md`](docs/ART_PROMPT_PACK_D9.md) | **D-9 美術補件提示詞包（2026-12-24，已交付）**：4 張 P0（CH4 敵人四向 sprite `SPR_HOLLOW_SENTINEL`／`SPR_ECLIPSE_ACOLYTE`＋空殼君王 P2／P3 立繪 `B4_HOLLOW_SOVEREIGN_P2/P3`）**已全數交付並接入**；文件保留規格、可直接貼用的 STYLE DNA／鏡頭規則／負面詞／逐張 PROMPT、自查表、交付後處理步驟與可選 `-v2` 微調參考 |
 | [`docs/ART_PROMPT_PACK_D8.md`](docs/ART_PROMPT_PACK_D8.md) | **D-8 美術補件提示詞包（2026-12-24，已交付）**：8 張 P0（`SPR_DROWNED`／`SPR_ARCHIVIST`／`SPR_SLAGHUSK`／`SPR_FURNACE_KNIGHT`＋`B2_CURATOR_P2/P3`、`B3_REGENT_P2/P3`）**已全數交付並接入**；文件保留規格、可直接貼給生圖 AI 的 STYLE DNA／鏡頭規則／負面詞／逐張 PROMPT、自查表與交付步驟，供可選 P1（`-v2`／結算插畫）參考 |
 | [`docs/ART_ASSETS.md`](docs/ART_ASSETS.md) | 原圖→後製輸出清單、裁切框、視覺 QA 結論、來源揭露；**§3 Missing Art Pack／D8 Art Pack／CH4 Art Pack／D9 raw 後製方式、輸出清單（sprites 13 張＋boss 12 張＋endings 3 張＋maps 16 張）、QA（含 D8／D9／CH4）、偏差、D-4～D-9 接入紀錄；§5 音訊** |
@@ -133,16 +137,17 @@ art/incoming/  # 外部新圖／音訊收件夾：Missing Art Pack 31 張＋note
 
 - 範圍：完整多章節單機（4 章＋3 輪難度＋暮蝕裂隙終局）。
 - 美術：2.5D 高解析暗黑等距；原創 IP（不重製既有作品的角色、地名、圖像、音樂或劇情）。
-- 操作：現代模式與經典模式皆實作，可即時切換。
+- 操作：只保留現代模式（WASD 移動＋滑鼠瞄準＋左鍵／右鍵；D-13 已完全移除經典點擊移動模式）。
 - 尺度：16+ 暗黑陰鬱，不以大量血腥呈現。
 - 語言：預設 `zh-TW`，首發支援 `en`，可即時切換。
 
-## 下一步（P2D D-0～D-12＋CH4 美術補件全部完成 → D-13：新工具活用／終局再延伸／章節獨立樞紐／VFX）
+## 下一步（P2D D-0～D-13＋CH4 美術補件全部完成 → D-14：新工具活用／暮蝕鍛造再延伸／章節獨立樞紐／VFX／Lighthouse 回歸）
 
 1. 閱讀 [`docs/HANDOFF.md`](docs/HANDOFF.md) 第 0、3、4、6、8 節，把 [`docs/NEXT_SESSION_PROMPT.txt`](docs/NEXT_SESSION_PROMPT.txt) 整份交給接手代理。
 2. **D-10 終局系統已於 2026-12-24 完成並上線**：暮蝕裂隙 Gloam Rifts（通關第四章解鎖；10 層 I–X 逐層解鎖；每輪隨機 3–5 詞綴、2–3 波精英＋首領回聲、重組競技場模組、保證 ilvl 24–30 物品＋暮蝕殘渣）＋重宣誓約 New Game+（cycle 1–3；保留角色裝備／結局／裂隙進度並重置四章 gates、敵人與獎勵依輪次提升）；`RiftDialog`／`RiftClearDialog`、樞紐第 6 顆 gate、Elowen 重宣誓約確認、HUD 裂隙晶片、`musicScenes` `rift` 場景（沿用既有曲目）。無新增美術／音訊。
 3. **D-11 暮蝕鍛造＋裂隙擴充已於 2026-12-24 完成並上線**：奧林對話框第 4 分頁「暮蝕」——暮蝕重鑄（稀有／傳奇詞綴，金幣＋暮蝕殘渣，巢狀確認框，保留基底／稀有度／物品等級／淬煉等級／傳奇效果）＋暮蝕兌換（裂隙寶匣／傳奇精華／燼塵補給）；裂隙擴充至 7 詞綴（+鎏金暮蝕／暮幕庇護）與 9 個重組競技場模組（+`ch1-b`／`ch2-b`／`ch3-b`）；NPC 對話框 sticky footer 固定顯示 live 回饋與「結束對話」。無新增美術／音訊。
 4. **D-12 詞綴昇華＋背景分頁暫停音樂已於 2026-12-28 完成並上線**：奧林「暮蝕」分頁第三區塊「詞綴昇華」——稀有／傳奇裝備任一條詞綴 1–3 階（tier 0→1→2），費用 rare `100+10×ilvl` 金幣＋殘渣 6／legendary `150+12×ilvl` 金幣＋殘渣 9＋傳奇精華 ×1；新值於新階範圍重擲且不低於原值、保留識別欄位、決定性種子；`AudioDirector.setPageHidden`＋`App` visibilitychange 讓背景分頁暫停／恢復音樂。無新增美術／音訊。
-5. **D-13 建議主功能＝新工具活用或 D-12 延伸**：以 ComfyUI 生成新裂隙底板（第 10 個模組）或結算插畫、ACE-Step 生成裂隙／結局專屬配樂、Voice Stack 語音提示；或暮蝕鍛造再延伸（定向重鑄／鎖定詞綴）、新裂隙佈局與機制詞綴、`MAX_LEVEL` 30 上限與終局成長曲線、平衡與真人完整試玩、Lighthouse 回歸；或章節獨立樞紐（鹽霧鎮／燼門關／最後壁壘，`map-ch2/3/4-hub.jpg` 已備）、VFX 貼圖接入。
-6. 可穿插：`vfx/vfx-01..02.png` 貼圖接入、`talk` 任務接取流程、CH2–4 `ENEMY_SHEET`／`PROPS_SHEET` raw 後製、第一～四章與裂隙平衡與真人試玩、結局／裂隙獨立配樂、按鍵重綁、Playwright E2E、10 分鐘 soak、PWA 離線、可選 `-v2` 美術微調（`SPR_DROWNED-v2`、`SPR_FURNACE_KNIGHT-v2`、`B3_REGENT_P1/P2/P3-v2`、`KEY_CHAPTER_CLEAR_CH1..3`、空殼君王 P3 獨立浮空劍刃／頂端留白、日蝕侍僧腰飾與步幅、哨衛背向持劍）。
-7. `art/incoming/` 若之後有補件（`*-v2.png`、`-v2.wav`／`-v2.ogg`）依 `docs/HANDOFF.md` §6 D-13 與 §5.2 精神處理（原檔不覆蓋；新檔名 `-v2` 需在腳本加一行偵測／對應；音檔補件需同步 `Sfx.ts`／`musicScenes.ts` 與 `audio.test.ts`）。每次改完 push 後記得等 GitHub Actions 部署成功並驗線上站。
+5. **D-13 初始標題畫面＋現代模式單一化已於 2026-12-28 完成並上線**：全螢幕初始畫面「踏入暮淵」（`TitleScreen.tsx`；Enter／Space／點按鈕進入）→ 開始選單（語言、現代模式說明、操作一覽、返回標題／開始遊戲）→ 角色選擇；完全移除經典模式與 `controlScheme` 設定（`GameSim` 經典程式 −250 行、`FrameInput` 移除 `scheme`／`primaryPressed`／`shiftHeld`、HUD 無 scheme chip、StartDialog 中／英文 912×686 免滾動）；測試 227／227（17 檔）、`visual-qa` 4 張 PASS。無新增美術／音訊。
+6. **D-14 建議主功能＝新工具素材活用或暮蝕鍛造再延伸**：以 ComfyUI 生成新裂隙底板（第 10 個模組）或結算插畫、ACE-Step 生成裂隙／結局專屬配樂、Voice Stack 語音提示；或暮蝕鍛造再延伸（定向重鑄／鎖定詞綴）、新裂隙佈局與機制詞綴、`MAX_LEVEL` 30 上限與終局成長曲線、平衡與真人完整試玩、Lighthouse 回歸；或章節獨立樞紐（鹽霧鎮／燼門關／最後壁壘，`map-ch2/3/4-hub.jpg` 已備）、VFX 貼圖接入。
+7. 可穿插：`vfx/vfx-01..02.png` 貼圖接入、`talk` 任務接取流程、CH2–4 `ENEMY_SHEET`／`PROPS_SHEET` raw 後製、第一～四章與裂隙平衡與真人試玩、結局／裂隙獨立配樂、按鍵重綁、Playwright E2E、10 分鐘 soak、PWA 離線、可選 `-v2` 美術微調（`SPR_DROWNED-v2`、`SPR_FURNACE_KNIGHT-v2`、`B3_REGENT_P1/P2/P3-v2`、`KEY_CHAPTER_CLEAR_CH1..3`、空殼君王 P3 獨立浮空劍刃／頂端留白、日蝕侍僧腰飾與步幅、哨衛背向持劍）。
+8. `art/incoming/` 若之後有補件（`*-v2.png`、`-v2.wav`／`-v2.ogg`）依 `docs/HANDOFF.md` §6 D-14 與 §5.2 精神處理（原檔不覆蓋；新檔名 `-v2` 需在腳本加一行偵測／對應；音檔補件需同步 `Sfx.ts`／`musicScenes.ts` 與 `audio.test.ts`）。每次改完 push 後記得等 GitHub Actions 部署成功並驗線上站。
