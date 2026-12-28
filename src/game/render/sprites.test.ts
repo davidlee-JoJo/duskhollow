@@ -29,6 +29,7 @@ import {
   tabIconUrl,
   vfxArtUrl,
 } from '../../app/assets';
+import { PROVING_ARENA_PLATE } from '../../content/proving';
 
 describe('actor sprite atlases (Missing Art Pack)', () => {
   it('defines 4×4 idle/walk atlases for the three classes and four Chapter 1 enemies', () => {
@@ -147,6 +148,8 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(mapArtUrl('ch4-boss')).toContain('assets/art/maps/map-ch4-boss.jpg');
     // D-15: dedicated rift-void plate generated with ComfyUI Z-Image-Turbo.
     expect(mapArtUrl('rift-void')).toContain('assets/art/maps/map-rift-void.jpg');
+    // D-16: dedicated Ashen Proving Grounds plate generated with ComfyUI Z-Image-Turbo.
+    expect(mapArtUrl(PROVING_ARENA_PLATE.mapId)).toContain('assets/art/maps/map-proving.jpg');
     expect(endingArtUrl('rekindle')).toContain('assets/art/endings/ending-rekindle.jpg');
     expect(endingArtUrl('shatter')).toContain('assets/art/endings/ending-shatter.jpg');
     expect(endingArtUrl('bear')).toContain('assets/art/endings/ending-bear.jpg');

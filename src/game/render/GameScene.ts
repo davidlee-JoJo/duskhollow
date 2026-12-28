@@ -46,6 +46,7 @@ import {
   isChapterZoneId,
 } from '../../content/chapter';
 import { RIFT_ARENA_PLATES } from '../../content/rift';
+import { PROVING_ARENA_PLATE } from '../../content/proving';
 import type { ZoneId } from '../sim/hub';
 import type {
   BossId,
@@ -219,7 +220,7 @@ export class GameScene extends Phaser.Scene {
   private readonly fxRng = new Rng(0x5eed1234);
 
   private arenaPlate!: Phaser.GameObjects.Image;
-  /** D-5 / D-7: chapter map painting shown for chapter zones (hidden for the proving ground). */
+  /** D-5 / D-7 / D-15 / D-16: map painting shown for the active zone (proving, chapter or rift plate). */
   private backdrop: Phaser.GameObjects.Image | null = null;
   /** D-5: darkening / chapel-tone overlay above the base plate. */
   private zoneShade!: Phaser.GameObjects.Rectangle;
@@ -271,6 +272,11 @@ export class GameScene extends Phaser.Scene {
       if (!plate) continue;
       const key = `chapter-map-${plate.mapId}`;
       if (!this.textures.exists(key)) this.load.image(key, mapArtUrl(plate.mapId));
+    }
+    // D-16: dedicated Ashen Proving Grounds plate (proving zone, also the dormant sim backdrop in the hub).
+    {
+      const key = `chapter-map-${PROVING_ARENA_PLATE.mapId}`;
+      if (!this.textures.exists(key)) this.load.image(key, mapArtUrl(PROVING_ARENA_PLATE.mapId));
     }
     // D-5 / D-7 / D-8: delivered boss phase portraits only (P1..max per boss in BOSS_ART_MAX_PHASE).
     // Bosses with a single delivered phase reuse it for later phases; bosses without art use atlas placeholders.
@@ -407,7 +413,14 @@ export class GameScene extends Phaser.Scene {
       this.zoneShade.setFillStyle(def.shadeColor ?? def.tint ?? 0x0b1220, def.shade).setVisible(true);
       return;
     }
-    // Proving ground (and fallback)
+    // Proving ground (and hub sim backdrop): D-16 dedicated plate, else procedural fallback.
+    const provingKey = `chapter-map-${PROVING_ARENA_PLATE.mapId}`;
+    if (this.backdrop && this.textures.exists(provingKey)) {
+      this.backdrop.setTexture(provingKey).setDisplaySize(ISO_WIDTH, ISO_HEIGHT).setVisible(true);
+      this.arenaPlate.setVisible(true).clearTint();
+      this.zoneShade.setFillStyle(PROVING_ARENA_PLATE.shadeColor, PROVING_ARENA_PLATE.shade).setVisible(true);
+      return;
+    }
     this.backdrop?.setVisible(false);
     this.arenaPlate.setVisible(true).clearTint();
     this.zoneShade.setVisible(false);
@@ -461,7 +474,10 @@ export class GameScene extends Phaser.Scene {
       this.textures.addCanvas(ARENA_TEXTURE_KEY, createArenaCanvas());
     }
     this.arenaPlate = this.add.image(0, 0, ARENA_TEXTURE_KEY).setOrigin(0, 0).setDepth(-1000);
-    if (this.textures.exists('chapter-map-ch1-a')) {
+    const initialPlateKey = `chapter-map-${PROVING_ARENA_PLATE.mapId}`;
+    if (this.textures.exists(initialPlateKey)) {
+      this.backdrop = this.add.image(0, 0, initialPlateKey).setOrigin(0, 0).setDepth(-999).setVisible(false);
+    } else if (this.textures.exists('chapter-map-ch1-a')) {
       this.backdrop = this.add.image(0, 0, 'chapter-map-ch1-a').setOrigin(0, 0).setDepth(-999).setVisible(false);
     }
     this.zoneShade = this.add.rectangle(0, 0, ISO_WIDTH, ISO_HEIGHT, 0x05070c, 0).setOrigin(0, 0).setDepth(-950).setVisible(false);
