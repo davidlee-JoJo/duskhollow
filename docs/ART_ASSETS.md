@@ -1,6 +1,6 @@
 # 美術資產清單（art/raw → public/assets/art）
 
-> 更新：**2026-12-24（D-8 第三章／D8 Art Pack、D-9 第四章＋三結局／raw B4 P1＋KEY_ENDING、CH4 Art Pack 4 張皆已接入，見 §0／§3.2–§3.5；全 Boss P1–P3、CH1–CH4 敵人專屬 atlas；D-10 終局系統（暮蝕裂隙＋重宣誓約）、D-11（暮蝕鍛造＋裂隙擴充）、D-12（詞綴昇華＋背景分頁暫停音樂）、D-13（全螢幕初始標題畫面＋現代模式單一化；沿用既有 `title-bg.jpg`／`emblem.jpg`）與 D-14（暮蝕鎖定重鑄）皆無新增美術／音訊素材（D-12／D-13／D-14 未動用 ComfyUI／Voice Stack／ACE-Step）——D-10 裂隙 6 模組重用 `maps/map-ch{1,2,3,4}-a.jpg`／`map-ch4-b.jpg`／`map-ch4-boss.jpg`，D-11 再擴充為 9 模組（+`ch1-b`／`ch2-b`／`ch3-b` 的 `map-ch1-b.jpg`／`map-ch2-b.jpg`／`map-ch3-b.jpg`）與 7 詞綴，全部沿用已接入的 Boss P1–P3 立繪、`ACTOR_ATLASES` 13 張 atlas 與既有 7 配樂／3 環境／55 音效）**；2026-12-23（D-4 灰燼堡樞紐完成：`npc/{mara,orrin,oldPell,elowen}.png`、`maps/map-ch1-hub.jpg`、`ui/tab-*.png` 8 張已接入，見 §3.5；**D-5 第一章接入：`maps/map-ch1-a.jpg`（泣松林底圖）、`maps/map-ch1-b.jpg`（沉鐘禮拜堂冷色遮罩氛圍底圖）、`maps/map-ch1-boss.jpg`（鳴鐘塔底圖）、`boss/bellwarden-p1..p3.png`（鳴鐘守 3 階段立繪／Boss 血條頭像）、`sprites/briarhound.png`／`sprites/shrike.png`（棘犬／屍鴉 atlas）**；**D-6 音訊接入：`DUSKHOLLOW_Audio_Pack.zip` 65 檔經 `scripts/process-audio.ps1` 輸出到 `public/assets/audio/` 並接入 `Sfx.ts`／`AudioDirector`，見 §5（5.1–5.3 收件與驗證、5.4 接入紀錄）**；§3.1–3.4 為 2026-12-21 下午 Missing Art Pack 31 張之後製、QA 與偏差）
+> 更新：**2026-12-28（D-15 自製生成素材：ComfyUI Z-Image-Turbo 生成裂隙底板 `maps/map-rift-void.jpg`（§3.6，maps 16→17 張、`RIFT_ARENAS` 10 模組）、ACE-Step 1.5 生成裂隙配樂 `audio/music_rift.ogg`、Voice Stack BlueMagpie-TTS 生成標題序章朗讀 `audio/vo_title_zh.mp3`／`vo_title_en.mp3`（§5.5，`public/assets/audio/` 65→68 檔）；raw 生成原檔在 ignored `art/incoming/generated/`，不進 repo）**；2026-12-24（D-8 第三章／D8 Art Pack、D-9 第四章＋三結局／raw B4 P1＋KEY_ENDING、CH4 Art Pack 4 張皆已接入，見 §0／§3.2–§3.5；全 Boss P1–P3、CH1–CH4 敵人專屬 atlas；D-10 終局系統（暮蝕裂隙＋重宣誓約）、D-11（暮蝕鍛造＋裂隙擴充）、D-12（詞綴昇華＋背景分頁暫停音樂）、D-13（全螢幕初始標題畫面＋現代模式單一化；沿用既有 `title-bg.jpg`／`emblem.jpg`）與 D-14（暮蝕鎖定重鑄）皆無新增美術／音訊素材——D-10 裂隙 6 模組重用 `maps/map-ch{1,2,3,4}-a.jpg`／`map-ch4-b.jpg`／`map-ch4-boss.jpg`，D-11 再擴充為 9 模組（+`ch1-b`／`ch2-b`／`ch3-b` 的 `map-ch1-b.jpg`／`map-ch2-b.jpg`／`map-ch3-b.jpg`）與 7 詞綴，全部沿用已接入的 Boss P1–P3 立繪、`ACTOR_ATLASES` 13 張 atlas 與既有 7 配樂／3 環境／55 音效）**；2026-12-23（D-4 灰燼堡樞紐完成：`npc/{mara,orrin,oldPell,elowen}.png`、`maps/map-ch1-hub.jpg`、`ui/tab-*.png` 8 張已接入，見 §3.5；**D-5 第一章接入：`maps/map-ch1-a.jpg`（泣松林底圖）、`maps/map-ch1-b.jpg`（沉鐘禮拜堂冷色遮罩氛圍底圖）、`maps/map-ch1-boss.jpg`（鳴鐘塔底圖）、`boss/bellwarden-p1..p3.png`（鳴鐘守 3 階段立繪／Boss 血條頭像）、`sprites/briarhound.png`／`sprites/shrike.png`（棘犬／屍鴉 atlas）**；**D-6 音訊接入：`DUSKHOLLOW_Audio_Pack.zip` 65 檔經 `scripts/process-audio.ps1` 輸出到 `public/assets/audio/` 並接入 `Sfx.ts`／`AudioDirector`，見 §5（5.1–5.3 收件與驗證、5.4 接入紀錄）**；§3.1–3.4 為 2026-12-21 下午 Missing Art Pack 31 張之後製、QA 與偏差）
 > 原始檔：`art/raw/`（由 `DUSKHOLLOW_Launch_Art_Pack.zip` 解壓，**56 張 PNG ＋ MANIFEST.json，原檔未修改**）；外部新圖在 `art/incoming/`（由 `DUSKHOLLOW_Missing_Art_Pack.zip` 解壓，**31 張 PNG ＋ notes.md ＋ MANIFEST.json**；其後 **D8 Art Pack 8 張**＋`D8_notes.md`／`D8_MANIFEST.json`、**CH4 Art Pack 4 張**＋`CH4_notes.md`／`CH4_MANIFEST.json`，原檔皆未修改；2026-12-24 更新）
 > 後製輸出：`public/assets/art/`（僅去背／裁切／縮放／JPEG 壓縮，未重繪、未加文字）
 > 來源與授權：所有原圖均由使用者以外部 AI 生成（raw：規格見 `docs/ART_PROMPT_PACK.md`；incoming：Gemini Image Generation 2K，見 `art/incoming/notes.md` 與 `MANIFEST.json`）；無第三方或既有作品素材。後製由本專案腳本完成（`scripts/process-incoming-art.ps1`、`scripts/process-p2d-art.ps1` 等），無額外授權限制。
@@ -120,6 +120,7 @@
 | `ui/` | `crest-ironbound.png`、`crest-gloamhunter.png`、`crest-cinderweaver.png` + 對應 `-dim.png` 3 張 | 各 256×256 PNG | `UI_CLASS_CRESTS`（3×2：上排亮色、下排暗色） | **已接入**：HUD 左上職業徽記（`classCrestUrl`）、角色建立職業卡片小徽記 |
 | `ui/` | `tab-skills.png`、`tab-talents.png`、`tab-attributes.png`、`tab-inventory.png`、`tab-quests.png`、`tab-codex.png`、`tab-save.png`、`tab-settings.png` | 各 128×128 PNG | `UI_TAB_ICONS`（4×2 row-major） | **已接入**：BuildDialog 3 個分頁圖示（skills／talents／attributes）＋ **D-4 `HubView` 按鈕**（`tab-inventory` 背包、`tab-skills` 技能、`tab-settings` 暫停）與 **`HubDialog`**（`tab-quests` Mara 誓約紀錄、`tab-inventory`／`tab-codex` Old Pell 分頁）；`tab-save` 仍未使用（存檔面板在 PauseDialog 內無圖示） |
 | `maps/` | `map-ch1-hub.jpg`、`map-ch1-a.jpg`、`map-ch1-b.jpg`、`map-ch1-boss.jpg` 及 `ch2-*`、`ch3-*`、`ch4-*` 共 16 張 | 各 1920×1080 JPEG q82（327–509 KB） | `MAP_CH{1..4}_{HUB,A,B,BOSS}`（2720×1530） | **已接入**：`map-ch1-hub.jpg`（D-4 `HubView` 背景）；`ch1-a`／`ch1-b`（D-5，`ch1-b` 0.44 冷色遮罩氛圍底）／`ch1-boss`；**`ch2-a`（D-7，shade 0.34）／`ch2-b`（D-7，QA WARN → 0.46 深青 `0x06141c` 遮罩氛圍底）／`ch2-boss`（D-7，shade 0.28）**；**`ch3-a`（D-8，shade 0.32）／`ch3-b`（D-8，shade 0.3）／`ch3-boss`（D-8，shade 0.3＋暖黑 `0x120a08` 遮罩）**；**`ch4-a`（D-9，shade 0.42＋午夜靛藍 `0x0a0e1e`）／`ch4-b`（D-9，shade 0.3＋`0x0d1024`）／`ch4-boss`（D-9，shade 0.42＋蝕黑 `0x0b0a12`；`MAP_CH4_A`／`MAP_CH4_BOSS` WARN 以重遮罩作氛圍底）**；未接入：`map-ch2-hub.jpg`、`map-ch3-hub.jpg`、`map-ch4-hub.jpg` 共 3 張（見 §3.4 地圖 QA 選用建議） |
+| `maps/`（D-15 生成，非 incoming） | `map-rift-void.jpg`（1 檔；`maps/` 累計 **17 張**） | 1920×1080 JPEG q3、**271,606 B** | ComfyUI `image_z_image_turbo`（本機；seed 426818815；raw 在 ignored `art/incoming/generated/art/z-image-turbo_00006_.png`；見 §3.6） | **已接入（D-15）**：`RIFT_ARENA_PLATES['rift-void']`（shade 0.24、`0x0b0818`）；`mapArtUrl('rift-void')`；`GameScene` texture key `chapter-map-rift-void`；裂隙 `RIFT_ARENAS` 第 10 模組 `rift-void`（`ARENA_RIFT_VOID`）；`visual-qa` PASS |
 
 ### 3.3 視覺 QA 結論（`visual-qa` 子代理）
 
@@ -220,6 +221,20 @@
 - **未新增後製偏差**：沿用 §3.3–3.4 已記錄的偏差（`NPC_HUB_SPRITES` 瑪拉燈籠不明顯、艾洛溫乳白瞳未確認；`MAP_CH1_HUB` 俯角偏陡 40–45°、可走區約 30–35%——作為 DOM 背景不影響可玩性；`MAP_CH1_B` FAIL 等）。D-9 新增：`MAP_CH4_A` 前景巨大雕像在畫面下方略柔、`MAP_CH4_BOSS` 左側畫死橙裂在重遮罩下仍隱約可見——皆經 `visual-qa` 判為可接受氛圍；`sovereign-p1` 腳底保留原畫淡灰霧氣（如地面煙塵）。CH4 美術包新增：`sovereign-p2/p3` 腳底刻意灰塵底圈、P3 頂端烈焰緊貼上緣前 27px、P3 無獨立浮空劍刃、P2 鎖鏈未飄起、侍僧腰飾與步幅小偏差（見上）。
 - **未後製 raw 仍不變**：`NPC_CORE_PORTRAITS`（可作日後更精緻的 NPC 對話胸像）、`CH1_PROPS_SHEET`、5 張 raw 物品圖示表、`ENV_CH1_*`、`KEY_LOADING_CH1`、UI 套件等（選配，不阻塞 D-5）。
 
+### 3.6 D-15 生成素材：ComfyUI `map-rift-void.jpg`（2026-12-28；本機 MCP 工具）
+
+> 原始生成檔在 `art/incoming/generated/art/`（本機、`.gitignore` 已加 `art/incoming/generated/`、**不入庫**）；後製輸出在 `public/assets/art/maps/`。
+
+| 輸出檔（`public/assets/art/`） | 來源／工具 | 生成規格 | 輸出尺寸／大小 | 用途 | 後製 |
+|---|---|---|---|---|---|
+| `maps/map-rift-void.jpg` | ComfyUI 0.50.0 `image_z_image_turbo`（本機 RTX 4080 SUPER；原創 prompt） | 1920×1088、steps 10、batch 2、seed **426818815**；候選 `z-image-turbo_00006_.png`（2,550,816 B）**選用**／`00007_.png`（2,567,706 B）未採用 | 1920×1080 JPEG q3、**271,606 B** | 暮蝕裂隙 `rift-void` 專屬底板（`RIFT_ARENA_PLATES['rift-void']`；`mapArtUrl('rift-void')`；`GameScene` texture key `chapter-map-rift-void`，疊 24% 深紫遮罩 `0x0b0818`） | `crop=1920:1080:0:4`（去掉頂部 4px、維持 16:9）→ JPEG q3 |
+
+- **Prompt（D-15 實際送入，原創；英文摘要）**：*"The Gloam Rift" — vast dark-fantasy arena on a floating black-obsidian platform, dimetric three-quarter top-down game background, wide flat central stone floor with a faint rune-carved violet oath ring, four obsidian pillars and two braziers with ember-orange flames at the corners, cracks glowing warm ember gold, deep purple-black abyss and violet mist below, distant broken spires, cold moonlight rim light, painterly epic style, high detail, no characters, no creatures, no text, no UI, no watermark, no border.* Negative：characters, creatures, people, monsters, text, letters, readable runes, watermark, UI, HUD, frame, border, logo, bright sky. 全部為專案原創描述，未引用既有作品／IP。
+- **候選 QA（`visual-qa`）**：兩張皆無文字／水印／UI／角色；選用 #00006（平台完整置中、中央平坦石板地與紫色誓約環清晰、紫黑深淵＋橙金裂縫與火盆史詩感強）；#00007 未採用（平台底部與兩側被裁切、下方兩隻大烏鴉易誤認為單位）。
+- **後製輸出 QA（`visual-qa`）**：**PASS**——仍銳利、紫霧漸層無色帶／色塊／壓縮偽影、平台完整、無文字生物 UI。
+- **接入**：`content/rift.ts` `RIFT_ARENAS` 9→10（+`'rift-void'`；`RiftRunSchema` 自動接受）＋`RIFT_ARENA_PLATES = { 'rift-void': { mapId:'rift-void', shade:0.24, shadeColor:0x0b0818 } }`；`sim/arena.ts` 新增 `ARENA_RIFT_VOID`（32×26；4 根虛空石柱 `void-pillar-{nw,ne,sw,se}`、2 塊中央浮石 `void-shard-{w,e}`、2 火盆 `void-brazier-{w,e}` 共 8 障礙；7 出生點；`playerStart (16,20.4)`；`chestPos (25.2,21.2)`）＋`arenaForZone('rift-void')`；`GameScene.ts` `preload` 依 `RIFT_ARENA_PLATES` 載入底板（URL 走 `mapArtUrl(plate.mapId)`），`applyZoneVisuals('rift')` 先查 `RIFT_ARENA_PLATES[run.arenaId]`，無則沿用 `CHAPTER_ZONES[run.arenaId]`＋shade +0.06。實機截圖 `visual-qa` **PASS**（底板鋪滿無接縫、右上紫誓約環／橙金裂縫／右下火盆與深淵霧可見、HUD 與波次橫幅清楚；小觀察：角色略小、暗袍在紫地板對比稍弱、左側黑柱偏重，可接受）。
+- **偏差／限制**：AI 底板非精確對齊可走邊界（沿用所有章節底板慣例）；`ARENA_RIFT_VOID` 的 8 障礙為手動布局非依圖描邊；`rift-void` 為 10 模組之一（`rollRiftRun` 均等，約 10%）；角色小／暗袍對比弱為既有 sprite 比例與配色，未改角色美術。
+
 ## 4. 後製原則（延續）
 
 1. **原圖不動**：`art/raw/` 只新增、不覆蓋、不刪除；`art/incoming/` 原圖同樣不覆蓋（新版用 `-v2` 檔名）。
@@ -271,3 +286,32 @@
 - **實測**：解鎖前 0 載入；首次手勢後 `sfxLoaded 55/55`、`sfxFailed []`；音樂場景 `title→hub→ch1-a→ch1-b→ch1-boss→ch1-boss-p3→victory→hub` 皆載入成功；音量 60／100／35 同步 localStorage 並於重整後保留；console 無 error／warning；Lighthouse（dev 樞紐）100／100／100。
 - **仍待**：**人耳實聽**（配樂聽感、SFX 與 BGM 相對音量、`SFX_TRIM` 微調、擬聲類品質）；`vfx-01..02` 貼圖接入（選配）；未接 `visibilitychange` 暫停音樂。
 - **公開 repo 清理（2026-12-24）**：`art/incoming/audio/README.md` 第 19 行的內部 ACE-Step Gradio 端點（tailnet 主機）已改為「（內部端點位址已移除）」，本機與公開 repo `davidlee-JoJo/duskhollow` 同步；舊 Git 歷史已改寫並把舊 repo 設為 Private（`duskhollow-archive`）。原始 `DUSKHOLLOW_Audio_Pack.zip` 未修改、未入庫。65 個音訊檔本體未變（SHA-256 仍與交付時一致）。
+
+### 5.5 D-15 生成音訊：ACE-Step `music_rift.ogg`＋Voice Stack TTS 標題序章（2026-12-28）
+
+> 本機 MCP 工具生成（ACE-Step 1.5／Voice Stack BlueMagpie-TTS）；raw 原檔在 `art/incoming/generated/audio/` 與 `art/incoming/generated/voice/`（`.gitignore` 排除、只在本機、**不入庫**），`art/incoming/audio/` 交付包 65 檔保持不變。`public/assets/audio/` 現 **68 檔**＝55 SFX WAV＋8 配樂 OGG（交付 7＋`music_rift`）＋3 環境 OGG＋2 TTS VO MP3。`audio.test.ts` 同步（公開音檔 68、`MUSIC_TRACKS` 8、VO 2）。
+
+**(1) `music_rift.ogg`（裂隙專屬配樂）**
+
+| 項目 | 內容 |
+|---|---|
+| 生成工具 | 本機 `acestep` MCP（ACE-Step 1.5；MIT）`generate_music`；task id `2fd58509-352c-4de1-a3e3-a7eee3700e82`、seed **1631986217**、batch 1、steps 8、`audio_duration` 120、`vocal_language:'unknown'`、BPM 72、key `D Minor`、4/4、wav |
+| Prompt／caption（原創） | `dark fantasy ambient orchestral battle theme, slow brooding 72 BPM, D minor, 4/4, low strings, distant choir pads, ominous pulses, subtle orchestral percussion, void-like reverb, instrumental — original score for a floating abyssal rift arena, 120 seconds`；`lyrics:''`（純器樂） |
+| Raw | `art/incoming/generated/audio/acestep_20261228-102802.wav`（46,080,088 B、48 kHz stereo float、120.00 s；−14.38 LUFS／TP −0.99／LRA 12.6；尾段 118.948–120 s 靜音）＋`.json` metadata（本機 ignored） |
+| 後製 | ffmpeg：`-t 118.8`、`volume=-0.62dB`、`afade=t=in:st=0:d=0.25`、`afade=t=out:st=118.4:d=0.4`、`-ar 48000 -ac 2 -c:a libvorbis -q:a 5`（暫存 `ffmpeg.exe`，非專案依賴） |
+| 輸出 | `public/assets/audio/music_rift.ogg`：**118.80 s**、48 kHz 立體聲 Vorbis ~147 kbps、**2,188,255 B**；量測 **−14.99 LUFS／TP −1.52 dBTP／LRA 12.2** |
+| 接入 | `src/app/assets.ts` `MUSIC_TRACKS` +`'music_rift'`（8 首）；`src/game/audio/musicScenes.ts` `TrackSpec.generated?: boolean`、`MUSIC_SPECS.music_rift = { file:'music_rift.ogg', loop:true, seamFade:false, generated:true }`、`MUSIC_SCENES.rift.music = 'music_rift'`（ambient 仍 `amb_ch1_wind`；首領 P3 仍 `ch1-boss-p3`）。`AudioDirector` 未改。 |
+| 授權／備註 | ACE-Step 1.5（MIT）生成器樂＋本專案後製；prompt／seed 已記錄；無第三方取樣。**未經人耳試聽**（僅量測 LUFS／TP、Vorbis 解碼、`audio()` `musicTracksLoaded` 成功）；118.8 s 非無縫 loop（首 0.25 s 淡入、尾 0.4 s 淡出，非 6 ms 熱接縫；`seamFade:false`）。 |
+
+**(2) `vo_title_zh.mp3`／`vo_title_en.mp3`（標題 TTS 序章朗讀）**
+
+| 項目 | 內容 |
+|---|---|
+| 生成工具 | 本機 `voice` MCP（Voice Stack BlueMagpie-TTS）`tts`：model `bluemagpie-tts`、voice **David**、speed 0.9、48 kHz mono MP3（另試 `default` 聲音候選未採用） |
+| 文字（原創，與 `title.tagline` 呼應） | zh：「初火將熄，暮淵無光。餘燼未熄，誓約仍在灰燼中低語。承誓者，踏入暮淵吧。」／en：「The First Hearth gutters, and the Dusk grows cold. The last ember still whispers in the ash. Oathbearer, enter the Dusk.」 |
+| Raw | `art/incoming/generated/voice/vo_title_zh_v1.mp3`（180,333 B、7.49 s、−19.22 LUFS）／`vo_title_en_v1.mp3`（272,493 B、11.33 s、−20.04 LUFS）；`vo_title_zh_default.mp3` 未採用；本機 ignored |
+| 後製 | ffmpeg：zh `volume=1dB,alimiter=limit=0.84:attack=5:release=60`／en `volume=1.5dB,alimiter=limit=0.84:attack=5:release=60`，`-ar 48000 -ac 1 -c:a libmp3lame -b:a 128k` |
+| 輸出 | `public/assets/audio/vo_title_zh.mp3`（**7.49 s**、48 kHz mono MP3 128 kbps、**120,237 B**；**−17.15 LUFS／TP −0.68 dBTP**）／`vo_title_en.mp3`（**11.33 s**、**181,677 B**；**−17.64 LUFS／TP −0.43 dBTP**） |
+| 驗證 | `tools.voice.transcribe` ASR 校驗：zh 可辨識大部分（同音字「暮淵→墓淵」「餘燼→于禁」「承誓者→城市者」等）、en 可辨識；**未經人耳試聽**。 |
+| 接入 | 新 `src/game/audio/voice.ts`：`titleVoiceFile(locale)`（`en` → `vo_title_en.mp3`、其餘 → `vo_title_zh.mp3`）；`VoiceOver`（`setEnabled`／`setVolume(0–100)`／`play(file, onState)`／`stop`／`isPlaying`；`new Audio(audioUrl(file))` HTMLAudioElement，事件 `ended`／`error` 回報 `false`；無 `Audio` 的 Node 安全 no-op）；singleton `voiceOver`。`App.tsx`：`voicePlaying` state、`handleToggleTitleVoice`（播放／停止切換；`handleTitleEnter` 與 sound 關閉時停止）、`voiceOver.setEnabled(sound)`／`setVolume(masterVolume)`、unmount cleanup。`TitleScreen.tsx`：CTA 旁「聆聽序章／停止朗讀」副按鈕（`VoiceIcon`、`aria-pressed`、`.is-playing` 紫框紫底）、global Enter／Space 在按鈕聚焦時 return、`onEnterRef`、`setTimeout(0)` 回焦 CTA。locale `title.voice`／`title.voiceStop`；`global.css` `.title-screen__actions`／`__voice`／`__voice-icon`。 |
+| 授權／備註 | Voice Stack BlueMagpie-TTS 本機合成（AI 生成語音、非真人錄音；無第三方聲音克隆）；不自動播放、只在標題畫面手動點按鈕；無獨立語音量分軌（跟隨總開關與主音量）；無逐字字幕。日後商業發行前需再檢視各生成模型（ComfyUI workflow 模型、BlueMagpie-TTS、ACE-Step）授權條款。 |
