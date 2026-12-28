@@ -1,7 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { useT } from '../app/i18n';
 import { assetUrl } from '../app/assets';
-import { ArrowIcon } from './icons';
+import { ArrowIcon, VoiceIcon } from './icons';
 
 const TITLE_ART_STYLE: CSSProperties = {
   backgroundImage: `linear-gradient(90deg, rgba(5, 6, 10, 0.94) 0%, rgba(5, 6, 10, 0.84) 22%, rgba(5, 6, 10, 0.44) 46%, rgba(5, 6, 10, 0.08) 72%, rgba(5, 6, 10, 0.3) 100%), linear-gradient(180deg, rgba(5, 6, 10, 0.62) 0%, rgba(5, 6, 10, 0) 26%, rgba(5, 6, 10, 0) 62%, rgba(5, 6, 10, 0.86) 100%), url("${assetUrl('art/title-bg.jpg')}")`,
@@ -10,24 +10,55 @@ const TITLE_ART_STYLE: CSSProperties = {
 /**
  * D-13: full-screen opening title screen shown on launch before the start menu.
  * The title art's focal knight sits on the right, so the brand block and CTA are
- * left-aligned over the darkened cloud bank. Enter / Space also enters the menu.
+ * left-aligned over the darkened cloud bank. Enter / Space also enters the menu
+ * when focus is not on a button (native button activation handles focused buttons).
+ * D-15: a secondary button plays the TTS prologue narration for the active locale.
  */
-export function TitleScreen({ open, onEnter }: { open: boolean; onEnter: () => void }) {
+export function TitleScreen({
+  open,
+  onEnter,
+  voicePlaying,
+  onToggleVoice,
+}: {
+  open: boolean;
+  onEnter: () => void;
+  voicePlaying: boolean;
+  onToggleVoice: () => void;
+}) {
   const t = useT();
   const ctaRef = useRef<HTMLButtonElement>(null);
+  const onEnterRef = useRef(onEnter);
+  onEnterRef.current = onEnter;
 
   useEffect(() => {
     if (!open) return;
     ctaRef.current?.focus();
+    // When returning from the start menu the closing dialog restores focus to <body>
+    // after mount effects; re-focus the CTA on the next task so Enter/Space stay obvious.
+    const focusTimer = window.setTimeout(() => ctaRef.current?.focus(), 0);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key !== 'Enter' && event.key !== ' ') return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === 'BUTTON' ||
+          target.tagName === 'A' ||
+          target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT')
+      ) {
+        return;
+      }
       event.preventDefault();
-      onEnter();
+      onEnterRef.current();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onEnter]);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -45,15 +76,26 @@ export function TitleScreen({ open, onEnter }: { open: boolean; onEnter: () => v
         </header>
 
         <footer className="title-screen__foot">
-          <button
-            ref={ctaRef}
-            type="button"
-            className="btn btn--primary btn--cta title-screen__cta"
-            onClick={onEnter}
-          >
-            <span>{t('title.enter')}</span>
-            <ArrowIcon className="btn__arrow" />
-          </button>
+          <div className="title-screen__actions">
+            <button
+              ref={ctaRef}
+              type="button"
+              className="btn btn--primary btn--cta title-screen__cta"
+              onClick={onEnter}
+            >
+              <span>{t('title.enter')}</span>
+              <ArrowIcon className="btn__arrow" />
+            </button>
+            <button
+              type="button"
+              className={`btn title-screen__voice${voicePlaying ? ' is-playing' : ''}`}
+              aria-pressed={voicePlaying}
+              onClick={onToggleVoice}
+            >
+              <VoiceIcon className="title-screen__voice-icon" />
+              <span>{voicePlaying ? t('title.voiceStop') : t('title.voice')}</span>
+            </button>
+          </div>
           <p className="title-screen__hint">{t('title.pressHint')}</p>
         </footer>
       </div>

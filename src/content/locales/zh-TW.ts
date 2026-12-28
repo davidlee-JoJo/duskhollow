@@ -6,6 +6,8 @@ export const zhTW = {
   'title.tagline': '餘燼未熄，誓約仍在灰燼中低語。',
   'title.enter': '踏入暮淵',
   'title.pressHint': '點擊按鈕或按 Enter 進入',
+  'title.voice': '聆聽序章',
+  'title.voiceStop': '停止朗讀',
 
   'start.eyebrow': 'THREE OATHS · ONE LAST EMBER',
   'start.pitch':

@@ -45,6 +45,7 @@ import {
   isBossEnemyKind,
   isChapterZoneId,
 } from '../../content/chapter';
+import { RIFT_ARENA_PLATES } from '../../content/rift';
 import type { ZoneId } from '../sim/hub';
 import type {
   BossId,
@@ -265,6 +266,12 @@ export class GameScene extends Phaser.Scene {
       const key = `chapter-map-${id}`;
       if (!this.textures.exists(key)) this.load.image(key, mapArtUrl(id));
     }
+    // D-15: rift-only map plates (e.g. rift-void → art/maps/map-rift-void.jpg) share the plate texture namespace.
+    for (const plate of Object.values(RIFT_ARENA_PLATES)) {
+      if (!plate) continue;
+      const key = `chapter-map-${plate.mapId}`;
+      if (!this.textures.exists(key)) this.load.image(key, mapArtUrl(plate.mapId));
+    }
     // D-5 / D-7 / D-8: delivered boss phase portraits only (P1..max per boss in BOSS_ART_MAX_PHASE).
     // Bosses with a single delivered phase reuse it for later phases; bosses without art use atlas placeholders.
     for (const id of BOSS_ART_IDS) {
@@ -362,8 +369,18 @@ export class GameScene extends Phaser.Scene {
   private applyZoneVisuals(zone: ZoneId): void {
     if (!this.arenaPlate) return;
     if (zone === 'rift') {
-      // D-10: the rift reuses a chapter arena module + its map plate under a slightly deeper shade.
+      // D-15: dedicated rift plates first (rift-void), then D-10 reused chapter arena modules.
       const run = getUiState().riftRun;
+      const plate = run ? RIFT_ARENA_PLATES[run.arenaId] : undefined;
+      if (plate) {
+        const mapKey = `chapter-map-${plate.mapId}`;
+        if (this.backdrop && this.textures.exists(mapKey)) {
+          this.backdrop.setTexture(mapKey).setDisplaySize(ISO_WIDTH, ISO_HEIGHT).setVisible(true);
+          this.arenaPlate.setVisible(true).clearTint();
+          this.zoneShade.setFillStyle(plate.shadeColor, plate.shade).setVisible(true);
+          return;
+        }
+      }
       const def = run ? CHAPTER_ZONES[run.arenaId as keyof typeof CHAPTER_ZONES] : null;
       if (def) {
         const mapKey = def.mapId ? `chapter-map-${def.mapId}` : null;

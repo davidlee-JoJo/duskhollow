@@ -3,6 +3,7 @@ import { getGameBridge } from '../game/bridge';
 import { sfx } from '../game/audio/Sfx';
 import { audioDirector } from '../game/audio/AudioDirector';
 import { musicSceneFor } from '../game/audio/musicScenes';
+import { titleVoiceFile, voiceOver } from '../game/audio/voice';
 import { BuildDialog } from '../ui/BuildDialog';
 import { ChapterClearDialog } from '../ui/ChapterClearDialog';
 import { EndingDialog } from '../ui/EndingDialog';
@@ -86,6 +87,8 @@ export function App() {
   const [charSelectOpen, setCharSelectOpen] = useState(false);
   // D-13: the opening title screen comes first; the start menu opens only after entering.
   const [titleEntered, setTitleEntered] = useState(false);
+  // D-15: TTS prologue narration playback state on the title screen.
+  const [voicePlaying, setVoicePlaying] = useState(false);
 
   // Unlock WebAudio (SFX + music director) on the first user gesture (browser autoplay policy).
   useEffect(() => {
@@ -107,12 +110,17 @@ export function App() {
   useEffect(() => {
     sfx.setEnabled(sound);
     audioDirector.setEnabled(sound);
+    voiceOver.setEnabled(sound);
   }, [sound]);
 
   useEffect(() => {
     sfx.setVolumes({ master: masterVolume, sfx: sfxVolume, music: musicVolume });
     audioDirector.setVolumes({ master: masterVolume, music: musicVolume });
+    voiceOver.setVolume(masterVolume);
   }, [masterVolume, sfxVolume, musicVolume]);
+
+  // D-15: stop any narration when the app unmounts.
+  useEffect(() => () => voiceOver.stop(), []);
 
   // D-6: music / ambience routing by phase, zone, boss phase and settlement dialog.
   useEffect(() => {
@@ -204,10 +212,25 @@ export function App() {
   }, [dead, pauseOpen]);
 
   const handleTitleEnter = () => {
+    voiceOver.stop();
+    setVoicePlaying(false);
     sfx.unlock();
     audioDirector.unlock();
     sfx.play('portal');
     setTitleEntered(true);
+  };
+
+  const handleToggleTitleVoice = () => {
+    sfx.unlock();
+    audioDirector.unlock();
+    if (voicePlaying || voiceOver.isPlaying()) {
+      voiceOver.stop();
+      setVoicePlaying(false);
+      return;
+    }
+    voiceOver.setEnabled(sound);
+    voiceOver.setVolume(masterVolume);
+    voiceOver.play(titleVoiceFile(locale), (playing) => setVoicePlaying(playing));
   };
 
   const handleBackToTitle = () => {
@@ -295,7 +318,12 @@ export function App() {
         <Hud onPause={handleOpenPause} onOpenBuild={handleOpenBuild} onOpenInventory={handleOpenInventory} />
       ) : null}
 
-      <TitleScreen open={phase === 'intro' && !titleEntered} onEnter={handleTitleEnter} />
+      <TitleScreen
+        open={phase === 'intro' && !titleEntered}
+        onEnter={handleTitleEnter}
+        voicePlaying={voicePlaying}
+        onToggleVoice={handleToggleTitleVoice}
+      />
       <StartDialog
         open={phase === 'intro' && titleEntered && !charSelectOpen}
         onEnter={handleEnter}

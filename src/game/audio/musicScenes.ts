@@ -18,6 +18,8 @@ export interface TrackSpec {
   loop: boolean;
   /** Needs the 5–10 ms gain dip + ramp at every loop boundary. */
   seamFade: boolean;
+  /** D-15: generated in-house (ACE-Step) — the raw source lives under art/incoming/generated, not the delivered pack. */
+  generated?: boolean;
 }
 
 export const MUSIC_SPECS: Record<MusicTrackId, TrackSpec> = {
@@ -28,6 +30,8 @@ export const MUSIC_SPECS: Record<MusicTrackId, TrackSpec> = {
   music_ch1_chapel: { file: 'music_ch1_chapel.ogg', loop: true, seamFade: true },
   music_ch1_boss_p3: { file: 'music_ch1_boss_p3.ogg', loop: true, seamFade: false },
   music_victory: { file: 'music_victory.ogg', loop: false, seamFade: false },
+  // D-15: dedicated Gloam Rift exploration theme (ACE-Step 1.5, 118.8 s, normalized to −15 LUFS, fades at loop seam).
+  music_rift: { file: 'music_rift.ogg', loop: true, seamFade: false, generated: true },
 };
 
 export const AMBIENT_SPECS: Record<AmbientTrackId, TrackSpec> = {
@@ -87,8 +91,8 @@ export const MUSIC_SCENES: Record<MusicScene, MusicSceneDef> = {
   'ch4-b': { music: 'music_ch1_chapel', ambient: 'amb_ch1_chapel' },
   'ch4-boss': { music: 'music_boss_bellwarden', ambient: null },
   'ch4-boss-p3': { music: 'music_ch1_boss_p3', ambient: null },
-  // D-10: Gloam Rifts reuse the exploration score / wind ambience; the echo boss's final phase switches to the P3 track.
-  rift: { music: 'music_ch1_explore', ambient: 'amb_ch1_wind' },
+  // D-15: Gloam Rifts have their own exploration theme (`music_rift`) with wind ambience; the echo boss's final phase switches to the P3 track.
+  rift: { music: 'music_rift', ambient: 'amb_ch1_wind' },
   victory: { music: 'music_victory', ambient: null },
 };
 

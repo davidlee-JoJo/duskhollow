@@ -15,3 +15,7 @@ art/raw/*
 /*.zip
 art/incoming/*.png
 --sprites
+
+# D-15: raw AI-generated originals (ComfyUI / ACE-Step / TTS) stay local.
+# Processed runtime assets live in public/assets/art and public/assets/audio.
+art/incoming/generated/

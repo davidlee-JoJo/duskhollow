@@ -17,7 +17,7 @@ import {
   type RiftRun,
 } from '../../content/rift';
 import { SAVE_VERSION, makeSaveData, migrateSave } from '../save/saveStore';
-import { arenaForZone } from './arena';
+import { ARENA_RIFT_VOID, arenaForZone, collides } from './arena';
 import {
   canReoath,
   createDefaultChapterState,
@@ -148,8 +148,19 @@ describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
       const keys = Object.keys(affix).filter((k) => k !== 'id' && k !== 'nameKey' && k !== 'descKey');
       expect(keys.length, id).toBeGreaterThan(0);
     }
-    // D-11: nine arena modules (all four chapters' a/b zones + the Ashen Throne).
-    expect(RIFT_ARENAS).toEqual(['ch1-a', 'ch1-b', 'ch2-a', 'ch2-b', 'ch3-a', 'ch3-b', 'ch4-a', 'ch4-b', 'ch4-boss']);
+    // D-15: ten arena modules — the nine chapter modules plus the dedicated rift-void plate.
+    expect(RIFT_ARENAS).toEqual([
+      'ch1-a',
+      'ch1-b',
+      'ch2-a',
+      'ch2-b',
+      'ch3-a',
+      'ch3-b',
+      'ch4-a',
+      'ch4-b',
+      'ch4-boss',
+      'rift-void',
+    ]);
     expect(RIFT_BOSS_ECHOES).toEqual(['bellwarden', 'curator', 'regent', 'sovereign']);
 
     const fresh = riftModsFor(null);
@@ -221,6 +232,30 @@ describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
     // Tiers are clamped to I–X.
     expect(rollRiftRun({ characterSeed: 1, attempt: 0, tier: 99 }).tier).toBe(10);
     expect(rollRiftRun({ characterSeed: 1, attempt: 0, tier: -3 }).tier).toBe(1);
+  });
+
+  it('supports the D-15 dedicated rift-void arena with a walkable ARENA_RIFT_VOID layout', () => {
+    expect(arenaForZone('rift-void')).toBe(ARENA_RIFT_VOID);
+    expect(arenaForZone('rift-void')).not.toBe(arenaForZone('proving'));
+    expect(collides(ARENA_RIFT_VOID, ARENA_RIFT_VOID.playerStart.x, ARENA_RIFT_VOID.playerStart.y, 0.4)).toBe(false);
+    expect(ARENA_RIFT_VOID.chestPos).toBeDefined();
+    expect(collides(ARENA_RIFT_VOID, ARENA_RIFT_VOID.chestPos!.x, ARENA_RIFT_VOID.chestPos!.y, 0.3)).toBe(false);
+    for (const spawn of ARENA_RIFT_VOID.spawnPoints) {
+      expect(collides(ARENA_RIFT_VOID, spawn.x, spawn.y, 0.5)).toBe(false);
+    }
+
+    const run = mkRun({ arenaId: 'rift-void' });
+    expect(() => RiftRunSchema.parse(run)).not.toThrow();
+    const sim = new GameSim({ seed: 7, autoWaves: false, firstWaveDelay: 999, zoneId: 'rift', rift: run });
+    expect(sim.arena).toBe(ARENA_RIFT_VOID);
+
+    // The new arena rolls deterministically alongside the nine chapter modules.
+    const arenas = new Set<string>();
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      arenas.add(rollRiftRun({ characterSeed: 4242, attempt, tier: 1 }).arenaId);
+    }
+    expect(arenas.has('rift-void')).toBe(true);
+    expect(arenas.size).toBe(10);
   });
 
   it('unlocks tiers progressively once Chapter 4 is cleared', () => {

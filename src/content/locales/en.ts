@@ -8,6 +8,8 @@ export const en: Record<LocaleKey, string> = {
   'title.tagline': 'The last ember gutters. The oath still whispers in the ash.',
   'title.enter': 'Enter the Dusk',
   'title.pressHint': 'Click the button or press Enter',
+  'title.voice': 'Play Prologue',
+  'title.voiceStop': 'Stop Voice',
 
   'start.eyebrow': 'THREE OATHS · ONE LAST EMBER',
   'start.pitch':

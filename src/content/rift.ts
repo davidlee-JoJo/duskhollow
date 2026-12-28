@@ -174,7 +174,10 @@ export const RiftAffixIdSchema = z.enum(RIFT_AFFIX_IDS);
 // Arena modules, boss echoes and enemy pools
 // ---------------------------------------------------------------------------
 
-/** Chapter arenas reused (with their map plates/shades) as rift modules. */
+/**
+ * Rift arena modules: the nine reused chapter arenas plus (D-15) the dedicated
+ * `rift-void` module with its own floating-island plate (`maps/map-rift-void.jpg`).
+ */
 export const RIFT_ARENAS = [
   'ch1-a',
   'ch1-b',
@@ -185,8 +188,21 @@ export const RIFT_ARENAS = [
   'ch4-a',
   'ch4-b',
   'ch4-boss',
+  'rift-void',
 ] as const;
 export type RiftArenaId = (typeof RIFT_ARENAS)[number];
+
+/** D-15: rift-only map plates (chapter arenas keep using `CHAPTER_ZONES[id]`). */
+export interface RiftArenaPlate {
+  /** Plate id passed to `mapArtUrl()` (loads `art/maps/map-<mapId>.jpg`). */
+  mapId: string;
+  shade: number;
+  shadeColor: number;
+}
+
+export const RIFT_ARENA_PLATES: Partial<Record<RiftArenaId, RiftArenaPlate>> = {
+  'rift-void': { mapId: 'rift-void', shade: 0.24, shadeColor: 0x0b0818 },
+};
 
 /** The echo boss is one of the four campaign bosses (scaled by tier/cycle/affixes). */
 export const RIFT_BOSS_ECHOES = ['bellwarden', 'curator', 'regent', 'sovereign'] as const satisfies readonly BossId[];

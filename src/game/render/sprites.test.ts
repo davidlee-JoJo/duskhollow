@@ -145,6 +145,8 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(mapArtUrl('ch4-a')).toContain('assets/art/maps/map-ch4-a.jpg');
     expect(mapArtUrl('ch4-b')).toContain('assets/art/maps/map-ch4-b.jpg');
     expect(mapArtUrl('ch4-boss')).toContain('assets/art/maps/map-ch4-boss.jpg');
+    // D-15: dedicated rift-void plate generated with ComfyUI Z-Image-Turbo.
+    expect(mapArtUrl('rift-void')).toContain('assets/art/maps/map-rift-void.jpg');
     expect(endingArtUrl('rekindle')).toContain('assets/art/endings/ending-rekindle.jpg');
     expect(endingArtUrl('shatter')).toContain('assets/art/endings/ending-shatter.jpg');
     expect(endingArtUrl('bear')).toContain('assets/art/endings/ending-bear.jpg');

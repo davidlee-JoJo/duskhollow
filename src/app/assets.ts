@@ -112,7 +112,10 @@ export function vfxArtUrl(id: '01' | '02'): string {
 // D-6 — Audio files (art/incoming/audio → public/assets/audio via scripts/process-audio.ps1)
 // ---------------------------------------------------------------------------
 
-/** All 7 delivered music tracks (OGG Vorbis, 48 kHz stereo). `music_victory` is one-shot. */
+/**
+ * D-6 delivered music tracks plus D-15 `music_rift` (ACE-Step generated, OGG Vorbis 48 kHz stereo).
+ * `music_victory` is the only one-shot track.
+ */
 export const MUSIC_TRACKS = [
   'music_title',
   'music_hub',
@@ -121,6 +124,7 @@ export const MUSIC_TRACKS = [
   'music_ch1_chapel',
   'music_ch1_boss_p3',
   'music_victory',
+  'music_rift',
 ] as const;
 export type MusicTrackId = (typeof MUSIC_TRACKS)[number];
 

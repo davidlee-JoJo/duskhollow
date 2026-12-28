@@ -144,6 +144,17 @@ export function ArrowIcon(props: IconProps) {
   );
 }
 
+/** D-15: prologue narration button glyph (speaker with two sound waves). */
+export function VoiceIcon(props: IconProps) {
+  return (
+    <svg {...base(props)} viewBox="0 0 24 24" strokeWidth={2.1}>
+      <path d="M4 9.5h3.3L12 5.6v12.8l-4.7-3.9H4z" fill="currentColor" fillOpacity="0.2" />
+      <path d="M15.4 9.1a4.2 4.2 0 0 1 0 5.8" />
+      <path d="M18.2 6.6a7.8 7.8 0 0 1 0 10.8" opacity="0.7" />
+    </svg>
+  );
+}
+
 /**
  * Raster item art when the base/material was delivered in ICON_SHEET_MISSING_01
  * (see docs/ART_ASSETS.md); otherwise (or if the image fails to load) the SVG glyph.

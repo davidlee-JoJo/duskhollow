@@ -377,7 +377,37 @@ export const ARENA_CH4_BOSS: ArenaDef = {
   chestPos: { x: 25.2, y: 21.2 },
 };
 
-/** Arena override for chapter zones; the proving ground and hub resolve to the classic ARENA. */
+/**
+ * D-15 rift-void 暮蝕虛空: a floating obsidian platform over the Gloam abyss —
+ * four rim monoliths, twin central rubble shards and two ember braziers.
+ */
+export const ARENA_RIFT_VOID: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'void-pillar-nw', kind: 'pillar', pos: { x: 8.8, y: 8.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'void-pillar-ne', kind: 'pillar', pos: { x: 23.2, y: 8.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'void-pillar-sw', kind: 'pillar', pos: { x: 8.8, y: 17.8 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'void-pillar-se', kind: 'pillar', pos: { x: 23.2, y: 17.8 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'void-shard-w', kind: 'rubble', pos: { x: 12.6, y: 13.2 }, radius: 0.85, height: 0.65, footRadius: 0.85 },
+    { id: 'void-shard-e', kind: 'rubble', pos: { x: 19.4, y: 13.2 }, radius: 0.85, height: 0.65, footRadius: 0.85 },
+    { id: 'void-brazier-w', kind: 'brazier', pos: { x: 4.8, y: 13.0 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'void-brazier-e', kind: 'brazier', pos: { x: 27.2, y: 13.0 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 3.8 },
+    { x: 5.4, y: 8.6 },
+    { x: 26.6, y: 8.6 },
+    { x: 5.2, y: 17.6 },
+    { x: 26.8, y: 17.6 },
+    { x: 9.6, y: 22.4 },
+    { x: 22.4, y: 22.4 },
+  ],
+  playerStart: { x: 16, y: 20.4 },
+  chestPos: { x: 25.2, y: 21.2 },
+};
+
+/** Arena override for chapter / rift zones; the proving ground and hub resolve to the classic ARENA. */
 export function arenaForZone(zone: string): ArenaDef {
   if (zone === 'ch1-a') return ARENA_CH1_A;
   if (zone === 'ch1-b') return ARENA_CH1_B;
@@ -391,6 +421,7 @@ export function arenaForZone(zone: string): ArenaDef {
   if (zone === 'ch4-a') return ARENA_CH4_A;
   if (zone === 'ch4-b') return ARENA_CH4_B;
   if (zone === 'ch4-boss') return ARENA_CH4_BOSS;
+  if (zone === 'rift-void') return ARENA_RIFT_VOID;
   return ARENA;
 }
 

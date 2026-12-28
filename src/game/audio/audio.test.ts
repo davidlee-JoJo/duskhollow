@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AMBIENT_TRACKS, MUSIC_TRACKS } from '../../app/assets';
 import { migrateSettings } from '../../app/store';
 import { AudioDirector } from './AudioDirector';
+import { titleVoiceFile, voiceOver } from './voice';
 import {
   LEGACY_SFX_NAMES,
   NEW_SFX_NAMES,
@@ -61,12 +62,13 @@ describe('D-6 — SFX names, file mapping and delivered files', () => {
       expect(existsPublic(file), `public ${file}`).toBe(true);
       expect(existsIncoming(file), `incoming ${file}`).toBe(true);
     }
-    // Only the 55 SFX WAVs live in the SFX namespace: the output folder has exactly 65 media files.
+    // D-15: 65 delivered media files + music_rift.ogg + two TTS prologue clips = 68 files in public/assets/audio.
     const out = [...publicAudioFiles];
-    expect(out).toHaveLength(65);
+    expect(out).toHaveLength(68);
     expect(out.filter((f) => /^sfx_.*\.wav$/.test(f))).toHaveLength(55);
-    expect(out.filter((f) => /^music_.*\.ogg$/.test(f))).toHaveLength(7);
+    expect(out.filter((f) => /^music_.*\.ogg$/.test(f))).toHaveLength(8);
     expect(out.filter((f) => /^amb_.*\.ogg$/.test(f))).toHaveLength(3);
+    expect(out.filter((f) => /^vo_.*\.mp3$/.test(f))).toHaveLength(2);
     // Vendor README / MANIFEST stay in art/incoming/audio only.
     expect(existsPublic('README.md')).toBe(false);
     expect(existsPublic('MANIFEST.json')).toBe(false);
@@ -92,14 +94,15 @@ describe('D-6 — SFX names, file mapping and delivered files', () => {
 });
 
 describe('D-6 — music / ambience routing', () => {
-  it('has specs for all 7 music tracks and 3 ambient loops, each backed by a delivered OGG', () => {
-    expect(MUSIC_TRACKS).toHaveLength(7);
+  it('has specs for all 8 music tracks and 3 ambient loops, each backed by an OGG', () => {
+    expect(MUSIC_TRACKS).toHaveLength(8);
     expect(AMBIENT_TRACKS).toHaveLength(3);
     for (const id of MUSIC_TRACKS) {
       const spec = MUSIC_SPECS[id];
       expect(spec).toBeDefined();
       expect(existsPublic(spec.file), `public ${spec.file}`).toBe(true);
-      expect(existsIncoming(spec.file), `incoming ${spec.file}`).toBe(true);
+      // Delivered tracks also live in art/incoming/audio; D-15 generated music_rift has its raw source under art/incoming/generated.
+      if (!spec.generated) expect(existsIncoming(spec.file), `incoming ${spec.file}`).toBe(true);
     }
     for (const id of AMBIENT_TRACKS) {
       const spec = AMBIENT_SPECS[id];
@@ -192,8 +195,43 @@ describe('D-6 — music / ambience routing', () => {
     expect(MUSIC_SCENES['ch4-boss'].music).toBe('music_boss_bellwarden');
     expect(MUSIC_SCENES['ch4-boss'].ambient).toBeNull();
     expect(MUSIC_SCENES['ch4-boss-p3'].music).toBe('music_ch1_boss_p3');
-    expect(MUSIC_SCENES.rift.music).toBe('music_ch1_explore');
+    expect(MUSIC_SCENES.rift.music).toBe('music_rift');
     expect(MUSIC_SCENES.rift.ambient).toBe('amb_ch1_wind');
+  });
+});
+
+describe('D-15 — generated rift theme and TTS prologue voice-over', () => {
+  it('routes the Gloam Rift scene to the generated music_rift track (loopable, public file present)', () => {
+    const spec = MUSIC_SPECS.music_rift;
+    expect(spec).toBeDefined();
+    expect(spec.file).toBe('music_rift.ogg');
+    expect(spec.loop).toBe(true);
+    expect(spec.seamFade).toBe(false);
+    expect(spec.generated).toBe(true);
+    expect(MUSIC_TRACKS).toContain('music_rift');
+    expect(existsPublic('music_rift.ogg')).toBe(true);
+    // Delivered music keeps its delivered-pack provenance; only music_rift is generated.
+    expect(MUSIC_TRACKS.filter((id) => MUSIC_SPECS[id].generated)).toEqual(['music_rift']);
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'rift', bossPhase: null, victoryOpen: false })).toBe('rift');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'rift', bossPhase: 3, victoryOpen: false })).toBe('ch1-boss-p3');
+  });
+
+  it('maps title narration clips per locale, ships both MP3s and stays a safe no-op in Node', () => {
+    expect(titleVoiceFile('zh-TW')).toBe('vo_title_zh.mp3');
+    expect(titleVoiceFile('en')).toBe('vo_title_en.mp3');
+    expect(titleVoiceFile('unknown')).toBe('vo_title_zh.mp3');
+    expect(existsPublic('vo_title_zh.mp3')).toBe(true);
+    expect(existsPublic('vo_title_en.mp3')).toBe(true);
+
+    expect(() => voiceOver.setEnabled(true)).not.toThrow();
+    expect(() => voiceOver.setVolume(150)).not.toThrow();
+    expect(() => voiceOver.setVolume(-5)).not.toThrow();
+    expect(() => voiceOver.setVolume(Number.NaN)).not.toThrow();
+    const states: boolean[] = [];
+    expect(() => voiceOver.play('vo_title_zh.mp3', (playing) => states.push(playing))).not.toThrow();
+    expect(states).toEqual([false]);
+    expect(voiceOver.isPlaying()).toBe(false);
+    expect(() => voiceOver.stop()).not.toThrow();
   });
 });
 
