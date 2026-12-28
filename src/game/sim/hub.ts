@@ -2,6 +2,11 @@ import {
   BOUNTIES,
   CODEX_MONSTERS,
   CODEX_STORY,
+  GLOAM_ASCEND_ESSENCE,
+  GLOAM_ASCEND_GOLD_BASE,
+  GLOAM_ASCEND_GOLD_PER_ILVL,
+  GLOAM_ASCEND_MAX_TIER,
+  GLOAM_ASCEND_RESIDUE,
   GLOAM_EXCHANGES,
   GLOAM_REROLL_GOLD_BASE,
   GLOAM_REROLL_GOLD_PER_ILVL,
@@ -26,6 +31,7 @@ import {
   spentTalentPoints,
   type BuildState,
 } from '../../content/build';
+import { affixById } from '../../content/affixes';
 import {
   EQUIP_SLOTS,
   LEGENDARIES,
@@ -117,6 +123,8 @@ export type HubFailReason =
   | 'maxLevel'
   | 'material'
   | 'rarity'
+  | 'essence'
+  | 'maxTier'
   | 'stashFull'
   | 'nothingToReset'
   | 'alreadyActive'
@@ -465,6 +473,32 @@ export function rerollItemAffixes(item: ItemInstance, rng: Rng): ItemInstance {
   return { ...item, affixes: rollAffixes(rng, count, item.ilvl) };
 }
 
+function locateOwnedItem(profile: ProfileState, uid: string): { item: ItemInstance; slot: EquipSlot | null } | null {
+  const bagItem = profile.inventory.items.find((p) => p.item.uid === uid)?.item;
+  if (bagItem) return { item: bagItem, slot: null };
+  for (const candidate of EQUIP_SLOTS) {
+    const item = profile.equipment[candidate];
+    if (item && item.uid === uid) return { item, slot: candidate };
+  }
+  return null;
+}
+
+function withReplacedItem(
+  profile: ProfileState,
+  uid: string,
+  slot: EquipSlot | null,
+  next: ItemInstance,
+): ProfileState {
+  if (slot) return { ...profile, equipment: { ...profile.equipment, [slot]: next } };
+  return {
+    ...profile,
+    inventory: {
+      ...profile.inventory,
+      items: profile.inventory.items.map((p) => (p.item.uid === uid ? { ...p, item: next } : p)),
+    },
+  };
+}
+
 /** Reroll a bag or equipped rare/legendary item's affixes for gold + Gloam Residue. */
 export function gloamRerollItem(
   profile: ProfileState,
@@ -472,45 +506,25 @@ export function gloamRerollItem(
   uid: string,
   characterSeed: number,
 ): HubResult<{ profile: ProfileState; hub: HubState; item: ItemInstance; cost: GloamRerollCost }> {
-  let found: ItemInstance | undefined = profile.inventory.items.find((p) => p.item.uid === uid)?.item;
-  let slot: EquipSlot | null = null;
-  if (!found) {
-    for (const candidate of EQUIP_SLOTS) {
-      const item = profile.equipment[candidate];
-      if (item && item.uid === uid) {
-        found = item;
-        slot = candidate;
-        break;
-      }
-    }
-  }
-  if (!found) return { ok: false, reason: 'notFound' };
-  const cost = gloamRerollCost(found);
+  const located = locateOwnedItem(profile, uid);
+  if (!located) return { ok: false, reason: 'notFound' };
+  const cost = gloamRerollCost(located.item);
   if (!cost) return { ok: false, reason: 'rarity' };
   if (profile.gold < cost.gold) return { ok: false, reason: 'gold' };
   if (profile.materials.gloamResidue < cost.gloamResidue) return { ok: false, reason: 'material' };
 
   const rng = new Rng(gloamForgeSeed(characterSeed, hub.gloamForgeCount, hashSalt(`reroll:${uid}`)));
-  const rerolled = rerollItemAffixes(found, rng);
+  const rerolled = rerollItemAffixes(located.item, rng);
   const paid: ProfileState = {
     ...profile,
     gold: profile.gold - cost.gold,
     materials: { ...profile.materials, gloamResidue: profile.materials.gloamResidue - cost.gloamResidue },
   };
-  const nextProfile: ProfileState = slot
-    ? { ...paid, equipment: { ...paid.equipment, [slot]: rerolled } }
-    : {
-        ...paid,
-        inventory: {
-          ...paid.inventory,
-          items: paid.inventory.items.map((p) => (p.item.uid === uid ? { ...p, item: rerolled } : p)),
-        },
-      };
   return {
     ok: true,
     item: rerolled,
     cost,
-    profile: nextProfile,
+    profile: withReplacedItem(paid, uid, located.slot, rerolled),
     hub: { ...hub, gloamForgeCount: hub.gloamForgeCount + 1 },
   };
 }
@@ -554,6 +568,104 @@ export function gloamExchange(
     pack,
     item: grantedItem,
     profile: nextProfile,
+    hub: { ...hub, gloamForgeCount: hub.gloamForgeCount + 1 },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Orrin: Gloam Ascension (D-12) — deterministically raise one affix by one tier
+// ---------------------------------------------------------------------------
+
+export interface GloamAscendCost {
+  gold: number;
+  gloamResidue: number;
+  legendaryEssence: number;
+}
+
+/** True when a rare/legendary item has at least one affix below the top tier. */
+export function isGloamAscendable(item: ItemInstance): boolean {
+  if (!isGloamRerollable(item)) return false;
+  return item.affixes.some((roll) => roll.tier < GLOAM_ASCEND_MAX_TIER && Boolean(affixById(roll.affixId)));
+}
+
+/** Cost to ascend the affix at `affixIndex` by one tier, or null when it cannot be ascended. */
+export function gloamAscendCost(item: ItemInstance, affixIndex: number): GloamAscendCost | null {
+  if (!isGloamRerollable(item)) return null;
+  if (!Number.isInteger(affixIndex) || affixIndex < 0) return null;
+  const roll = item.affixes[affixIndex];
+  if (!roll || roll.tier >= GLOAM_ASCEND_MAX_TIER) return null;
+  if (!affixById(roll.affixId)) return null;
+  const key = item.rarity as 'rare' | 'legendary';
+  return {
+    gold: GLOAM_ASCEND_GOLD_BASE[key] + GLOAM_ASCEND_GOLD_PER_ILVL[key] * Math.max(1, item.ilvl),
+    gloamResidue: GLOAM_ASCEND_RESIDUE[key],
+    legendaryEssence: GLOAM_ASCEND_ESSENCE[key],
+  };
+}
+
+/**
+ * Raise one affix on a bag/equipped rare or legendary item by one tier (0 → 1 → 2).
+ * The new value is rolled inside the new tier's range (never below the old value) from a
+ * deterministic seed; everything else on the item is preserved and `gloamForgeCount` advances.
+ */
+export function gloamAscendAffix(
+  profile: ProfileState,
+  hub: HubState,
+  uid: string,
+  affixIndex: number,
+  characterSeed: number,
+): HubResult<{
+  profile: ProfileState;
+  hub: HubState;
+  item: ItemInstance;
+  affixIndex: number;
+  affixId: string;
+  tier: number;
+  value: number;
+  cost: GloamAscendCost;
+}> {
+  const located = locateOwnedItem(profile, uid);
+  if (!located) return { ok: false, reason: 'notFound' };
+  if (!isGloamRerollable(located.item)) return { ok: false, reason: 'rarity' };
+  const roll = Number.isInteger(affixIndex) && affixIndex >= 0 ? located.item.affixes[affixIndex] : undefined;
+  const affix = roll ? affixById(roll.affixId) : undefined;
+  if (!roll || !affix) return { ok: false, reason: 'maxTier' };
+  if (roll.tier >= GLOAM_ASCEND_MAX_TIER) return { ok: false, reason: 'maxTier' };
+  const cost = gloamAscendCost(located.item, affixIndex);
+  if (!cost) return { ok: false, reason: 'maxTier' };
+  if (profile.gold < cost.gold) return { ok: false, reason: 'gold' };
+  if (profile.materials.gloamResidue < cost.gloamResidue) return { ok: false, reason: 'material' };
+  if (profile.materials.legendaryEssence < cost.legendaryEssence) return { ok: false, reason: 'essence' };
+
+  const nextTier = roll.tier + 1;
+  const tierDef = affix.tiers[nextTier]!;
+  const rng = new Rng(
+    gloamForgeSeed(characterSeed, hub.gloamForgeCount, hashSalt(`ascend:${uid}:${affixIndex}`)),
+  );
+  const rolled = Math.round(rng.range(tierDef.min, tierDef.max) * 10) / 10;
+  const value = Math.max(roll.value, rolled);
+  const nextAffixes = located.item.affixes.map((entry, i) =>
+    i === affixIndex ? { ...entry, tier: nextTier, value } : entry,
+  );
+  const ascended: ItemInstance = { ...located.item, affixes: nextAffixes };
+  const paid: ProfileState = {
+    ...profile,
+    gold: profile.gold - cost.gold,
+    materials: {
+      ...profile.materials,
+      gloamResidue: profile.materials.gloamResidue - cost.gloamResidue,
+      legendaryEssence: profile.materials.legendaryEssence - cost.legendaryEssence,
+    },
+  };
+  return {
+    ok: true,
+    item: ascended,
+    affixIndex,
+    affixId: roll.affixId,
+    tier: nextTier,
+    value,
+    cost,
+    profile: withReplacedItem(paid, uid, located.slot, ascended),
     hub: { ...hub, gloamForgeCount: hub.gloamForgeCount + 1 },
   };
 }

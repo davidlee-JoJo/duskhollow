@@ -204,6 +204,18 @@ export const GLOAM_REROLL_GOLD_BASE: Record<'rare' | 'legendary', number> = { ra
 /** Extra gold per item level for a reroll. */
 export const GLOAM_REROLL_GOLD_PER_ILVL: Record<'rare' | 'legendary', number> = { rare: 8, legendary: 10 };
 
+// D-12 — Gloam Ascension: deterministically raise one affix by one tier (0 → 1 → 2).
+/** Highest affix tier index (the three tiers are 0, 1, 2 / shown as 1–3 階). */
+export const GLOAM_ASCEND_MAX_TIER = 2;
+/** Gloam Residue cost per ascension, by item rarity. */
+export const GLOAM_ASCEND_RESIDUE: Record<'rare' | 'legendary', number> = { rare: 6, legendary: 9 };
+/** Flat gold cost per ascension, by item rarity (before the per-ilvl surcharge). */
+export const GLOAM_ASCEND_GOLD_BASE: Record<'rare' | 'legendary', number> = { rare: 100, legendary: 150 };
+/** Extra gold per item level for an ascension. */
+export const GLOAM_ASCEND_GOLD_PER_ILVL: Record<'rare' | 'legendary', number> = { rare: 10, legendary: 12 };
+/** Legendary Essence cost per ascension, by item rarity (a sink for Legendary Essence). */
+export const GLOAM_ASCEND_ESSENCE: Record<'rare' | 'legendary', number> = { rare: 0, legendary: 1 };
+
 export type GloamExchangeId = 'riftCache' | 'legendaryEssence' | 'emberDust';
 
 export interface GloamExchangeDef {

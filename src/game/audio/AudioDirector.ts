@@ -41,6 +41,7 @@ class AudioDirector {
   private enabled = true;
   private volumes = { master: 100, music: 100 };
   private scene: MusicScene | null = null;
+  private pageHidden = false;
 
   private current: Record<Channel, Handle | null> = { music: null, amb: null };
   private file: Record<Channel, string | null> = { music: null, amb: null };
@@ -78,7 +79,7 @@ class AudioDirector {
   /** Must be called from the first user gesture (App pointerdown / keydown). */
   unlock(): void {
     if (this.unlocked) {
-      if (this.ctx?.state === 'suspended') void this.ctx.resume();
+      if (!this.pageHidden && this.ctx?.state === 'suspended') void this.ctx.resume();
       return;
     }
     if (typeof window === 'undefined') return;
@@ -92,12 +93,32 @@ class AudioDirector {
       this.bus.gain.value = this.enabled ? (this.volumes.master / 100) * (this.volumes.music / 100) : 0;
       this.bus.connect(this.ctx.destination);
       this.unlocked = true;
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      if (!this.pageHidden && this.ctx.state === 'suspended') void this.ctx.resume();
       if (this.scene) this.applyScene(this.scene);
     } catch {
       this.ctx = null;
       this.bus = null;
     }
+  }
+
+  /** D-12: suspend / resume the music + ambience context while the tab is hidden. */
+  setPageHidden(hidden: boolean): void {
+    this.pageHidden = hidden;
+    const ctx = this.ctx;
+    if (!ctx) return;
+    try {
+      if (hidden) {
+        if (ctx.state === 'running') void ctx.suspend().catch(() => undefined);
+      } else if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => undefined);
+      }
+    } catch {
+      // AudioContext state transitions are best-effort.
+    }
+  }
+
+  isPageHidden(): boolean {
+    return this.pageHidden;
   }
 
   getScene(): MusicScene | null {

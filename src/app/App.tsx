@@ -123,14 +123,17 @@ export function App() {
     );
   }, [phase, zoneId, bossPhase, chapterClearOpen, endingOpen, riftClearOpen]);
 
-  // Flush pending autosave work when the tab is hidden or closed.
+  // Flush pending autosave work when the tab is hidden or closed; D-12 pauses music while hidden.
   useEffect(() => {
     const flush = () => {
       void autosaveNow();
     };
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') flush();
+      const hidden = document.visibilityState === 'hidden';
+      audioDirector.setPageHidden(hidden);
+      if (hidden) flush();
     };
+    audioDirector.setPageHidden(document.visibilityState === 'hidden');
     window.addEventListener('beforeunload', flush);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {

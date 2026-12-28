@@ -15,12 +15,13 @@ import {
   type HubNpcDef,
   type HubNpcId,
 } from '../content/hub';
+import { affixById } from '../content/affixes';
 import { EQUIP_SLOTS, LEGENDARIES, baseById, type MaterialId } from '../content/items';
 import { QUESTS, isChapterQuest } from '../content/quests';
 import { ENDINGS, ENDING_ORDER } from '../content/endings';
 import type { LocaleKey, TranslateFn } from '../content/locales';
 import { useT } from '../app/i18n';
-import { itemName, rarityLabel, baseSlotLabelKey } from '../app/format';
+import { formatStatValue, itemName, rarityLabel, baseSlotLabelKey, statLabelKey } from '../app/format';
 import { endingArtUrl, npcArtUrl, tabIconUrl } from '../app/assets';
 import {
   acceptBountyAction,
@@ -28,6 +29,7 @@ import {
   claimBountyAction,
   depositStashAction,
   getUiState,
+  gloamAscendAction,
   gloamExchangeAction,
   gloamRerollAction,
   refineItemAction,
@@ -49,8 +51,10 @@ import { sellPrice, type ItemInstance } from '../game/sim/items';
 import {
   currentBounty,
   freeRespecsLeft,
+  gloamAscendCost,
   gloamRerollCost,
   hasRespecTarget,
+  isGloamAscendable,
   isGloamRerollable,
   nextBounty,
   ownedLegendaryIds,
@@ -107,6 +111,10 @@ function failMessage(t: TranslateFn, reason?: HubFailReason): string {
       return t('hub.orrin.refineMax', { n: REFINE_MAX_LEVEL });
     case 'rarity':
       return t('hub.orrin.gloamNeedsRarity');
+    case 'essence':
+      return t('hub.orrin.needLegendaryEssence');
+    case 'maxTier':
+      return t('hub.orrin.gloamAscendMax');
     default:
       return t('hub.orrin.unknownOffer');
   }
@@ -468,6 +476,7 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
   const [tab, setTab] = useState<OrrinTab>('buy');
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
   const [rerollTarget, setRerollTarget] = useState<ItemInstance | null>(null);
+  const [ascendUid, setAscendUid] = useState<string | null>(null);
   const panelId = 'hub-orrin-panel';
   const riftUnlocked = isRiftUnlocked(chapter);
 
@@ -537,6 +546,18 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
 
   const rerollTargets = owned.filter(({ item }) => isGloamRerollable(item));
   const rerollCost = rerollTarget ? gloamRerollCost(rerollTarget) : null;
+  const ascendTargets = owned.filter(({ item }) => isGloamAscendable(item));
+  const ascendSelected =
+    (ascendTargets.find((entry) => entry.item.uid === ascendUid) ?? ascendTargets[0])?.item ?? null;
+
+  const ascendCostText = (cost: { gold: number; gloamResidue: number; legendaryEssence: number }) =>
+    cost.legendaryEssence > 0
+      ? t('hub.orrin.gloamAscendCostEssence', {
+          gold: cost.gold,
+          residue: cost.gloamResidue,
+          essence: cost.legendaryEssence,
+        })
+      : t('hub.orrin.gloamAscendCost', { gold: cost.gold, residue: cost.gloamResidue });
 
   const handleRerollConfirm = () => {
     if (!rerollTarget) return;
@@ -562,6 +583,24 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
         setAnnounce(t('hub.orrin.gloamExchanged', { pack: t(pack.nameKey) }));
         sfx.play('coin');
       }
+    } else {
+      setAnnounce(gloamFailMessage(t, res.reason));
+      sfx.play('deny');
+    }
+  };
+
+  const handleAscend = (item: ItemInstance, affixIndex: number) => {
+    const res = gloamAscendAction(item.uid, affixIndex);
+    if (res.ok) {
+      const affix = res.affixId ? affixById(res.affixId) : undefined;
+      setAnnounce(
+        t('hub.orrin.gloamAscended', {
+          name: itemName(t, res.item ?? item),
+          affix: affix ? t(affix.nameKey) : (res.affixId ?? ''),
+          tier: (res.tier ?? 0) + 1,
+        }),
+      );
+      sfx.play('forge');
     } else {
       setAnnounce(gloamFailMessage(t, res.reason));
       sfx.play('deny');
@@ -722,6 +761,86 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
                     );
                   })}
                 </ul>
+              )}
+            </section>
+
+            <section className="hub-section" aria-label={t('hub.orrin.gloamAscend')}>
+              <h3 className="section-title">{t('hub.orrin.gloamAscend')}</h3>
+              <p className="hub-hint">{t('hub.orrin.gloamAscendHint')}</p>
+              {ascendSelected ? (
+                <div className="gloam-ascend">
+                  <ul className="shop-list gloam-ascend__items" aria-label={t('hub.orrin.gloamAscendPick')}>
+                    {ascendTargets.map(({ key, item, equipped }) => {
+                      const active = item.uid === ascendSelected.uid;
+                      return (
+                        <li key={key}>
+                          <button
+                            type="button"
+                            className={`shop-row gloam-ascend__item${active ? ' is-active' : ''}`}
+                            aria-pressed={active}
+                            onClick={() => {
+                              sfx.play('uiClick');
+                              setAscendUid(item.uid);
+                            }}
+                          >
+                            <ItemRowBody
+                              t={t}
+                              item={item}
+                              meta={`${equipped ? t('hub.orrin.equipped') : t('hub.orrin.inBag')} · ${rarityLabel(t, item.rarity)} · ${t('inv.itemLevel', { n: item.ilvl })}`}
+                            />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="gloam-ascend__detail">
+                    <div className="hub-tip-static">
+                      <ItemTooltipContent item={ascendSelected} t={t} />
+                    </div>
+                    <ul className="gloam-ascend__affixes" aria-label={t('hub.orrin.gloamAscendAffixes')}>
+                      {ascendSelected.affixes.map((roll, idx) => {
+                        const affix = affixById(roll.affixId);
+                        const cost = gloamAscendCost(ascendSelected, idx);
+                        const reason = !cost
+                          ? t('hub.orrin.gloamAscendMax')
+                          : profile.gold < cost.gold
+                            ? t('hub.orrin.needGold')
+                            : profile.materials.gloamResidue < cost.gloamResidue
+                              ? t('hub.orrin.needGloamResidue')
+                              : profile.materials.legendaryEssence < cost.legendaryEssence
+                                ? t('hub.orrin.needLegendaryEssence')
+                                : null;
+                        return (
+                          <li key={`${roll.affixId}-${idx}`} className="gloam-ascend__row">
+                            <span className="gloam-ascend__row-main">
+                              <span className="gloam-ascend__row-name">
+                                {affix ? t(affix.nameKey) : roll.affixId}{' '}
+                                <span className="gloam-ascend__value">
+                                  {affix ? `${formatStatValue(affix.stat, roll.value)} ${t(statLabelKey(affix.stat))}` : roll.value}
+                                </span>
+                              </span>
+                              <span className="gloam-ascend__row-meta">
+                                {t('inv.affixTier', { tier: roll.tier + 1 })}
+                                {cost ? ` · ${ascendCostText(cost)}` : ` · ${t('hub.orrin.gloamAscendMax')}`}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              className="btn btn--small"
+                              disabled={reason !== null}
+                              title={reason ?? undefined}
+                              onClick={() => handleAscend(ascendSelected, idx)}
+                            >
+                              {cost ? t('hub.orrin.gloamAscendBtn') : t('hub.orrin.gloamAscendMaxBtn')}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                </div>
+              ) : (
+                <p className="hub-empty">{t('hub.orrin.gloamAscendNoTargets')}</p>
               )}
             </section>
 

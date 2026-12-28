@@ -43,6 +43,7 @@ import {
   createDefaultHubState,
   depositToStash,
   discoverCodex,
+  gloamAscendAffix,
   gloamExchange,
   gloamRerollItem,
   refineItem,
@@ -1069,6 +1070,18 @@ export function gloamExchangeAction(packId: string): {
   setState({ ...state, profile: res.profile, hub: res.hub });
   scheduleSave();
   return { ok: true, packId: res.pack.id, item: res.item };
+}
+
+export function gloamAscendAction(
+  uid: string,
+  affixIndex: number,
+): { ok: boolean; reason?: HubFailReason; item?: ItemInstance; affixId?: string; tier?: number; value?: number } {
+  const res = gloamAscendAffix(state.profile, state.hub, uid, affixIndex, state.character.createdAt);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  persistProfile(res.profile);
+  setState({ ...state, profile: res.profile, hub: res.hub });
+  scheduleSave();
+  return { ok: true, item: res.item, affixId: res.affixId, tier: res.tier, value: res.value };
 }
 
 export function depositStashAction(uid: string): { ok: boolean; reason?: HubFailReason } {

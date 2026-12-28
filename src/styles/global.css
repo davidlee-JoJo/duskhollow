@@ -4793,6 +4793,104 @@ button.shop-row.is-active {
   line-height: 1.45;
 }
 
+/* D-12: Gloam Ascension (pick an item, then raise one affix by a tier) */
+
+.gloam-ascend {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.gloam-ascend__items {
+  max-height: 330px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #6d5a38 #11131a;
+}
+
+button.gloam-ascend__item {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+button.gloam-ascend__item:hover {
+  border-color: var(--brass-light);
+}
+
+button.gloam-ascend__item.is-active {
+  border-color: #b9a4ff;
+  background: linear-gradient(180deg, rgba(64, 48, 128, 0.38), rgba(22, 18, 42, 0.65));
+  box-shadow: inset 0 0 0 1px rgba(185, 164, 255, 0.3);
+}
+
+.gloam-ascend__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gloam-ascend .hub-tip-static {
+  max-height: 280px;
+}
+
+.gloam-ascend__affixes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gloam-ascend__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid rgba(156, 122, 60, 0.24);
+  border-radius: 4px;
+  background: rgba(13, 14, 20, 0.62);
+}
+
+.gloam-ascend__row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.gloam-ascend__row-name {
+  font-size: 12.5px;
+  color: #efe2c8;
+}
+
+.gloam-ascend__value {
+  color: #a6c9ff;
+}
+
+.gloam-ascend__row-meta {
+  font-size: 11px;
+  color: #9c927f;
+}
+
+.gloam-ascend__row .btn {
+  flex: none;
+}
+
+@media (max-width: 720px) {
+  .gloam-ascend {
+    grid-template-columns: 1fr;
+  }
+
+  .gloam-ascend__items {
+    max-height: 200px;
+  }
+}
+
 /* Old Pell: stash & codex */
 
 .stash {

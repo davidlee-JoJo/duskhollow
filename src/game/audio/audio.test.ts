@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AMBIENT_TRACKS, MUSIC_TRACKS } from '../../app/assets';
 import { migrateSettings } from '../../app/store';
+import { AudioDirector } from './AudioDirector';
 import {
   LEGACY_SFX_NAMES,
   NEW_SFX_NAMES,
@@ -193,6 +194,38 @@ describe('D-6 — music / ambience routing', () => {
     expect(MUSIC_SCENES['ch4-boss-p3'].music).toBe('music_ch1_boss_p3');
     expect(MUSIC_SCENES.rift.music).toBe('music_ch1_explore');
     expect(MUSIC_SCENES.rift.ambient).toBe('amb_ch1_wind');
+  });
+});
+
+describe('D-12 — music director suspends / resumes with page visibility', () => {
+  it('toggles pageHidden safely without an AudioContext and suspends/resumes a running context', () => {
+    const director = new AudioDirector();
+    expect(director.isPageHidden()).toBe(false);
+    expect(() => director.setPageHidden(true)).not.toThrow();
+    expect(director.isPageHidden()).toBe(true);
+    expect(() => director.setPageHidden(false)).not.toThrow();
+    expect(director.isPageHidden()).toBe(false);
+
+    const fakeCtx = {
+      state: 'running' as AudioContextState,
+      suspend: vi.fn(() => Promise.resolve()),
+      resume: vi.fn(() => Promise.resolve()),
+    };
+    (director as unknown as { ctx: typeof fakeCtx }).ctx = fakeCtx;
+
+    director.setPageHidden(true);
+    expect(fakeCtx.suspend).toHaveBeenCalledTimes(1);
+    fakeCtx.state = 'suspended';
+    director.setPageHidden(false);
+    expect(fakeCtx.resume).toHaveBeenCalledTimes(1);
+
+    // Already suspended while hiding → no duplicate suspend; running while showing → no resume.
+    fakeCtx.state = 'suspended';
+    director.setPageHidden(true);
+    expect(fakeCtx.suspend).toHaveBeenCalledTimes(1);
+    fakeCtx.state = 'running';
+    director.setPageHidden(false);
+    expect(fakeCtx.resume).toHaveBeenCalledTimes(1);
   });
 });
 
