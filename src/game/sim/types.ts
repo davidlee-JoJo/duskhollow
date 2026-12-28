@@ -1,5 +1,6 @@
 import type { Vec2 } from '../shared/iso';
 import type { MaterialId, Rarity } from '../../content/items';
+import type { ProvingTrialId } from '../../content/proving';
 import type { ItemInstance } from './items';
 
 export type EnemyKind =
@@ -545,7 +546,10 @@ export type SimEvent =
   | { type: 'boss-phase'; boss: BossId; phase: BossPhase; pos: Vec2 }
   | { type: 'boss-strike'; boss: BossId; attack: BossZoneKind; pos: Vec2; radius: number; hit: boolean }
   | { type: 'boss-defeated'; boss: BossId; pos: Vec2 }
-  | { type: 'rift-cleared'; boss: BossId; tier: number; pos: Vec2 };
+  | { type: 'rift-cleared'; boss: BossId; tier: number; pos: Vec2 }
+  // ---- D-19 proving-ground trials & milestones ----
+  | { type: 'proving-trial'; wave: number; trial: ProvingTrialId }
+  | { type: 'proving-milestone'; wave: number; legendary: boolean };
 
 export type ActionNotice = NoticeReason;
 

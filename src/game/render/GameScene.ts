@@ -46,7 +46,7 @@ import {
   isChapterZoneId,
 } from '../../content/chapter';
 import { RIFT_ARENA_PLATES } from '../../content/rift';
-import { PROVING_ARENA_PLATE } from '../../content/proving';
+import { PROVING_ARENA_PLATE, PROVING_TRIALS } from '../../content/proving';
 import type { ZoneId } from '../sim/hub';
 import type {
   BossId,
@@ -91,6 +91,18 @@ import {
   type LootArtId,
   type ScenePropId,
 } from './sceneArt';
+import {
+  VFX_CELL,
+  VFX_FRAMES,
+  VFX_FRAME_COUNT,
+  VFX_SHEET_COLS,
+  VFX_SHEET_ROWS,
+  VFX_SHEET_IDS,
+  vfxAtlasLoadList,
+  vfxFrameName,
+  vfxTextureKey,
+  type VfxFrameId,
+} from './vfxArt';
 import { easeOutCubic, groundArcPoints, groundCircle, groundCrescent, groundSector, isoEllipseRadii, smoothstep } from './geo';
 import { C } from './palette';
 
@@ -154,6 +166,28 @@ interface Floater {
   age: number;
   life: number;
   vx: number;
+}
+
+/** D-19: one short-lived additive VFX atlas sprite (sheet frame from `vfxArt.ts`). */
+interface VfxSprite {
+  img: Phaser.GameObjects.Image;
+  age: number;
+  duration: number;
+  fromScale: number;
+  toScale: number;
+  alpha: number;
+}
+
+interface VfxSpawnOptions {
+  /** World-pixel width of the sprite at spawn (cell is 256 px). */
+  display: number;
+  duration?: number;
+  alpha?: number;
+  depth?: number;
+  /** Vertical screen offset from the projected ground position. */
+  yOffset?: number;
+  /** Scale multiplier reached at the end of the effect. */
+  grow?: number;
 }
 
 const RARITY_COLORS: Record<Rarity, number> = {
@@ -264,6 +298,9 @@ export class GameScene extends Phaser.Scene {
   private fx: Fx[] = [];
   private particles: Particle[] = [];
   private floaters: Floater[] = [];
+  /** D-19: additive VFX atlas sprites (enemy bursts, impacts, level-up, loot sparkles, heal rings). */
+  private vfxSprites: VfxSprite[] = [];
+  private readonly vfxReady = new Set<string>();
 
   constructor() {
     super('GameScene');
@@ -314,6 +351,63 @@ export class GameScene extends Phaser.Scene {
       const url = itemArtUrl(id);
       if (url && !this.textures.exists(key)) this.load.image(key, url);
     }
+    // D-19: additive combat VFX atlases (vfx-01 / vfx-02, 4×4 cells of 256 px, black background).
+    for (const def of vfxAtlasLoadList()) {
+      if (!this.textures.exists(def.key)) this.load.image(def.key, def.url);
+    }
+  }
+
+  /** D-19: register 16 row-major frames ('0'..'15') on each loaded VFX sheet texture. */
+  private registerVfxFrames(): void {
+    for (const sheet of VFX_SHEET_IDS) {
+      const key = vfxTextureKey(sheet);
+      if (!this.textures.exists(key)) continue;
+      const tex = this.textures.get(key);
+      if (!tex.has('0')) {
+        for (let r = 0; r < VFX_SHEET_ROWS; r += 1) {
+          for (let c = 0; c < VFX_SHEET_COLS; c += 1) {
+            if (r * VFX_SHEET_COLS + c >= VFX_FRAME_COUNT) continue;
+            tex.add(vfxFrameName(r * VFX_SHEET_COLS + c), 0, c * VFX_CELL, r * VFX_CELL, VFX_CELL, VFX_CELL);
+          }
+        }
+      }
+      this.vfxReady.add(key);
+    }
+  }
+
+  /** D-19: spawn one additive VFX atlas frame at a ground position (destroyed automatically). */
+  private spawnVfxFrame(id: VfxFrameId, pos: Vec2, opts: VfxSpawnOptions): void {
+    const def = VFX_FRAMES[id];
+    const key = vfxTextureKey(def.sheet);
+    if (!this.textures.exists(key)) return;
+    const iso = isoProject(pos.x, pos.y);
+    const img = this.add.image(iso.x, iso.y + (opts.yOffset ?? 0), key, vfxFrameName(def.frame));
+    const baseScale = opts.display / VFX_CELL;
+    const alpha = opts.alpha ?? 0.95;
+    img
+      .setOrigin(0.5, 0.5)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(opts.depth ?? 2002)
+      .setScale(baseScale)
+      .setAlpha(alpha);
+    this.vfxSprites.push({
+      img,
+      age: 0,
+      duration: opts.duration ?? 0.45,
+      fromScale: baseScale,
+      toScale: baseScale * (opts.grow ?? 1.16),
+      alpha,
+    });
+    while (this.vfxSprites.length > 48) {
+      const oldest = this.vfxSprites.shift();
+      oldest?.img.destroy();
+    }
+  }
+
+  /** D-19: tear down every live VFX atlas sprite (run reset / scene shutdown). */
+  private clearVfxSprites(): void {
+    for (const s of this.vfxSprites) s.img.destroy();
+    this.vfxSprites = [];
   }
 
   /** Delivered portrait texture for a boss at a phase (clamped to its highest delivered phase). */
@@ -510,6 +604,7 @@ export class GameScene extends Phaser.Scene {
   private resetRunState(): void {
     this.fx = [];
     this.particles = [];
+    this.clearVfxSprites();
     this.destroyFloaters();
     this.accumulator = 0;
     this.hitStop = 0;
@@ -544,6 +639,7 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     this.registerAtlasFrames();
+    this.registerVfxFrames();
     const initialUi = getUiState();
     this.simZone = this.resolveSimZone(initialUi.zoneId);
     this.sim = this.buildSim(initialUi, initialUi.zoneId);
@@ -631,6 +727,7 @@ export class GameScene extends Phaser.Scene {
   private onShutdown(): void {
     this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.keys.dispose();
+    this.clearVfxSprites();
     this.destroyFloaters();
     this.lootSprites.clear();
     registerGameBridge(null);
@@ -850,6 +947,8 @@ export class GameScene extends Phaser.Scene {
       chapterWavesTotal: sim.chapterWavesTotal,
       chapterCleared: sim.encounterCleared,
       boss: this.currentBossHud(),
+      provingTrials: sim.getProvingTrialStacks(),
+      provingMilestone: sim.getNextProvingMilestone(),
     };
     setHud(hud);
   }
@@ -904,6 +1003,21 @@ export class GameScene extends Phaser.Scene {
             width: 2.4,
             fill: false,
           });
+          // D-19: additive VFX atlas burst — heavy enemies get the fire-smoke blast, regular ones the gold burst.
+          if (isBossEnemyKind(ev.kind)) {
+            this.spawnVfxFrame('goldShockwave', ev.pos, { display: 320, duration: 0.72, yOffset: 2 });
+            this.spawnVfxFrame('goldFlare', ev.pos, { display: 240, duration: 0.7, yOffset: -22 });
+          } else if (
+            ev.kind === 'knight' ||
+            ev.kind === 'archivist' ||
+            ev.kind === 'furnaceKnight' ||
+            ev.kind === 'eclipseAcolyte' ||
+            ev.kind === 'hollowSentinel'
+          ) {
+            this.spawnVfxFrame('fireSmoke', ev.pos, { display: 150, duration: 0.5, yOffset: -10, alpha: 0.9 });
+          } else {
+            this.spawnVfxFrame('goldBurst', ev.pos, { display: 104, duration: 0.42, yOffset: -18 });
+          }
           sfx.play('enemyDie');
           questEventAction('kill', ev.kind);
           codexDiscoverAction('monsters', ev.kind);
@@ -932,6 +1046,9 @@ export class GameScene extends Phaser.Scene {
               fill: true,
             });
             this.spawnHealMotes(pos, 12, C.amberBright);
+            // D-19: level-up arcane ring + gold flare from the VFX atlas.
+            this.spawnVfxFrame('arcaneRing', pos, { display: 168, duration: 0.72, yOffset: 4, alpha: 0.9 });
+            this.spawnVfxFrame('goldFlare', pos, { display: 136, duration: 0.55, yOffset: -28, alpha: 0.95, depth: 2006 });
           }
           forceHud = true;
           break;
@@ -1113,6 +1230,11 @@ export class GameScene extends Phaser.Scene {
             fill: true,
           });
           this.spawnImpactDebris(ev.pos, ev.radius * 0.7, [C.amberBright, C.violetPale, C.amberDeep, C.white]);
+          this.spawnVfxFrame('violetBurst', ev.pos, {
+            display: Math.max(100, ev.radius * 135),
+            duration: 0.46,
+            yOffset: -6,
+          });
           this.shake(170, 0.009);
           this.hitStop = Math.max(this.hitStop, 0.045);
           sfx.play('detonate');
@@ -1130,6 +1252,11 @@ export class GameScene extends Phaser.Scene {
             fill: true,
           });
           this.spawnArcEmbers(ev.pos, { x: 1, y: 0 }, ev.radius, Math.PI * 2, 18);
+          this.spawnVfxFrame('fireRing', ev.pos, {
+            display: Math.max(120, ev.radius * 130),
+            duration: 0.5,
+            yOffset: 2,
+          });
           this.shake(110, 0.005);
           break;
         }
@@ -1320,6 +1447,18 @@ export class GameScene extends Phaser.Scene {
             fill: false,
           });
           this.spawnImpactDebris(ev.pos, ev.radius);
+          // D-19: heavy impact shockwave + ground slam from the VFX atlas.
+          this.spawnVfxFrame('goldShockwave', ev.pos, {
+            display: Math.max(150, ev.radius * 132),
+            duration: 0.55,
+            yOffset: 2,
+          });
+          this.spawnVfxFrame('groundSlam', ev.pos, {
+            display: Math.max(130, ev.radius * 112),
+            duration: 0.46,
+            yOffset: 2,
+            alpha: 0.85,
+          });
           this.shake(260, 0.017);
           this.hitStop = Math.max(this.hitStop, 0.07);
           sfx.play('impact');
@@ -1352,6 +1491,14 @@ export class GameScene extends Phaser.Scene {
                 width: 3,
                 fill: false,
               });
+              // D-19: loot sparkle scaled by rarity (gold flare for legendary/set, dust for the rest).
+              if (ev.item.rarity === 'legendary' || ev.item.rarity === 'set') {
+                this.spawnVfxFrame('goldFlare', ev.pos, { display: 124, duration: 0.52, yOffset: -22 });
+              } else if (ev.item.rarity === 'rare') {
+                this.spawnVfxFrame('lootDust', ev.pos, { display: 92, duration: 0.42, yOffset: -6 });
+              } else {
+                this.spawnVfxFrame('lootDust', ev.pos, { display: 64, duration: 0.32, yOffset: -4, alpha: 0.75 });
+              }
               sfx.play('pickup');
             }
           }
@@ -1375,6 +1522,8 @@ export class GameScene extends Phaser.Scene {
             fill: true,
           });
           this.spawnHealMotes(ev.pos, 8, C.amberBright);
+          this.spawnVfxFrame('lootDust', ev.pos, { display: 128, duration: 0.55, yOffset: -4 });
+          this.spawnVfxFrame('goldFlare', ev.pos, { display: 112, duration: 0.55, yOffset: -26, alpha: 0.9 });
           sfx.play('guard');
           questEventAction('chest');
           break;
@@ -1396,6 +1545,8 @@ export class GameScene extends Phaser.Scene {
           const iso = isoProject(this.sim.player.pos.x, this.sim.player.pos.y);
           if (ev.amount > 0) this.addFloater(iso.x, iso.y - 88, `+${ev.amount}`, '#a8e6a3', 22);
           this.spawnHealMotes(this.sim.player.pos, 8, C.heal);
+          // D-19: gold-green healing ring at the hero's feet.
+          this.spawnVfxFrame('healRing', this.sim.player.pos, { display: 120, duration: 0.6, yOffset: 2, alpha: 0.9 });
           sfx.play('potion');
           forceHud = true;
           break;
@@ -1432,11 +1583,28 @@ export class GameScene extends Phaser.Scene {
           if (this.sim.zoneId === 'rift') {
             pushBanner('banner.riftWaveClear', { wave: ev.wave });
           } else if (!isChapterZoneId(this.sim.zoneId)) {
-            recordBestWave(ev.wave);
+            recordBestWave(ev.wave, this.sim.build.classId);
             pushBanner('banner.waveClear', { wave: ev.wave });
           }
           questEventAction('wave');
           sfx.play('waveClear');
+          forceHud = true;
+          break;
+        }
+        // D-19: proving-ground trial mutator gained after every 5th cleared wave.
+        case 'proving-trial': {
+          const tt = makeT(getUiState().settings.locale);
+          pushBanner('banner.provingTrial', { trial: tt(PROVING_TRIALS[ev.trial].nameKey) });
+          forceHud = true;
+          break;
+        }
+        // D-19: proving-ground milestone cache after every 10th cleared wave (legendary every 20th).
+        case 'proving-milestone': {
+          pushBanner(
+            ev.legendary ? 'banner.provingMilestoneLegendary' : 'banner.provingMilestone',
+            { wave: ev.wave },
+          );
+          sfx.play('questComplete');
           forceHud = true;
           break;
         }
@@ -1458,6 +1626,12 @@ export class GameScene extends Phaser.Scene {
               fill: true,
             });
             this.spawnImpactDebris(ev.pos, ev.radius * 0.72, [C.danger, 0x6b3f3c, C.stoneLight, C.slatePale]);
+            this.spawnVfxFrame('groundSlam', ev.pos, {
+              display: Math.max(110, ev.radius * 116),
+              duration: 0.44,
+              yOffset: 2,
+              alpha: 0.85,
+            });
             this.shake(170, 0.01);
             sfx.play('enemySlam');
           } else {
@@ -1527,6 +1701,11 @@ export class GameScene extends Phaser.Scene {
             fill: true,
           });
           this.spawnImpactDebris(ev.pos, ev.radius * 0.6, [C.teal, C.tealPale, C.brassLight, C.white]);
+          this.spawnVfxFrame('violetBurst', ev.pos, {
+            display: Math.max(90, ev.radius * 125),
+            duration: 0.42,
+            yOffset: -6,
+          });
           this.shake(140, 0.008);
           sfx.play('detonate');
           break;
@@ -1543,6 +1722,11 @@ export class GameScene extends Phaser.Scene {
             fill: true,
           });
           this.spawnImpactDebris(ev.pos, ev.radius * 0.6, [C.poison, C.poisonDeep, C.thorn, C.teal]);
+          this.spawnVfxFrame('acidSplash', ev.pos, {
+            display: Math.max(100, ev.radius * 125),
+            duration: 0.46,
+            yOffset: 2,
+          });
           sfx.play('impact');
           break;
         }
@@ -1599,6 +1783,11 @@ export class GameScene extends Phaser.Scene {
             fill: false,
           });
           this.spawnImpactDebris(ev.pos, ev.radius * 0.7, [C.frost, C.frostPale, C.frostDeep, C.white]);
+          this.spawnVfxFrame('frostRing', ev.pos, {
+            display: Math.max(130, ev.radius * 132),
+            duration: 0.5,
+            yOffset: 2,
+          });
           this.shake(130, 0.007);
           // frostNova SFX plays on the cast event; no second sweep here.
           break;
@@ -1694,6 +1883,17 @@ export class GameScene extends Phaser.Scene {
         }
         // ------------------------------------------------------------ D-5 chapter & boss
         case 'meteor-impact': {
+          // D-19: ground slam dust burst + flame ring from the VFX atlas.
+          this.spawnVfxFrame('groundSlam', ev.pos, {
+            display: Math.max(150, ev.radius * 118),
+            duration: 0.5,
+            yOffset: 2,
+          });
+          this.spawnVfxFrame('fireRing', ev.pos, {
+            display: Math.max(170, ev.radius * 138),
+            duration: 0.58,
+            yOffset: 2,
+          });
           sfx.play('meteorImpact');
           this.shake(260, 0.016);
           break;
@@ -1805,6 +2005,15 @@ export class GameScene extends Phaser.Scene {
                     ? [0xb59cff, 0x7a5cff, C.frost, 0xd9c8ff]
                     : [C.danger, 0x6b3f3c, C.stoneLight, C.amberPale],
           );
+          // D-19: element-matched VFX atlas burst for each boss strike.
+          {
+            const vfxDisplay = Math.max(150, ev.radius * 124);
+            if (isToll) this.spawnVfxFrame('frostRing', ev.pos, { display: vfxDisplay, duration: 0.5, yOffset: 2 });
+            else if (isTide) this.spawnVfxFrame('acidSplash', ev.pos, { display: vfxDisplay, duration: 0.5, yOffset: 2 });
+            else if (isForge) this.spawnVfxFrame('fireRing', ev.pos, { display: vfxDisplay, duration: 0.52, yOffset: 2 });
+            else if (isEclipse) this.spawnVfxFrame('violetBurst', ev.pos, { display: vfxDisplay, duration: 0.5, yOffset: -4 });
+            else this.spawnVfxFrame('goldShockwave', ev.pos, { display: vfxDisplay, duration: 0.55, yOffset: 2 });
+          }
           if (!isHazardStrike) {
             const strong = ev.attack === 'nova' || ev.attack === 'slam';
             this.shake(strong ? 240 : 120, strong ? 0.016 : 0.008);
@@ -1835,6 +2044,8 @@ export class GameScene extends Phaser.Scene {
             width: 7,
             fill: true,
           });
+          this.spawnVfxFrame('goldFlare', ev.pos, { display: 280, duration: 0.9, yOffset: -24 });
+          this.spawnVfxFrame('arcaneRing', ev.pos, { display: 320, duration: 0.9, yOffset: 4 });
           this.shake(420, 0.02);
           forceHud = true;
           break;
@@ -1857,6 +2068,8 @@ export class GameScene extends Phaser.Scene {
             width: 7,
             fill: true,
           });
+          this.spawnVfxFrame('goldFlare', ev.pos, { display: 280, duration: 0.9, yOffset: -24 });
+          this.spawnVfxFrame('arcaneRing', ev.pos, { display: 320, duration: 0.9, yOffset: 4 });
           this.shake(420, 0.02);
           forceHud = true;
           break;
@@ -2444,6 +2657,20 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.particles = this.particles.filter((p) => p.life > 0);
+
+    // D-19: additive VFX atlas sprites — grow slightly and fade out over their lifetime.
+    if (this.vfxSprites.length > 0) {
+      const alive: VfxSprite[] = [];
+      for (const s of this.vfxSprites) {
+        s.age += dt;
+        const t = clamp(s.age / s.duration, 0, 1);
+        s.img.setScale(s.fromScale + (s.toScale - s.fromScale) * easeOutCubic(t));
+        s.img.setAlpha(s.alpha * (1 - t * t));
+        if (s.age >= s.duration) s.img.destroy();
+        else alive.push(s);
+      }
+      this.vfxSprites = alive;
+    }
   }
 
   private updateFloaters(dt: number): void {

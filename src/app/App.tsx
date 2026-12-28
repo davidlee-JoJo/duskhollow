@@ -4,6 +4,7 @@ import { sfx } from '../game/audio/Sfx';
 import { audioDirector } from '../game/audio/AudioDirector';
 import { musicSceneFor } from '../game/audio/musicScenes';
 import { titleVoiceFile, voiceOver } from '../game/audio/voice';
+import { ensureGameStarted } from '../game/lazyGame';
 import { BuildDialog } from '../ui/BuildDialog';
 import { ChapterClearDialog } from '../ui/ChapterClearDialog';
 import { EndingDialog } from '../ui/EndingDialog';
@@ -218,6 +219,8 @@ export function App() {
     audioDirector.unlock();
     sfx.play('portal');
     setTitleEntered(true);
+    // D-19 (F1): start loading the Phaser runtime while the start menu is open.
+    void ensureGameStarted();
   };
 
   const handleToggleTitleVoice = () => {
@@ -246,9 +249,13 @@ export function App() {
 
   /** Called after a character was created or a slot was loaded: restart the run with the new state. */
   const handleEnterGame = () => {
-    resetUiForNewRun();
-    getGameBridge()?.restartRun();
-    setCharSelectOpen(false);
+    // D-19 (F1): the Phaser runtime is lazily imported; wait until its scene bridge exists.
+    void ensureGameStarted().then((ready) => {
+      if (!ready) return;
+      resetUiForNewRun();
+      getGameBridge()?.restartRun();
+      setCharSelectOpen(false);
+    });
   };
 
   const handleSwitchCharacter = () => {
@@ -291,9 +298,11 @@ export function App() {
 
   const handleRestart = () => {
     sfx.unlock();
-    resetUiForNewRun();
-    const bridge = getGameBridge();
-    bridge?.restartRun();
+    void ensureGameStarted().then((ready) => {
+      if (!ready) return;
+      resetUiForNewRun();
+      getGameBridge()?.restartRun();
+    });
   };
 
   const showPause = pauseOpen && phase === 'playing' && !dead;

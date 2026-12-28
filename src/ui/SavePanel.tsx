@@ -12,6 +12,7 @@ import {
   useUi,
 } from '../app/store';
 import { getGameBridge } from '../game/bridge';
+import { ensureGameStarted } from '../game/lazyGame';
 import { useT } from '../app/i18n';
 import { classKit } from '../content/classes';
 import { Modal } from './Modal';
@@ -43,8 +44,11 @@ export function SavePanel() {
     slot === 'slot1' ? t('save.slotAuto') : t('save.slot', { n: slotNumber(slot) });
 
   const afterStateChange = () => {
-    getGameBridge()?.restartRun();
-    void refresh();
+    // D-19 (F1): the Phaser runtime is lazily booted; make sure the bridge exists before restarting.
+    void ensureGameStarted().then((ready) => {
+      if (ready) getGameBridge()?.restartRun();
+      void refresh();
+    });
   };
 
   const handleSave = async (slot: SaveSlotId) => {

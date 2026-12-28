@@ -7,8 +7,16 @@ import {
   upgradeSkill,
   type BuildState,
 } from '../../content/build';
-import { RESPEC_FREE_COUNT, STASH_CAPACITY } from '../../content/hub';
-import { emptyEquipmentRecord, equipmentToGear, itemStatLines, upgradeBonusLines, type ItemInstance } from './items';
+import { HUB_PLATE_IDS, HUB_PLATES, RESPEC_FREE_COUNT, STASH_CAPACITY } from '../../content/hub';
+import { createDefaultChapterState, reoathChapter } from './chapter';
+import {
+  emptyEquipmentRecord,
+  equipmentToGear,
+  itemStatLines,
+  normalizeItem,
+  upgradeBonusLines,
+  type ItemInstance,
+} from './items';
 import {
   addItemAuto,
   createEmptyProfile,
@@ -17,6 +25,7 @@ import {
 } from './inventory';
 import {
   acceptBounty,
+  activeHubPlateId,
   applyBountyEvent,
   buyShopOffer,
   claimBounty,
@@ -231,11 +240,14 @@ describe('D-4 — Orrin: shop stock, buying, selling & restocking', () => {
     }
   });
 
-  it('refineCost scales with base price and level and stops at +5', () => {
+  it('D-19: refineCost keeps the +1..+5 curve, adds high-tier steps up to +10, then stops', () => {
     const sword = item('ironSword', { upgradeLevel: 0 });
     expect(refineCost(sword)).toEqual({ gold: 20, emberDust: 1 });
     expect(refineCost({ ...sword, upgradeLevel: 4 })).toEqual({ gold: 52, emberDust: 5 });
-    expect(refineCost({ ...sword, upgradeLevel: 5 })).toBeNull();
+    // D-19: +5 → +6 is the first high-tier step: gold ×1.25 and +2 Ember Dust.
+    expect(refineCost({ ...sword, upgradeLevel: 5 })).toEqual({ gold: 75, emberDust: 8 });
+    expect(refineCost({ ...sword, upgradeLevel: 9 })).toEqual({ gold: 207, emberDust: 20 });
+    expect(refineCost({ ...sword, upgradeLevel: 10 })).toBeNull();
     const cheap = item('hideBelt', { upgradeLevel: 0 }); // round(20 × 0.5) = 10
     expect(refineCost(cheap)).toEqual({ gold: 10, emberDust: 1 });
   });
@@ -262,12 +274,34 @@ describe('D-4 — Orrin: shop stock, buying, selling & restocking', () => {
       expect(equipped.profile.gold).toBe(200 - 59); // round(45 × 1.3) = 59
       expect(equipped.profile.materials.emberDust).toBe(5);
       expect(equipped.profile.equipment.chest?.upgradeLevel).toBe(5);
-      expect(refineItem(equipped.profile, 'eq_armor')).toEqual({ ok: false, reason: 'maxLevel' });
+      // D-19: +5 equipment can be refined further to +6 (round(45 × 1.5 × 1.25) = 84 gold, 8 dust).
+      const sixth = refineItem(
+        { ...profileWith([], 100, 8), equipment: equipped.profile.equipment },
+        'eq_armor',
+      );
+      expect(sixth.ok).toBe(true);
+      if (sixth.ok) {
+        expect(sixth.level).toBe(6);
+        expect(sixth.profile.gold).toBe(100 - 84);
+        expect(sixth.profile.materials.emberDust).toBe(0);
+        expect(sixth.profile.equipment.chest?.upgradeLevel).toBe(6);
+      }
     }
 
+    const maxed = item('ironSword', { uid: 'maxed_sword', upgradeLevel: 10 });
+    expect(refineItem(profileWith([maxed], 999, 99), 'maxed_sword')).toEqual({ ok: false, reason: 'maxLevel' });
     expect(refineItem(profileWith([sword], 5, 10), 'bag_sword')).toEqual({ ok: false, reason: 'gold' });
     expect(refineItem(profileWith([sword], 200, 0), 'bag_sword')).toEqual({ ok: false, reason: 'material' });
     expect(refineItem(profileWith([sword], 200, 10), 'ghost')).toEqual({ ok: false, reason: 'notFound' });
+  });
+
+  it('D-19: item schema accepts +6..+10 refine levels (and rejects > +10)', () => {
+    const seeded = item('ironSword', { uid: 'high_refine', upgradeLevel: 10 });
+    expect(normalizeItem(seeded)?.upgradeLevel).toBe(10);
+    expect(normalizeItem({ ...seeded, upgradeLevel: 11 })).toBeNull();
+    const save = makeSaveData({ profile: profileWith([seeded], 0, 0) });
+    const reparsed = migrateSave(JSON.parse(serializeSave(save)));
+    expect(reparsed?.profile.inventory.items[0]?.item.upgradeLevel).toBe(10);
   });
 
   it('refine bonuses flow into item stat lines and gear stats (weapons → damage%, others → armor)', () => {
@@ -492,5 +526,48 @@ describe('D-4 — Mara: bounty accept / progress / report rotation', () => {
     expect(c3.reward).toEqual({ gold: 30, xp: 50, shard: 1 });
     expect(c3.hub.bounty.claimedCount).toBe(3);
     expect(nextBounty(c3.hub).id).toBe('bounty.clear');
+  });
+});
+
+describe('D-19 — chapter-specific hub plates', () => {
+  it('follows campaign progress: Cinderhold → Saltmere → Embergate → Last Bastion', () => {
+    const base = createDefaultChapterState();
+    expect(activeHubPlateId(base)).toBe('ch1');
+    expect(activeHubPlateId({ ...base, ch1Cleared: true })).toBe('ch2');
+    expect(activeHubPlateId({ ...base, ch1Cleared: true, ch2Cleared: true })).toBe('ch3');
+    expect(activeHubPlateId({ ...base, ch1Cleared: true, ch2Cleared: true, ch3Cleared: true })).toBe('ch4');
+    // Cleared Chapter 4 stays at the Last Bastion until a re-oath cycle restarts the journey.
+    const allCleared = { ...base, ch1Cleared: true, ch2Cleared: true, ch3Cleared: true, ch4Cleared: true };
+    expect(activeHubPlateId(allCleared)).toBe('ch4');
+
+    const reoathed = reoathChapter({
+      ...allCleared,
+      ch1Clears: 1,
+      ch2Clears: 1,
+      ch3Clears: 1,
+      ch4Clears: 1,
+      cycle: 1,
+    });
+    expect(reoathed?.cycle).toBe(2);
+    expect(activeHubPlateId(reoathed!)).toBe('ch1');
+  });
+
+  it('defines a plate id, locale keys and in-bounds NPC anchors for all four hub towns', () => {
+    expect(HUB_PLATE_IDS).toEqual(['ch1', 'ch2', 'ch3', 'ch4']);
+    for (const id of HUB_PLATE_IDS) {
+      const plate = HUB_PLATES[id];
+      expect(plate.id).toBe(id);
+      expect(plate.mapId).toBe(`${id}-hub`);
+      expect(plate.eyebrowKey).toBe(`hub.plate.${id}.eyebrow`);
+      expect(plate.titleKey).toBe(`hub.plate.${id}.title`);
+      expect(plate.subtitleKey).toBe(`hub.plate.${id}.subtitle`);
+      expect(Object.keys(plate.npcPos).sort()).toEqual(['elowen', 'mara', 'oldPell', 'orrin']);
+      for (const pos of Object.values(plate.npcPos)) {
+        expect(pos.x).toBeGreaterThanOrEqual(5);
+        expect(pos.x).toBeLessThanOrEqual(95);
+        expect(pos.y).toBeGreaterThanOrEqual(20);
+        expect(pos.y).toBeLessThanOrEqual(86);
+      }
+    }
   });
 });

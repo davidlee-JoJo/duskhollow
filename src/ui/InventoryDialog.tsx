@@ -483,7 +483,7 @@ export function InventoryDialog({ open, onClose }: { open: boolean; onClose: () 
                         <span className="equip-slot__text">
                           <span className="equip-slot__name">
                             <RarityMark rarity={item.rarity} className="equip-slot__mark" />
-                            {itemName(t, item)}
+                            <span className="equip-slot__name-text">{itemName(t, item)}</span>
                           </span>
                           <span className="equip-slot__meta">{rarityLabel(t, item.rarity)} · iLv {item.ilvl}</span>
                         </span>
@@ -569,7 +569,9 @@ export function InventoryDialog({ open, onClose }: { open: boolean; onClose: () 
                         else itemRefs.current.delete(placed.item.uid);
                       }}
                       draggable={false}
-                      className={`inv-item item-border--${placed.item.rarity}${isSelected ? ' is-selected' : ''}${
+                      className={`inv-item item-border--${placed.item.rarity}${
+                        fp.w >= 2 && fp.h >= 2 ? ' inv-item--big' : ''
+                      }${isSelected ? ' is-selected' : ''}${
                         isDragging ? ' is-dragging' : ''
                       }${held?.uid === placed.item.uid ? ' is-held' : ''}`}
                       style={{

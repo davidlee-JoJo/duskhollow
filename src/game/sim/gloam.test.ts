@@ -7,6 +7,9 @@ import {
   GLOAM_REROLL_GOLD_BASE,
   GLOAM_REROLL_GOLD_PER_ILVL,
   GLOAM_REROLL_RESIDUE,
+  GLOAM_TARGET_GOLD_MULT,
+  GLOAM_TARGET_RESIDUE_BONUS,
+  REFINE_MAX_LEVEL,
 } from '../../content/hub';
 import { affixById } from '../../content/affixes';
 import { RARITY_AFFIX_COUNT, legendaryById, type MaterialId } from '../../content/items';
@@ -19,11 +22,15 @@ import {
   gloamExchangeById,
   gloamRerollCost,
   gloamRerollItem,
+  gloamRerollSingleItem,
+  gloamTargetRerollCost,
   isGloamAscendable,
   isGloamLockable,
   isGloamRerollable,
+  isGloamTargetRerollable,
   normalizeHubState,
   rerollItemAffixes,
+  rerollSingleAffix,
   type HubState,
 } from './hub';
 import { addItemAuto, createEmptyProfile, emptyInventory, type ProfileState } from './inventory';
@@ -699,5 +706,220 @@ describe('D-14 — Orrin: Gloam locked reroll (keep one affix)', () => {
       expect(ok.hub.gloamForgeCount).toBe(4);
       expect(ok.item.affixes[0]).toEqual({ affixId: 'savage', tier: 1, value: 7 });
     }
+  });
+});
+
+describe('D-19 — Orrin: double-affix lock, targeted reroll and refine +10', () => {
+  const twoLockRareAffixes = [
+    { affixId: 'deadly', tier: 2, value: 29.8 },
+    { affixId: 'burning', tier: 1, value: 10.6 },
+    { affixId: 'oathbound', tier: 1, value: 22.5 },
+    { affixId: 'warded', tier: 1, value: 9.3 },
+  ];
+
+  it('prices up to two locks linearly (×1.5 / ×2.0 gold, +3 / +6 residue)', () => {
+    expect(GLOAM_LOCK_MAX).toBe(2);
+    const rare = item('hideBelt', { rarity: 'rare', ilvl: 24 });
+    expect(gloamRerollCost(rare, 1)).toEqual({ gold: 408, gloamResidue: 7 });
+    expect(gloamRerollCost(rare, 2)).toEqual({ gold: 544, gloamResidue: 10 });
+    const legendary = item('oathkeepersBand', { rarity: 'legendary', legendaryId: 'oathkeepersBand', ilvl: 30 });
+    expect(gloamRerollCost(legendary, 1)).toEqual({ gold: 630, gloamResidue: 10 });
+    expect(gloamRerollCost(legendary, 2)).toEqual({ gold: 840, gloamResidue: 13 });
+    // Three or more locks clamp to GLOAM_LOCK_MAX.
+    expect(gloamRerollCost(rare, 3)).toEqual(gloamRerollCost(rare, 2));
+  });
+
+  it('rerollItemAffixes keeps two locked affixes intact and only rerolls the rest', () => {
+    const rare = item('ironGrips', {
+      uid: 'rare_two_lock',
+      rarity: 'rare',
+      ilvl: 26,
+      upgradeLevel: 4,
+      rareTitleId: 'iron',
+      affixes: twoLockRareAffixes,
+    });
+    const rolled = rerollItemAffixes(rare, new Rng(2025), [0, 2]);
+    expect(rolled).not.toBe(rare);
+    expect(rolled.uid).toBe('rare_two_lock');
+    expect(rolled.baseId).toBe('ironGrips');
+    expect(rolled.rarity).toBe('rare');
+    expect(rolled.ilvl).toBe(26);
+    expect(rolled.upgradeLevel).toBe(4);
+    expect(rolled.rareTitleId).toBe('iron');
+    expect(rolled.affixes[0]).toEqual(twoLockRareAffixes[0]);
+    expect(rolled.affixes[2]).toEqual(twoLockRareAffixes[2]);
+    const counts = RARITY_AFFIX_COUNT.rare;
+    expect(rolled.affixes.length).toBeGreaterThanOrEqual(counts.min);
+    expect(rolled.affixes.length).toBeLessThanOrEqual(counts.max);
+    const groups = rolled.affixes.map((roll) => affixById(roll.affixId)!.group);
+    expect(new Set(groups).size).toBe(groups.length);
+    expect(groups.filter((g) => g === 'critDamagePct')).toHaveLength(1);
+    expect(groups.filter((g) => g === 'oathMax')).toHaveLength(1);
+    // Deterministic for identical inputs, and the legacy single-index form still works.
+    expect(rerollItemAffixes(rare, new Rng(2025), [0, 2])).toEqual(rolled);
+    const single = rerollItemAffixes(rare, new Rng(2025), 2);
+    expect(single.affixes[2]).toEqual(twoLockRareAffixes[2]);
+  });
+
+  it('gloamRerollItem charges the double-lock price, preserves both affixes and rejects invalid lock lists', () => {
+    const rare = item('ironGrips', {
+      uid: 'bag_two_lock',
+      rarity: 'rare',
+      ilvl: 24,
+      affixes: twoLockRareAffixes,
+    });
+    const profile = profileWith([rare], 1000, { gloamResidue: 20 });
+    const hub = hubWith({ gloamForgeCount: 4 });
+    const res = gloamRerollItem(profile, hub, 'bag_two_lock', 777, [0, 2]);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.cost).toEqual({ gold: 544, gloamResidue: 10 });
+    expect(res.profile.gold).toBe(456);
+    expect(res.profile.materials.gloamResidue).toBe(10);
+    expect(res.hub.gloamForgeCount).toBe(5);
+    expect(res.item.affixes[0]).toEqual(twoLockRareAffixes[0]);
+    expect(res.item.affixes[2]).toEqual(twoLockRareAffixes[2]);
+    const groups = res.item.affixes.map((roll) => affixById(roll.affixId)!.group);
+    expect(new Set(groups).size).toBe(groups.length);
+    expect(gloamRerollItem(profile, hub, 'bag_two_lock', 777, [0, 2])).toEqual(res);
+
+    // Invalid lock lists fail with `lock` and no side effects.
+    expect(gloamRerollItem(profile, hub, 'bag_two_lock', 777, [0, 1, 2])).toEqual({ ok: false, reason: 'lock' });
+    expect(gloamRerollItem(profile, hub, 'bag_two_lock', 777, [0, 0])).toEqual({ ok: false, reason: 'lock' });
+    expect(gloamRerollItem(profile, hub, 'bag_two_lock', 777, [0, 9])).toEqual({ ok: false, reason: 'lock' });
+    // Enough gold for two locks (544) but not residue (10 vs 9).
+    expect(gloamRerollItem(profileWith([rare], 544, { gloamResidue: 9 }), hub, 'bag_two_lock', 1, [0, 2])).toEqual({
+      ok: false,
+      reason: 'material',
+    });
+    expect(gloamRerollItem(profileWith([rare], 543, { gloamResidue: 10 }), hub, 'bag_two_lock', 1, [0, 2])).toEqual({
+      ok: false,
+      reason: 'gold',
+    });
+  });
+
+  it('gloamTargetRerollCost prices a single-affix reroll and rejects invalid targets', () => {
+    const rare = item('hideBelt', { rarity: 'rare', ilvl: 24 });
+    expect(GLOAM_TARGET_GOLD_MULT).toBe(1.25);
+    expect(GLOAM_TARGET_RESIDUE_BONUS).toBe(2);
+    expect(gloamTargetRerollCost(rare, 0)).toEqual({ gold: 340, gloamResidue: 6 });
+    const legendary = item('oathkeepersBand', { rarity: 'legendary', legendaryId: 'oathkeepersBand', ilvl: 30 });
+    expect(gloamTargetRerollCost(legendary, 0)).toEqual({ gold: 525, gloamResidue: 9 });
+    expect(gloamTargetRerollCost(item('hideBelt', { rarity: 'magic' }), 0)).toBeNull();
+    expect(gloamTargetRerollCost(rare, -1)).toBeNull();
+    expect(gloamTargetRerollCost(rare, 1)).toBeNull();
+    expect(gloamTargetRerollCost(rare, 0.5)).toBeNull();
+    expect(isGloamTargetRerollable(rare, 0)).toBe(true);
+    expect(isGloamTargetRerollable(rare, 1)).toBe(false);
+    expect(isGloamTargetRerollable(item('hideBelt', { rarity: 'rare', affixes: [{ affixId: 'unknown', tier: 0, value: 1 }] }), 0)).toBe(false);
+  });
+
+  it('rerollSingleAffix replaces only the chosen affix and keeps every other affix unchanged', () => {
+    const rare = item('ironGrips', {
+      uid: 'rare_target',
+      rarity: 'rare',
+      ilvl: 26,
+      upgradeLevel: 3,
+      rareTitleId: 'iron',
+      affixes: twoLockRareAffixes,
+    });
+    const rolled = rerollSingleAffix(rare, new Rng(4040), 1);
+    expect(rolled).not.toBe(rare);
+    expect(rolled.uid).toBe('rare_target');
+    expect(rolled.rarity).toBe('rare');
+    expect(rolled.upgradeLevel).toBe(3);
+    expect(rolled.rareTitleId).toBe('iron');
+    expect(rolled.affixes).toHaveLength(4);
+    expect(rolled.affixes[0]).toEqual(twoLockRareAffixes[0]);
+    expect(rolled.affixes[2]).toEqual(twoLockRareAffixes[2]);
+    expect(rolled.affixes[3]).toEqual(twoLockRareAffixes[3]);
+    const newDef = affixById(rolled.affixes[1]!.affixId)!;
+    expect(newDef).toBeDefined();
+    // The replacement never duplicates a group kept by the other three affixes.
+    expect(['critDamagePct', 'oathMax', 'armor']).not.toContain(newDef.group);
+    expect(rolled.affixes[1]!.tier).toBeGreaterThanOrEqual(0);
+    expect(rolled.affixes[1]!.tier).toBeLessThanOrEqual(2);
+    expect(rerollSingleAffix(rare, new Rng(4040), 1)).toEqual(rolled);
+    // Unsupported items/targets are returned unchanged.
+    const magic = item('hideBelt', { rarity: 'magic' });
+    expect(rerollSingleAffix(magic, new Rng(1), 0)).toBe(magic);
+    expect(rerollSingleAffix(rare, new Rng(1), 9)).toBe(rare);
+  });
+
+  it('gloamRerollSingleItem charges gold + residue, rerolls bag/equipped targets deterministically and rejects failures', () => {
+    const rare = item('ironGrips', {
+      uid: 'bag_target',
+      rarity: 'rare',
+      ilvl: 24,
+      affixes: twoLockRareAffixes,
+    });
+    const profile = profileWith([rare], 1000, { gloamResidue: 20 });
+    const hub = hubWith({ gloamForgeCount: 4 });
+    const res = gloamRerollSingleItem(profile, hub, 'bag_target', 1, 777);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.cost).toEqual({ gold: 340, gloamResidue: 6 });
+    expect(res.affixIndex).toBe(1);
+    expect(res.profile.gold).toBe(660);
+    expect(res.profile.materials.gloamResidue).toBe(14);
+    expect(res.hub.gloamForgeCount).toBe(5);
+    expect(res.item.affixes[0]).toEqual(twoLockRareAffixes[0]);
+    expect(res.item.affixes[2]).toEqual(twoLockRareAffixes[2]);
+    expect(res.item.affixes[3]).toEqual(twoLockRareAffixes[3]);
+    expect(gloamRerollSingleItem(profile, hub, 'bag_target', 1, 777)).toEqual(res);
+
+    // Equipped legendary keeps identity + other affixes and uses the legendary target price.
+    const legendary = item('sunKiteShield', {
+      uid: 'eq_target_leg',
+      rarity: 'legendary',
+      legendaryId: 'ashenAegis',
+      ilvl: 12,
+      affixes: [
+        { affixId: 'ironclad', tier: 2, value: 24 },
+        { affixId: 'zealous', tier: 1, value: 9.2 },
+        { affixId: 'vital', tier: 1, value: 36.4 },
+      ],
+    });
+    const eqProfile: ProfileState = {
+      ...profileWith([], 600, { gloamResidue: 9 }),
+      equipment: { ...createEmptyProfile().equipment, offHand: legendary },
+    };
+    const eqRes = gloamRerollSingleItem(eqProfile, hub, 'eq_target_leg', 0, 99);
+    expect(eqRes.ok).toBe(true);
+    if (eqRes.ok) {
+      expect(eqRes.cost).toEqual({ gold: 300, gloamResidue: 9 });
+      expect(eqRes.item.legendaryId).toBe('ashenAegis');
+      expect(eqRes.item.affixes[1]).toEqual({ affixId: 'zealous', tier: 1, value: 9.2 });
+      expect(eqRes.item.affixes[2]).toEqual({ affixId: 'vital', tier: 1, value: 36.4 });
+      expect(eqRes.item.affixes[0]!.affixId).not.toBe('ironclad');
+    }
+
+    const magic = item('hideBelt', { uid: 'magic_target', rarity: 'magic' });
+    expect(gloamRerollSingleItem(profile, hub, 'ghost', 0, 1)).toEqual({ ok: false, reason: 'notFound' });
+    expect(gloamRerollSingleItem(profileWith([magic], 999, { gloamResidue: 99 }), hub, 'magic_target', 0, 1)).toEqual({
+      ok: false,
+      reason: 'rarity',
+    });
+    expect(gloamRerollSingleItem(profile, hub, 'bag_target', 9, 1)).toEqual({ ok: false, reason: 'affix' });
+    expect(gloamRerollSingleItem(profileWith([rare], 339, { gloamResidue: 6 }), hub, 'bag_target', 1, 1)).toEqual({
+      ok: false,
+      reason: 'gold',
+    });
+    expect(gloamRerollSingleItem(profileWith([rare], 340, { gloamResidue: 5 }), hub, 'bag_target', 1, 1)).toEqual({
+      ok: false,
+      reason: 'material',
+    });
+    // Exact price succeeds and only then charges.
+    const exact = gloamRerollSingleItem(profileWith([rare], 340, { gloamResidue: 6 }), hub, 'bag_target', 1, 1);
+    expect(exact.ok).toBe(true);
+    if (exact.ok) {
+      expect(exact.profile.gold).toBe(0);
+      expect(exact.profile.materials.gloamResidue).toBe(0);
+      expect(exact.hub.gloamForgeCount).toBe(5);
+    }
+  });
+
+  it('extends Orrin refine to +10 through the shared REFINE_MAX_LEVEL constant', () => {
+    expect(REFINE_MAX_LEVEL).toBe(10);
   });
 });

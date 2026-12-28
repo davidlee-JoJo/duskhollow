@@ -6,6 +6,8 @@ import { assetUrl } from '../../app/assets';
  *
  * Scene props (obstacles, chest, fallen hero) and ground loot use bottom-anchored sprites:
  * the cutout pipeline places the content bottom at 4% of a square canvas, hence `PROP_ANCHOR_Y`.
+ * D-19 (F2): the transparent PNG cutouts were converted to WebP (q92/q90, ~88% smaller) by
+ * `scripts/convert-art-webp.ps1`; the PNG originals remain reproducible from the ignored raw files.
  */
 export const PROP_ANCHOR_Y = 0.96;
 
@@ -23,24 +25,24 @@ export interface ScenePropDef {
 }
 
 export const SCENE_PROPS: Record<ScenePropId, ScenePropDef> = {
-  pillar: { key: 'prop-pillar', file: 'art/props/prop-pillar.png', display: 230, anchorY: PROP_ANCHOR_Y },
-  brazier: { key: 'prop-brazier', file: 'art/props/prop-brazier.png', display: 116, anchorY: PROP_ANCHOR_Y },
-  rubble: { key: 'prop-rubble', file: 'art/props/prop-rubble.png', display: 118, anchorY: PROP_ANCHOR_Y },
+  pillar: { key: 'prop-pillar', file: 'art/props/prop-pillar.webp', display: 230, anchorY: PROP_ANCHOR_Y },
+  brazier: { key: 'prop-brazier', file: 'art/props/prop-brazier.webp', display: 116, anchorY: PROP_ANCHOR_Y },
+  rubble: { key: 'prop-rubble', file: 'art/props/prop-rubble.webp', display: 118, anchorY: PROP_ANCHOR_Y },
   'chest-closed': {
     key: 'prop-chest-closed',
-    file: 'art/props/prop-chest-closed.png',
+    file: 'art/props/prop-chest-closed.webp',
     display: 76,
     anchorY: PROP_ANCHOR_Y,
   },
   'chest-open': {
     key: 'prop-chest-open',
-    file: 'art/props/prop-chest-open.png',
+    file: 'art/props/prop-chest-open.webp',
     display: 76,
     anchorY: PROP_ANCHOR_Y,
   },
   'fallen-hero': {
     key: 'prop-fallen-hero',
-    file: 'art/props/prop-fallen-hero.png',
+    file: 'art/props/prop-fallen-hero.webp',
     display: 128,
     anchorY: PROP_ANCHOR_Y,
   },
@@ -61,10 +63,10 @@ export interface LootArtDef {
 }
 
 export const LOOT_ART: Record<LootArtId, LootArtDef> = {
-  gold: { key: 'loot-gold', file: 'art/loot/loot-gold.png', display: 40, anchorY: PROP_ANCHOR_Y },
-  emberDust: { key: 'loot-emberDust', file: 'art/loot/loot-emberDust.png', display: 28, anchorY: 0.5 },
-  shard: { key: 'loot-shard', file: 'art/loot/loot-shard.png', display: 26, anchorY: 0.5 },
-  gloamResidue: { key: 'loot-gloamResidue', file: 'art/loot/loot-gloamResidue.png', display: 24, anchorY: 0.5 },
+  gold: { key: 'loot-gold', file: 'art/loot/loot-gold.webp', display: 40, anchorY: PROP_ANCHOR_Y },
+  emberDust: { key: 'loot-emberDust', file: 'art/loot/loot-emberDust.webp', display: 28, anchorY: 0.5 },
+  shard: { key: 'loot-shard', file: 'art/loot/loot-shard.webp', display: 26, anchorY: 0.5 },
+  gloamResidue: { key: 'loot-gloamResidue', file: 'art/loot/loot-gloamResidue.webp', display: 24, anchorY: 0.5 },
 };
 
 export function lootArtUrl(id: LootArtId): string {

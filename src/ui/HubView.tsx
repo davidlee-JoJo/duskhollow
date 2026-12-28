@@ -1,11 +1,12 @@
 import { useState, type CSSProperties } from 'react';
 import { classKit } from '../content/classes';
-import { HUB_NPCS, type HubNpcId } from '../content/hub';
+import { HUB_NPCS, HUB_PLATES, type HubNpcId } from '../content/hub';
 import { classCrestUrl, mapArtUrl, npcArtUrl, tabIconUrl } from '../app/assets';
 import { useT } from '../app/i18n';
 import { setZoneAction, useUi } from '../app/store';
 import { sfx } from '../game/audio/Sfx';
 import { isChapterCleared, isChapterUnlocked } from '../game/sim/chapter';
+import { activeHubPlateId } from '../game/sim/hub';
 import { isRiftUnlocked, maxUnlockedRiftTier } from '../game/sim/rift';
 import { cycleDef } from '../content/difficulty';
 import { HubDialog } from './HubDialog';
@@ -42,6 +43,8 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
   const [activeNpc, setActiveNpc] = useState<HubNpcId | null>(null);
   const [riftOpen, setRiftOpen] = useState(false);
   const kit = classKit(classId);
+  // D-19: the hub town plate follows the campaign (Cinderhold → Saltmere → Embergate → Last Bastion).
+  const plate = HUB_PLATES[activeHubPlateId(chapter)];
 
   const openNpc = (id: HubNpcId) => {
     sfx.unlock();
@@ -113,20 +116,22 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
     <section
       className="hub"
       data-class={kit.id}
+      data-hub-plate={plate.id}
       style={{ '--class-accent': kit.color } as CSSProperties}
-      aria-label={t('hub.title')}
+      aria-label={t(plate.titleKey)}
     >
-      <div className="hub__frame" style={{ backgroundImage: `url("${mapArtUrl('ch1-hub')}")` }}>
+      <div className="hub__frame" style={{ backgroundImage: `url("${mapArtUrl(plate.mapId)}")` }}>
         <div className="hub__shade" aria-hidden="true" />
 
         {HUB_NPCS.map((npc) => {
           const badge = npc.id === 'mara' ? maraBadge : null;
+          const pos = plate.npcPos[npc.id] ?? npc;
           return (
             <button
               key={npc.id}
               type="button"
               className={`hub-npc hub-npc--${npc.id}`}
-              style={{ left: `${npc.x}%`, top: `${npc.y}%`, '--npc-accent': npc.accent } as CSSProperties}
+              style={{ left: `${pos.x}%`, top: `${pos.y}%`, '--npc-accent': npc.accent } as CSSProperties}
               onClick={() => openNpc(npc.id)}
             >
               <span className="hub-npc__art-wrap" aria-hidden="true">
@@ -184,9 +189,9 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
         </div>
 
         <div className="hub__place">
-          <p className="eyebrow">{t('hub.eyebrow')}</p>
-          <h1 className="hub__title">{t('hub.title')}</h1>
-          <p className="hub__subtitle">{t('hub.subtitle')}</p>
+          <p className="eyebrow">{t(plate.eyebrowKey)}</p>
+          <h1 className="hub__title">{t(plate.titleKey)}</h1>
+          <p className="hub__subtitle">{t(plate.subtitleKey)}</p>
         </div>
 
         <div className="hub__actions">

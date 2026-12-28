@@ -1,6 +1,7 @@
 import { useEffect, type CSSProperties } from 'react';
 import { LOADOUT_SLOTS, classKit, type ClassKit, type Loadout } from '../content/classes';
 import { BOSSES, CHAPTER_ZONES, isChapterZoneId } from '../content/chapter';
+import { PROVING_TRIALS } from '../content/proving';
 import { MAX_LEVEL, xpToNext } from '../content/progression';
 import { QUESTS, isChapterQuest, questChapterId } from '../content/quests';
 import type { TranslateFn } from '../content/locales';
@@ -339,6 +340,29 @@ export function Hud({
           </button>
         </div>
       </div>
+
+      {hud.provingMilestone !== null ? (
+        <div className="hud__proving" role="status" aria-live="polite">
+          <span className="proving-chip proving-chip--label">{t('hud.provingLabel')}</span>
+          {hud.provingTrials.length > 0 ? (
+            hud.provingTrials.map((entry) => {
+              const def = PROVING_TRIALS[entry.id];
+              if (!def) return null;
+              return (
+                <span key={entry.id} className="proving-chip" title={t(def.descKey)}>
+                  {t(def.nameKey)}
+                  {entry.stacks > 1 ? <span className="proving-chip__stacks"> ×{entry.stacks}</span> : null}
+                </span>
+              );
+            })
+          ) : (
+            <span className="proving-chip proving-chip--hint">{t('hud.provingHint')}</span>
+          )}
+          <span className="proving-chip proving-chip--milestone">
+            {t('hud.provingMilestone', { n: hud.provingMilestone })}
+          </span>
+        </div>
+      ) : null}
 
       {hud.boss && bossDef ? (
         <div

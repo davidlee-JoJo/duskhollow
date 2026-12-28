@@ -32,6 +32,13 @@ export const MUSIC_SPECS: Record<MusicTrackId, TrackSpec> = {
   music_victory: { file: 'music_victory.ogg', loop: false, seamFade: false },
   // D-15: dedicated Gloam Rift exploration theme (ACE-Step 1.5, 118.8 s, normalized to −15 LUFS, fades at loop seam).
   music_rift: { file: 'music_rift.ogg', loop: true, seamFade: false, generated: true },
+  // D-19: dedicated Chapter 2–4 exploration & boss themes (ACE-Step 1.5, 118.8 s each, ~−15 LUFS, 0.25 s/0.4 s fades).
+  music_ch2_explore: { file: 'music_ch2_explore.ogg', loop: true, seamFade: false, generated: true },
+  music_ch2_boss: { file: 'music_ch2_boss.ogg', loop: true, seamFade: false, generated: true },
+  music_ch3_explore: { file: 'music_ch3_explore.ogg', loop: true, seamFade: false, generated: true },
+  music_ch3_boss: { file: 'music_ch3_boss.ogg', loop: true, seamFade: false, generated: true },
+  music_ch4_explore: { file: 'music_ch4_explore.ogg', loop: true, seamFade: false, generated: true },
+  music_ch4_boss: { file: 'music_ch4_boss.ogg', loop: true, seamFade: false, generated: true },
 };
 
 export const AMBIENT_SPECS: Record<AmbientTrackId, TrackSpec> = {
@@ -76,21 +83,21 @@ export const MUSIC_SCENES: Record<MusicScene, MusicSceneDef> = {
   'ch1-b': { music: 'music_ch1_chapel', ambient: 'amb_ch1_chapel' },
   'ch1-boss': { music: 'music_boss_bellwarden', ambient: null },
   'ch1-boss-p3': { music: 'music_ch1_boss_p3', ambient: null },
-  // D-7: Chapter 2 reuses the delivered chapter-1 score/ambience until dedicated tracks arrive.
-  'ch2-a': { music: 'music_ch1_explore', ambient: 'amb_ch1_wind' },
-  'ch2-b': { music: 'music_ch1_chapel', ambient: 'amb_ch1_chapel' },
-  'ch2-boss': { music: 'music_boss_bellwarden', ambient: null },
-  'ch2-boss-p3': { music: 'music_ch1_boss_p3', ambient: null },
-  // D-8: Chapter 3 also reuses the delivered score/ambience until dedicated tracks arrive.
-  'ch3-a': { music: 'music_ch1_explore', ambient: 'amb_ch1_wind' },
-  'ch3-b': { music: 'music_ch1_chapel', ambient: 'amb_ch1_chapel' },
-  'ch3-boss': { music: 'music_boss_bellwarden', ambient: null },
-  'ch3-boss-p3': { music: 'music_ch1_boss_p3', ambient: null },
-  // D-9: Chapter 4 reuses the delivered score/ambience as well (eclipse vaults → hollow cathedral → Ashen Throne).
-  'ch4-a': { music: 'music_ch1_explore', ambient: 'amb_ch1_wind' },
-  'ch4-b': { music: 'music_ch1_chapel', ambient: 'amb_ch1_chapel' },
-  'ch4-boss': { music: 'music_boss_bellwarden', ambient: null },
-  'ch4-boss-p3': { music: 'music_ch1_boss_p3', ambient: null },
+  // D-19: Chapter 2 has its own tidal explore + boss themes (ambience still the delivered CH1 loops).
+  'ch2-a': { music: 'music_ch2_explore', ambient: 'amb_ch1_wind' },
+  'ch2-b': { music: 'music_ch2_explore', ambient: 'amb_ch1_chapel' },
+  'ch2-boss': { music: 'music_ch2_boss', ambient: null },
+  'ch2-boss-p3': { music: 'music_ch2_boss', ambient: null },
+  // D-19: Chapter 3 has its own forge-industrial explore + boss themes.
+  'ch3-a': { music: 'music_ch3_explore', ambient: 'amb_ch1_wind' },
+  'ch3-b': { music: 'music_ch3_explore', ambient: 'amb_ch1_chapel' },
+  'ch3-boss': { music: 'music_ch3_boss', ambient: null },
+  'ch3-boss-p3': { music: 'music_ch3_boss', ambient: null },
+  // D-19: Chapter 4 has its own gothic explore + final-boss themes (eclipse vaults → cathedral → Ashen Throne).
+  'ch4-a': { music: 'music_ch4_explore', ambient: 'amb_ch1_wind' },
+  'ch4-b': { music: 'music_ch4_explore', ambient: 'amb_ch1_chapel' },
+  'ch4-boss': { music: 'music_ch4_boss', ambient: null },
+  'ch4-boss-p3': { music: 'music_ch4_boss', ambient: null },
   // D-15: Gloam Rifts have their own exploration theme (`music_rift`) with wind ambience; the echo boss's final phase switches to the P3 track.
   rift: { music: 'music_rift', ambient: 'amb_ch1_wind' },
   victory: { music: 'music_victory', ambient: null },

@@ -33,6 +33,7 @@ import {
   vfxArtUrl,
 } from '../../app/assets';
 import { PROVING_ARENA_PLATE } from '../../content/proving';
+import { HUB_PLATE_IDS, HUB_PLATES } from '../../content/hub';
 import {
   LOOT_ART,
   PROP_ANCHOR_Y,
@@ -42,21 +43,33 @@ import {
   materialLootArtId,
   propArtUrl,
 } from './sceneArt';
+import {
+  VFX_CELL,
+  VFX_FRAMES,
+  VFX_FRAME_COUNT,
+  VFX_SHEET_IDS,
+  vfxAtlasLoadList,
+  vfxCellIndex,
+  vfxFrameName,
+  vfxTextureKey,
+  type VfxFrameId,
+} from './vfxArt';
 
 // Vite glob keys give the exact file listings without needing Node typings in the test file.
 const baseName = (p: string): string => p.slice(p.lastIndexOf('/') + 1);
-const publicItemIcons = new Set(Object.keys(import.meta.glob('../../../public/assets/art/items/*.png')).map(baseName));
+const publicItemIcons = new Set(Object.keys(import.meta.glob('../../../public/assets/art/items/*.webp')).map(baseName));
 const publicUiActionIcons = new Set(
   Object.keys(import.meta.glob('../../../public/assets/art/ui/action-*.png')).map(baseName),
 );
-const publicPropIcons = new Set(Object.keys(import.meta.glob('../../../public/assets/art/props/*.png')).map(baseName));
-const publicLootIcons = new Set(Object.keys(import.meta.glob('../../../public/assets/art/loot/*.png')).map(baseName));
+const publicPropIcons = new Set(Object.keys(import.meta.glob('../../../public/assets/art/props/*.webp')).map(baseName));
+const publicLootIcons = new Set(Object.keys(import.meta.glob('../../../public/assets/art/loot/*.webp')).map(baseName));
 const publicUiGlyphIcons = new Set(
   Object.keys(import.meta.glob('../../../public/assets/art/ui/icon-*.png')).map(baseName),
 );
 const publicUiRarityIcons = new Set(
   Object.keys(import.meta.glob('../../../public/assets/art/ui/rarity-*.png')).map(baseName),
 );
+const publicMaps = new Set(Object.keys(import.meta.glob('../../../public/assets/art/maps/*.jpg')).map(baseName));
 
 describe('actor sprite atlases (Missing Art Pack)', () => {
   it('defines 4×4 idle/walk atlases for the three classes and four Chapter 1 enemies', () => {
@@ -119,11 +132,11 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(atlasUrl(ACTOR_ATLASES.ironbound!)).toContain('assets/art/sprites/ironbound.png');
     expect(spriteAtlasUrl('npc-hub')).toContain('assets/art/sprites/npc-hub.png');
     expect(skillArtUrl('kindle')).toContain('assets/art/skills/kindle.jpg');
-    expect(itemArtUrl('oathkeepersBand')).toContain('assets/art/items/oathkeepersBand.png');
-    expect(itemArtUrl('ironSword')).toContain('assets/art/items/ironSword.png');
-    expect(itemArtUrl('emberDust')).toContain('assets/art/items/emberDust.png');
-    expect(itemArtUrl('shard')).toContain('assets/art/items/shard.png');
-    expect(itemArtUrl('gloamResidue')).toContain('assets/art/items/gloamResidue.png');
+    expect(itemArtUrl('oathkeepersBand')).toContain('assets/art/items/oathkeepersBand.webp');
+    expect(itemArtUrl('ironSword')).toContain('assets/art/items/ironSword.webp');
+    expect(itemArtUrl('emberDust')).toContain('assets/art/items/emberDust.webp');
+    expect(itemArtUrl('shard')).toContain('assets/art/items/shard.webp');
+    expect(itemArtUrl('gloamResidue')).toContain('assets/art/items/gloamResidue.webp');
     expect(itemArtUrl('unknownBase')).toBeNull();
     expect(itemArtUrl(null)).toBeNull();
     // D-17: all 31 item bases + 4 materials now have raster icons (8 delivered + 27 generated).
@@ -167,7 +180,7 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
         'woodBuckler',
       ].sort(),
     );
-    for (const id of ITEM_ART_IDS) expect(publicItemIcons.has(`${id}.png`), `public assets/art/items/${id}.png`).toBe(true);
+    for (const id of ITEM_ART_IDS) expect(publicItemIcons.has(`${id}.webp`), `public assets/art/items/${id}.webp`).toBe(true);
     expect(publicItemIcons.size).toBe(35);
     // D-17 generated HUD action icons (dodge / potion).
     expect(actionIconUrl('dodge')).toContain('assets/art/ui/action-dodge.png');
@@ -217,6 +230,12 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(mapArtUrl('rift-void')).toContain('assets/art/maps/map-rift-void.jpg');
     // D-16: dedicated Ashen Proving Grounds plate generated with ComfyUI Z-Image-Turbo.
     expect(mapArtUrl(PROVING_ARENA_PLATE.mapId)).toContain('assets/art/maps/map-proving.jpg');
+    // D-19: all four chapter hub town plates exist and are addressable (Cinderhold / Saltmere / Embergate / Last Bastion).
+    for (const id of HUB_PLATE_IDS) {
+      expect(mapArtUrl(HUB_PLATES[id].mapId)).toContain(`assets/art/maps/map-${id}-hub.jpg`);
+      expect(publicMaps.has(`map-${id}-hub.jpg`), `public assets/art/maps/map-${id}-hub.jpg`).toBe(true);
+    }
+    expect(publicMaps.size).toBe(18);
     expect(endingArtUrl('rekindle')).toContain('assets/art/endings/ending-rekindle.jpg');
     expect(endingArtUrl('shatter')).toContain('assets/art/endings/ending-shatter.jpg');
     expect(endingArtUrl('bear')).toContain('assets/art/endings/ending-bear.jpg');
@@ -231,13 +250,13 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     for (const id of propIds) {
       const def = SCENE_PROPS[id];
       expect(def.key).toBe(`prop-${id}`);
-      expect(def.file).toBe(`art/props/prop-${id}.png`);
-      expect(propArtUrl(id)).toContain(`assets/art/props/prop-${id}.png`);
+      expect(def.file).toBe(`art/props/prop-${id}.webp`);
+      expect(propArtUrl(id)).toContain(`assets/art/props/prop-${id}.webp`);
       expect(def.anchorY).toBe(PROP_ANCHOR_Y);
       expect(def.display).toBeGreaterThan(60);
       expect(propKeys.has(def.key)).toBe(false);
       propKeys.add(def.key);
-      expect(publicPropIcons.has(`prop-${id}.png`), `public assets/art/props/prop-${id}.png`).toBe(true);
+      expect(publicPropIcons.has(`prop-${id}.webp`), `public assets/art/props/prop-${id}.webp`).toBe(true);
     }
     expect(publicPropIcons.size).toBe(6);
 
@@ -248,12 +267,12 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     for (const id of lootIds) {
       const def = LOOT_ART[id];
       expect(def.key).toBe(`loot-${id}`);
-      expect(def.file).toBe(`art/loot/loot-${id}.png`);
-      expect(lootArtUrl(id)).toContain(`assets/art/loot/loot-${id}.png`);
+      expect(def.file).toBe(`art/loot/loot-${id}.webp`);
+      expect(lootArtUrl(id)).toContain(`assets/art/loot/loot-${id}.webp`);
       expect(def.display).toBeGreaterThan(20);
       expect(lootKeys.has(def.key)).toBe(false);
       lootKeys.add(def.key);
-      expect(publicLootIcons.has(`loot-${id}.png`), `public assets/art/loot/loot-${id}.png`).toBe(true);
+      expect(publicLootIcons.has(`loot-${id}.webp`), `public assets/art/loot/loot-${id}.webp`).toBe(true);
     }
     expect(publicLootIcons.size).toBe(4);
     expect(materialLootArtId('emberDust')).toBe('emberDust');
@@ -273,6 +292,50 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
       expect(publicUiRarityIcons.has(`rarity-${rarity}.png`), `public assets/art/ui/rarity-${rarity}.png`).toBe(true);
     }
     expect(publicUiRarityIcons.size).toBe(5);
+  });
+
+  it('D-19: addresses the two additive VFX atlases and only clean 4×4 frame indexes', () => {
+    expect(VFX_SHEET_IDS).toEqual(['01', '02']);
+    expect(VFX_CELL).toBe(256);
+    expect(VFX_FRAME_COUNT).toBe(16);
+    expect(vfxTextureKey('01')).toBe('vfx-01');
+    expect(vfxFrameName(0)).toBe('0');
+    expect(vfxFrameName(15)).toBe('15');
+    expect(vfxCellIndex(3, 1)).toBe(13);
+    const loadList = vfxAtlasLoadList();
+    expect(loadList).toHaveLength(2);
+    for (const def of loadList) {
+      expect(def.key).toBe(`vfx-${def.sheet}`);
+      expect(def.url).toContain(`assets/art/vfx/vfx-${def.sheet}.png`);
+    }
+    expect(vfxArtUrl('01')).toContain('assets/art/vfx/vfx-01.png');
+
+    // Named effects map to the specific clean cells chosen by visual QA.
+    const expected: Record<VfxFrameId, [string, number]> = {
+      goldBurst: ['01', 3],
+      fireRing: ['01', 4],
+      fireSmoke: ['01', 8],
+      groundSlam: ['01', 13],
+      goldShockwave: ['01', 14],
+      arcaneRing: ['01', 15],
+      acidSplash: ['02', 2],
+      frostRing: ['02', 4],
+      violetBurst: ['02', 10],
+      healRing: ['02', 13],
+      lootDust: ['02', 14],
+      goldFlare: ['02', 15],
+    };
+    expect(Object.keys(VFX_FRAMES).sort()).toEqual(Object.keys(expected).sort());
+    for (const id of Object.keys(expected) as VfxFrameId[]) {
+      expect([VFX_FRAMES[id].sheet, VFX_FRAMES[id].frame]).toEqual(expected[id]);
+      expect(VFX_FRAMES[id].frame).toBeGreaterThanOrEqual(0);
+      expect(VFX_FRAMES[id].frame).toBeLessThan(VFX_FRAME_COUNT);
+    }
+    // Deliberately unused (hard-cut) cells are not referenced by any effect.
+    const used = new Set(Object.values(VFX_FRAMES).map((def) => `${def.sheet}:${def.frame}`));
+    for (const bad of ['01:5', '01:12', '02:0', '02:1', '02:8', '02:9', '02:12']) {
+      expect(used.has(bad), bad).toBe(false);
+    }
   });
 
   it('gives Chapter 2–4 enemies their own art pack atlases (no aliases or placeholder tints)', () => {

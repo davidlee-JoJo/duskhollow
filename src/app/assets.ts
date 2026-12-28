@@ -57,10 +57,14 @@ export const ITEM_ART_IDS: ReadonlySet<string> = new Set([
   'gloamResidue',
 ]);
 
-/** Raster item icon URL for a base id / material id, or null when no processed art exists. */
+/**
+ * Raster item icon URL for a base id / material id, or null when no processed art exists.
+ * D-19 (F2): the 35 item icons were converted from PNG to WebP (q92, ~90% smaller) by
+ * `scripts/convert-art-webp.ps1`; PNG originals stay reproducible from art/incoming.
+ */
 export function itemArtUrl(id: string | undefined | null): string | null {
   if (!id || !ITEM_ART_IDS.has(id)) return null;
-  return assetUrl(`art/items/${id}.png`);
+  return assetUrl(`art/items/${id}.webp`);
 }
 
 export type ClassCrestId = 'ironbound' | 'gloamhunter' | 'cinderweaver';
@@ -163,8 +167,11 @@ export function vfxArtUrl(id: '01' | '02'): string {
 // ---------------------------------------------------------------------------
 
 /**
- * D-6 delivered music tracks plus D-15 `music_rift` (ACE-Step generated, OGG Vorbis 48 kHz stereo).
- * `music_victory` is the only one-shot track.
+ * D-6 delivered music tracks plus in-house ACE-Step generated tracks:
+ *  - D-15 `music_rift` (Gloam Rift theme)
+ *  - D-19 `music_ch2_explore` / `music_ch2_boss` / `music_ch3_explore` / `music_ch3_boss` /
+ *    `music_ch4_explore` / `music_ch4_boss` (dedicated Chapter 2–4 exploration and boss scores)
+ * All are OGG Vorbis 48 kHz stereo. `music_victory` is the only one-shot track.
  */
 export const MUSIC_TRACKS = [
   'music_title',
@@ -175,6 +182,12 @@ export const MUSIC_TRACKS = [
   'music_ch1_boss_p3',
   'music_victory',
   'music_rift',
+  'music_ch2_explore',
+  'music_ch2_boss',
+  'music_ch3_explore',
+  'music_ch3_boss',
+  'music_ch4_explore',
+  'music_ch4_boss',
 ] as const;
 export type MusicTrackId = (typeof MUSIC_TRACKS)[number];
 

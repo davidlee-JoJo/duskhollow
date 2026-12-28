@@ -46,6 +46,7 @@ import {
   gloamAscendAffix,
   gloamExchange,
   gloamRerollItem,
+  gloamRerollSingleItem,
   refineItem,
   respecAtElowen,
   restockShop,
@@ -56,6 +57,7 @@ import {
   type ZoneId,
 } from '../game/sim/hub';
 import type { CodexCategory } from '../content/hub';
+import type { ProvingTrialId } from '../content/proving';
 import {
   AUTOSAVE_SLOT,
   MAX_NAME_LENGTH,
@@ -178,6 +180,10 @@ export interface HudState {
   chapterCleared: boolean;
   /** D-5 / D-7: live boss state for the DOM boss bar (null outside boss fights). */
   boss: { id: BossId; phase: BossPhase; hp: number; maxHp: number } | null;
+  /** D-19: active proving-ground trial mutators collapsed into ordered stacks (empty elsewhere). */
+  provingTrials: { id: ProvingTrialId; stacks: number }[];
+  /** D-19: next wave that grants a proving-ground milestone cache (null outside the proving ground). */
+  provingMilestone: number | null;
 }
 
 export interface ToastState {
@@ -235,6 +241,8 @@ export interface UiState {
 
 const SETTINGS_KEY = 'duskhollow.p1.settings';
 const BEST_WAVE_KEY = 'duskhollow.p1.bestWave';
+/** D-19: best proving-ground wave per class (localStorage only; `bestWave` in saves stays the overall best). */
+const BEST_WAVE_BY_CLASS_KEY = 'duskhollow.d19.bestWaveByClass';
 const BUILD_KEY = 'duskhollow.p2.build';
 const PROFILE_KEY = 'duskhollow.p2.profile';
 
@@ -316,6 +324,50 @@ function persistBestWave(wave: number): void {
   } catch {
     // Ignore storage failures.
   }
+}
+
+function loadBestWaveByClass(): Partial<Record<ClassId, number>> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(BEST_WAVE_BY_CLASS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out: Partial<Record<ClassId, number>> = {};
+    for (const cls of ['ironbound', 'gloamhunter', 'cinderweaver'] as const) {
+      const n = parsed[cls];
+      if (typeof n === 'number' && Number.isFinite(n) && n > 0) out[cls] = Math.floor(n);
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function persistBestWaveByClass(map: Partial<Record<ClassId, number>>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(BEST_WAVE_BY_CLASS_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+/** D-19: best proving wave for a class; falls back to the legacy overall best when no class record exists. */
+export function bestWaveForClass(classId: ClassId, fallbackOverall = 0): number {
+  const map = loadBestWaveByClass();
+  const own = map[classId];
+  if (typeof own === 'number') return own;
+  return Math.max(0, Math.floor(fallbackOverall));
+}
+
+/** D-19: seed the current class's record from a legacy save that only had the single overall best wave. */
+function seedBestWaveForClass(classId: ClassId, overallBest: number): void {
+  const value = Math.max(0, Math.floor(overallBest));
+  if (value <= 0) return;
+  const map = loadBestWaveByClass();
+  if (map[classId] !== undefined) return;
+  map[classId] = value;
+  persistBestWaveByClass(map);
 }
 
 function loadBuild(): BuildState {
@@ -420,6 +472,8 @@ export function makeInitialHud(
     chapterWavesTotal: 0,
     chapterCleared: false,
     boss: null,
+    provingTrials: [],
+    provingMilestone: null,
   };
 }
 
@@ -429,9 +483,10 @@ function markHubArrival(hub: HubState): HubState {
 
 function createInitialState(): UiState {
   const settings = loadSettings();
-  const bestWave = loadBestWave();
   applyDocumentLang(settings.locale);
   const build = loadBuild();
+  // D-19: show the current class's own proving best (legacy single best wave as fallback).
+  const bestWave = bestWaveForClass(build.classId, loadBestWave());
   const profile = loadProfile();
   return {
     phase: 'intro',
@@ -560,9 +615,16 @@ export function pulseHurt(): void {
   setState({ ...state, hurtTick: state.hurtTick + 1 });
 }
 
-export function recordBestWave(wave: number): void {
-  if (wave <= state.hud.bestWave) return;
-  persistBestWave(wave);
+export function recordBestWave(wave: number, classId: ClassId = state.build.classId): void {
+  // D-19: track each class's proving best separately (the save's `bestWave` stays the overall best).
+  const map = loadBestWaveByClass();
+  const prev = map[classId] ?? 0;
+  if (wave > prev) {
+    map[classId] = wave;
+    persistBestWaveByClass(map);
+  }
+  if (wave > loadBestWave()) persistBestWave(wave);
+  if (classId !== state.build.classId || wave <= state.hud.bestWave) return;
   setState({ ...state, hud: { ...state.hud, bestWave: wave } });
   scheduleSave();
 }
@@ -1043,7 +1105,7 @@ export function refineItemAction(uid: string): { ok: boolean; reason?: HubFailRe
 
 export function gloamRerollAction(
   uid: string,
-  lockedIndex: number | null = null,
+  lockedIndex: number | null | readonly number[] = null,
 ): { ok: boolean; reason?: HubFailReason; item?: ItemInstance } {
   const res = gloamRerollItem(state.profile, state.hub, uid, state.character.createdAt, lockedIndex);
   if (!res.ok) return { ok: false, reason: res.reason };
@@ -1051,6 +1113,19 @@ export function gloamRerollAction(
   setState({ ...state, profile: res.profile, hub: res.hub });
   scheduleSave();
   return { ok: true, item: res.item };
+}
+
+/** D-19: reroll exactly one chosen affix (targeted Gloam reroll). */
+export function gloamTargetRerollAction(
+  uid: string,
+  affixIndex: number,
+): { ok: boolean; reason?: HubFailReason; item?: ItemInstance; affixIndex?: number } {
+  const res = gloamRerollSingleItem(state.profile, state.hub, uid, affixIndex, state.character.createdAt);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  persistProfile(res.profile);
+  setState({ ...state, profile: res.profile, hub: res.hub });
+  scheduleSave();
+  return { ok: true, item: res.item, affixIndex: res.affixIndex };
 }
 
 export function gloamExchangeAction(packId: string): {
@@ -1164,8 +1239,10 @@ export async function requestSaveNow(): Promise<boolean> {
 function applySaveData(save: SaveData): void {
   persistBuild(save.build);
   persistProfile(save.profile);
-  persistBestWave(save.bestWave);
-  const baseHud = makeInitialHud(save.bestWave, save.build, save.profile);
+  persistBestWave(Math.max(loadBestWave(), save.bestWave));
+  // D-19: per-class proving best (legacy saves without a class record seed the class from the overall best wave).
+  seedBestWaveForClass(save.build.classId, save.bestWave);
+  const baseHud = makeInitialHud(bestWaveForClass(save.build.classId, save.bestWave), save.build, save.profile);
   const hub = save.zoneId === 'hub' ? markHubArrival(save.hub) : save.hub;
   setState({
     ...state,

@@ -15,6 +15,11 @@ import {
   GLOAM_REROLL_GOLD_PER_ILVL,
   GLOAM_REROLL_RARITIES,
   GLOAM_REROLL_RESIDUE,
+  GLOAM_TARGET_GOLD_MULT,
+  GLOAM_TARGET_RESIDUE_BONUS,
+  REFINE_HIGH_DUST_STEP,
+  REFINE_HIGH_GOLD_STEP,
+  REFINE_HIGH_TIER_START,
   REFINE_MAX_LEVEL,
   RESPEC_FREE_COUNT,
   RESPEC_GOLD_STEP,
@@ -26,7 +31,9 @@ import {
   type BountyReward,
   type CodexCategory,
   type GloamExchangeDef,
+  type HubPlateId,
 } from '../../content/hub';
+import { isChapterCleared, type ChapterState } from './chapter';
 import {
   respecBuild,
   spentAttributePoints,
@@ -129,6 +136,7 @@ export type HubFailReason =
   | 'essence'
   | 'maxTier'
   | 'lock'
+  | 'affix'
   | 'stashFull'
   | 'nothingToReset'
   | 'alreadyActive'
@@ -205,6 +213,22 @@ export function normalizeHubState(raw: unknown): HubState {
     bounty,
     gloamForgeCount: nonNegInt(obj.gloamForgeCount, 0),
   };
+}
+
+// ---------------------------------------------------------------------------
+// D-19 — active hub town plate
+// ---------------------------------------------------------------------------
+
+/**
+ * D-19: the hub town plate follows the campaign — the furthest unlocked chapter that has not
+ * been cleared yet (Cinderhold → Saltmere → Embergate → Last Bastion). After Chapter 4 is
+ * cleared the hub remains at the Last Bastion; a re-oath cycle restarts at Cinderhold.
+ */
+export function activeHubPlateId(chapter: ChapterState): HubPlateId {
+  if (!isChapterCleared(chapter, 'ch1')) return 'ch1';
+  if (!isChapterCleared(chapter, 'ch2')) return 'ch2';
+  if (!isChapterCleared(chapter, 'ch3')) return 'ch3';
+  return 'ch4';
 }
 
 // ---------------------------------------------------------------------------
@@ -358,14 +382,21 @@ export interface RefineCost {
   emberDust: number;
 }
 
-/** Cost to refine an item by +1, or null when it is already +5. */
+/**
+ * Cost to refine an item by +1, or null when it is already +REFINE_MAX_LEVEL (+10).
+ * D-19: +1..+5 keep the original curve; +6..+10 add +25% gold and +2 Ember Dust per high-tier step.
+ */
 export function refineCost(item: ItemInstance): RefineCost | null {
   if (item.upgradeLevel >= REFINE_MAX_LEVEL) return null;
   const base = requireBase(item.baseId);
   const next = item.upgradeLevel + 1;
+  const highSteps = Math.max(0, next - (REFINE_HIGH_TIER_START - 1));
   return {
-    gold: Math.max(10, Math.round(base.price * (0.3 + 0.2 * next))),
-    emberDust: next,
+    gold: Math.max(
+      10,
+      Math.round(base.price * (0.3 + 0.2 * next) * (1 + REFINE_HIGH_GOLD_STEP * highSteps)),
+    ),
+    emberDust: next + REFINE_HIGH_DUST_STEP * highSteps,
   };
 }
 
@@ -441,8 +472,9 @@ export function isGloamLockable(item: ItemInstance, affixIndex: number): boolean
 
 /**
  * Gold + Gloam Residue cost to reroll an item's affixes, or null for unsupported rarities.
- * D-14: locking one affix multiplies the gold cost by GLOAM_LOCK_GOLD_MULT and adds
- * GLOAM_LOCK_RESIDUE_BONUS residue (up to GLOAM_LOCK_MAX locked affixes).
+ * D-14: locking an affix multiplies the gold cost by GLOAM_LOCK_GOLD_MULT (×1.5) and adds
+ * GLOAM_LOCK_RESIDUE_BONUS residue. D-19: up to GLOAM_LOCK_MAX = 2 locks, each adding +0.5×
+ * gold (1 lock ×1.5, 2 locks ×2.0) and +3 residue.
  */
 export function gloamRerollCost(item: ItemInstance, lockedCount = 0): GloamRerollCost | null {
   if (!isGloamRerollable(item)) return null;
@@ -455,9 +487,15 @@ export function gloamRerollCost(item: ItemInstance, lockedCount = 0): GloamRerol
     return { gold: baseGold, gloamResidue: GLOAM_REROLL_RESIDUE[key] };
   }
   return {
-    gold: Math.round(baseGold * GLOAM_LOCK_GOLD_MULT),
+    gold: Math.round(baseGold * (1 + (GLOAM_LOCK_GOLD_MULT - 1) * locks)),
     gloamResidue: GLOAM_REROLL_RESIDUE[key] + GLOAM_LOCK_RESIDUE_BONUS * locks,
   };
+}
+
+/** D-19: normalize a single lock index or a list of lock indexes into a plain array. */
+function normalizeLockList(locked: number | readonly number[] | null | undefined): number[] {
+  if (locked == null) return [];
+  return typeof locked === 'number' ? [locked] : [...locked];
 }
 
 export function gloamExchangeById(id: string): GloamExchangeDef | undefined {
@@ -486,8 +524,13 @@ function gloamForgeSeed(characterSeed: number, count: number, salt: number): num
  * Pure affix reroll: keeps base, rarity, ilvl, upgradeLevel, rareTitleId / legendaryId and uid.
  * D-14: pass `lockedIndex` to preserve that affix exactly (same id / tier / value) while the
  * remaining affixes are rerolled; the locked affix keeps its index when the rolled count allows.
+ * D-19: pass an array of up to GLOAM_LOCK_MAX indexes (or a single number) to keep several affixes.
  */
-export function rerollItemAffixes(item: ItemInstance, rng: Rng, lockedIndex?: number | null): ItemInstance {
+export function rerollItemAffixes(
+  item: ItemInstance,
+  rng: Rng,
+  lockedIndex?: number | readonly number[] | null,
+): ItemInstance {
   if (!isGloamRerollable(item)) return item;
   let count: number;
   if (item.rarity === 'legendary') {
@@ -497,14 +540,22 @@ export function rerollItemAffixes(item: ItemInstance, rng: Rng, lockedIndex?: nu
     const counts = RARITY_AFFIX_COUNT[item.rarity];
     count = rng.int(counts.min, counts.max);
   }
-  if (lockedIndex == null || !isGloamLockable(item, lockedIndex)) {
+  const uniqueLocks = [...new Set(normalizeLockList(lockedIndex).filter((idx) => isGloamLockable(item, idx)))]
+    .sort((a, b) => a - b)
+    .slice(0, GLOAM_LOCK_MAX);
+  if (uniqueLocks.length === 0) {
     return { ...item, affixes: rollAffixes(rng, count, item.ilvl) };
   }
-  const locked = item.affixes[lockedIndex]!;
-  const lockedDef = affixById(locked.affixId)!;
-  const rolled = rollAffixes(rng, Math.max(0, count - 1), item.ilvl, new Set([lockedDef.group]));
+  const excluded = new Set<string>();
+  for (const idx of uniqueLocks) {
+    const def = affixById(item.affixes[idx]!.affixId);
+    if (def) excluded.add(def.group);
+  }
+  const rolled = rollAffixes(rng, Math.max(0, count - uniqueLocks.length), item.ilvl, excluded);
   const affixes = [...rolled];
-  affixes.splice(Math.min(lockedIndex, affixes.length), 0, { ...locked });
+  for (const idx of uniqueLocks) {
+    affixes.splice(Math.min(idx, affixes.length), 0, { ...item.affixes[idx]! });
+  }
   return { ...item, affixes };
 }
 
@@ -538,27 +589,32 @@ function withReplacedItem(
  * Reroll a bag or equipped rare/legendary item's affixes for gold + Gloam Residue.
  * D-14: when `lockedIndex` is a valid affix index, that affix is kept untouched and the
  * locked reroll price applies; an invalid lock index fails with `lock` and no side effects.
+ * D-19: `lockedIndex` may be an array of 1–2 valid affix indexes (GLOAM_LOCK_MAX = 2).
  */
 export function gloamRerollItem(
   profile: ProfileState,
   hub: HubState,
   uid: string,
   characterSeed: number,
-  lockedIndex: number | null = null,
+  lockedIndex: number | null | readonly number[] = null,
 ): HubResult<{ profile: ProfileState; hub: HubState; item: ItemInstance; cost: GloamRerollCost }> {
   const located = locateOwnedItem(profile, uid);
   if (!located) return { ok: false, reason: 'notFound' };
   if (!isGloamRerollable(located.item)) return { ok: false, reason: 'rarity' };
-  if (lockedIndex !== null && !isGloamLockable(located.item, lockedIndex)) {
+  const locks = normalizeLockList(lockedIndex);
+  if (locks.length > GLOAM_LOCK_MAX || new Set(locks).size !== locks.length) {
     return { ok: false, reason: 'lock' };
   }
-  const cost = gloamRerollCost(located.item, lockedIndex !== null ? 1 : 0);
+  for (const idx of locks) {
+    if (!isGloamLockable(located.item, idx)) return { ok: false, reason: 'lock' };
+  }
+  const cost = gloamRerollCost(located.item, locks.length);
   if (!cost) return { ok: false, reason: 'rarity' };
   if (profile.gold < cost.gold) return { ok: false, reason: 'gold' };
   if (profile.materials.gloamResidue < cost.gloamResidue) return { ok: false, reason: 'material' };
 
   const rng = new Rng(gloamForgeSeed(characterSeed, hub.gloamForgeCount, hashSalt(`reroll:${uid}`)));
-  const rerolled = rerollItemAffixes(located.item, rng, lockedIndex);
+  const rerolled = rerollItemAffixes(located.item, rng, locks.length > 0 ? locks : null);
   const paid: ProfileState = {
     ...profile,
     gold: profile.gold - cost.gold,
@@ -567,6 +623,87 @@ export function gloamRerollItem(
   return {
     ok: true,
     item: rerolled,
+    cost,
+    profile: withReplacedItem(paid, uid, located.slot, rerolled),
+    hub: { ...hub, gloamForgeCount: hub.gloamForgeCount + 1 },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// D-19 — Orrin: Gloam Targeted Reroll (replace exactly one chosen affix)
+// ---------------------------------------------------------------------------
+
+export interface GloamTargetCost {
+  gold: number;
+  gloamResidue: number;
+}
+
+/** True when the affix at `affixIndex` can be rerolled on its own (rare / legendary, known affix). */
+export function isGloamTargetRerollable(item: ItemInstance, affixIndex: number): boolean {
+  if (!isGloamRerollable(item)) return false;
+  if (!Number.isInteger(affixIndex) || affixIndex < 0 || affixIndex >= item.affixes.length) return false;
+  return Boolean(affixById(item.affixes[affixIndex]!.affixId));
+}
+
+/** D-19: gold + Gloam Residue cost to reroll exactly one chosen affix, or null when not allowed. */
+export function gloamTargetRerollCost(item: ItemInstance, affixIndex: number): GloamTargetCost | null {
+  if (!isGloamTargetRerollable(item, affixIndex)) return null;
+  const key = item.rarity as 'rare' | 'legendary';
+  const baseGold = GLOAM_REROLL_GOLD_BASE[key] + GLOAM_REROLL_GOLD_PER_ILVL[key] * Math.max(1, item.ilvl);
+  return {
+    gold: Math.round(baseGold * GLOAM_TARGET_GOLD_MULT),
+    gloamResidue: GLOAM_REROLL_RESIDUE[key] + GLOAM_TARGET_RESIDUE_BONUS,
+  };
+}
+
+/**
+ * Pure single-affix reroll: replaces only the affix at `affixIndex` with a fresh legal roll that
+ * does not duplicate any group already present on the item. Count, order and identity fields stay.
+ */
+export function rerollSingleAffix(item: ItemInstance, rng: Rng, affixIndex: number): ItemInstance {
+  if (!isGloamTargetRerollable(item, affixIndex)) return item;
+  const excluded = new Set<string>();
+  item.affixes.forEach((roll, i) => {
+    if (i === affixIndex) return;
+    const def = affixById(roll.affixId);
+    if (def) excluded.add(def.group);
+  });
+  const rolled = rollAffixes(rng, 1, item.ilvl, excluded);
+  if (rolled.length === 0) return item;
+  const affixes = item.affixes.map((roll, i) => (i === affixIndex ? rolled[0]! : { ...roll }));
+  return { ...item, affixes };
+}
+
+/**
+ * D-19: reroll exactly one chosen affix on a bag/equipped rare or legendary item for gold + residue.
+ * The other affixes (id / tier / value / order), rarity, base, ilvl, upgradeLevel and legendary power stay.
+ */
+export function gloamRerollSingleItem(
+  profile: ProfileState,
+  hub: HubState,
+  uid: string,
+  affixIndex: number,
+  characterSeed: number,
+): HubResult<{ profile: ProfileState; hub: HubState; item: ItemInstance; affixIndex: number; cost: GloamTargetCost }> {
+  const located = locateOwnedItem(profile, uid);
+  if (!located) return { ok: false, reason: 'notFound' };
+  if (!isGloamRerollable(located.item)) return { ok: false, reason: 'rarity' };
+  const cost = gloamTargetRerollCost(located.item, affixIndex);
+  if (!cost) return { ok: false, reason: 'affix' };
+  if (profile.gold < cost.gold) return { ok: false, reason: 'gold' };
+  if (profile.materials.gloamResidue < cost.gloamResidue) return { ok: false, reason: 'material' };
+
+  const rng = new Rng(gloamForgeSeed(characterSeed, hub.gloamForgeCount, hashSalt(`target:${uid}:${affixIndex}`)));
+  const rerolled = rerollSingleAffix(located.item, rng, affixIndex);
+  const paid: ProfileState = {
+    ...profile,
+    gold: profile.gold - cost.gold,
+    materials: { ...profile.materials, gloamResidue: profile.materials.gloamResidue - cost.gloamResidue },
+  };
+  return {
+    ok: true,
+    item: rerolled,
+    affixIndex,
     cost,
     profile: withReplacedItem(paid, uid, located.slot, rerolled),
     hub: { ...hub, gloamForgeCount: hub.gloamForgeCount + 1 },

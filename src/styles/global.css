@@ -441,6 +441,74 @@ button:focus-visible,
   color: rgba(208, 168, 92, 0.45);
 }
 
+/* D-19 (F1): fallback shown only if the lazily imported Phaser runtime cannot start. */
+
+.boot-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  color: #f3e6cc;
+  background: #07080c;
+  font-family: Georgia, serif;
+  font-size: 16px;
+}
+
+/* D-19: proving-ground trial strip (below the top HUD row, only in the proving ground) */
+
+.hud__proving {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  max-width: 920px;
+  margin: 8px auto 0;
+}
+
+.proving-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 9px;
+  border: 1px solid rgba(156, 122, 60, 0.42);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(25, 27, 35, 0.88), rgba(11, 12, 17, 0.92));
+  color: #e6d8bd;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: auto;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.proving-chip--label {
+  border-color: rgba(255, 198, 107, 0.55);
+  color: #ffe3b3;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.proving-chip--hint {
+  color: #b7ab96;
+}
+
+.proving-chip--milestone {
+  border-color: rgba(134, 215, 210, 0.4);
+  color: #b8ece7;
+}
+
+.proving-chip__stacks {
+  color: #ffc66b;
+  font-weight: 700;
+}
+
 .hud__actions {
   justify-self: end;
   display: flex;
@@ -1432,6 +1500,8 @@ dialog.modal::backdrop {
   height: 18px;
   flex: none;
   object-fit: contain;
+  /* D-19 (E3): lift the pale-violet sound waves a touch so they stay readable on the dark button. */
+  filter: brightness(1.12) saturate(1.08);
 }
 
 .title-screen__hint {
@@ -2817,17 +2887,24 @@ dialog.inv-drawer::backdrop {
   display: flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
   font-size: 12px;
   font-weight: 600;
   color: #f0e5cf;
-  white-space: nowrap;
+}
+
+/* D-19 (E3): the name itself shrinks with an ellipsis instead of hard-clipping mid-glyph. */
+.equip-slot__name-text {
+  min-width: 0;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .equip-slot__mark {
   width: 10px;
   height: 10px;
+  flex: 0 0 auto;
 }
 
 .equip-slot__meta {
@@ -2999,6 +3076,35 @@ dialog.inv-drawer::backdrop {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   word-break: break-word;
+}
+
+/* D-19 (E3): 2×2 items show a much larger icon (the 34 px glyph looked lost in a 90 px cell). */
+.inv-item--big .inv-item__top {
+  position: relative;
+  align-items: center;
+  justify-content: center;
+}
+
+.inv-item--big .inv-item__art--lg .item-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px rgba(208, 168, 92, 0.28);
+}
+
+.inv-item--big .inv-item__mark {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 11px;
+  height: 11px;
+  margin-top: 0;
+}
+
+.inv-item--big .inv-item__name {
+  text-align: center;
+  font-size: 10.5px;
+  line-height: 1.2;
 }
 
 /* Rarity borders & tints (always paired with RarityMark shapes + text labels) */
@@ -3328,17 +3434,66 @@ dialog.inv-drawer::backdrop {
 }
 
 @media (max-height: 780px) {
+  .equip-grid {
+    gap: 4px;
+  }
+
   .equip-slot {
-    min-height: 40px;
-    padding: 4px 6px;
+    min-height: 36px;
+    padding: 3px 6px;
+    row-gap: 0;
+  }
+
+  .equip-slot__label {
+    font-size: 9px;
+  }
+
+  .equip-slot__icon .item-icon {
+    width: 24px;
+    height: 24px;
   }
 
   .equip-slot__meta {
     display: none;
   }
 
+  /* D-19 (E3): compact the summary block so the bottom stat row is fully visible without scrolling. */
+  .inv__stats-title {
+    margin-top: 8px;
+    margin-bottom: 4px;
+  }
+
+  .inv-stats {
+    gap: 4px;
+  }
+
+  .inv-stats div {
+    padding: 3px 2px;
+  }
+
+  .inv-stats dt {
+    font-size: 9px;
+  }
+
+  .inv-stats dd {
+    font-size: 12.5px;
+  }
+
+  .inv__body {
+    padding-bottom: 12px;
+  }
+
   .inv__detail {
     max-height: 200px;
+  }
+}
+
+/* D-19 (E3 QA): on short viewports the wrapped detail column sits below the fold with only its
+   top edge visible, which made the empty-state placeholder look like a half-clipped line.
+   Hide the empty placeholder panel there; it reappears as soon as an item is selected. */
+@media (max-width: 1180px) and (max-height: 780px) {
+  .inv__detail:has(> .inv__empty-detail) {
+    display: none;
   }
 }
 
@@ -5246,10 +5401,65 @@ button.gloam-ascend__item.is-active {
   font-size: 12px;
 }
 
+/* D-19: multi-lock checkboxes (up to 2) + targeted single-affix reroll */
+
+.gloam-lock__option.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gloam-lock__option--multi .gloam-lock__dot {
+  position: relative;
+  border-radius: 3px;
+}
+
+.gloam-lock__option--multi.is-selected .gloam-lock__dot {
+  border-color: #d9ccff;
+  background: linear-gradient(180deg, #d9ccff, #9a82e8);
+  box-shadow: 0 0 8px rgba(185, 164, 255, 0.55);
+}
+
+.gloam-lock__option--multi.is-selected .gloam-lock__dot::after {
+  content: '';
+  position: absolute;
+  left: 3.5px;
+  top: 0.5px;
+  width: 4px;
+  height: 8px;
+  border: solid #1b1430;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.gloam-lock__clear {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.gloam-row__actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.modal--confirm.modal--gloam-target {
+  width: min(560px, 94vw);
+}
+
+.gloam-target__rows {
+  margin: 12px 0 0;
+}
+
 @media (forced-colors: active) {
   .gloam-lock__option,
   .gloam-lock__dot {
     border: 1px solid ButtonText;
+  }
+
+  .gloam-lock__option--multi.is-selected .gloam-lock__dot::after {
+    border-color: Highlight;
   }
 }
 

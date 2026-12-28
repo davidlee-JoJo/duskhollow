@@ -6,6 +6,7 @@ import {
   CODEX_STORY,
   GLOAM_EXCHANGES,
   GLOAM_LOCK_GOLD_MULT,
+  GLOAM_LOCK_MAX,
   GLOAM_LOCK_RESIDUE_BONUS,
   REFINE_MAX_LEVEL,
   RESPEC_GOLD_STEP,
@@ -34,6 +35,7 @@ import {
   gloamAscendAction,
   gloamExchangeAction,
   gloamRerollAction,
+  gloamTargetRerollAction,
   refineItemAction,
   reoathAction,
   respecAtElowenAction,
@@ -55,10 +57,12 @@ import {
   freeRespecsLeft,
   gloamAscendCost,
   gloamRerollCost,
+  gloamTargetRerollCost,
   hasRespecTarget,
   isGloamAscendable,
   isGloamLockable,
   isGloamRerollable,
+  isGloamTargetRerollable,
   nextBounty,
   ownedLegendaryIds,
   refineCost,
@@ -120,6 +124,8 @@ function failMessage(t: TranslateFn, reason?: HubFailReason): string {
       return t('hub.orrin.gloamAscendMax');
     case 'lock':
       return t('hub.orrin.gloamLockInvalid');
+    case 'affix':
+      return t('hub.orrin.gloamAffixInvalid');
     default:
       return t('hub.orrin.unknownOffer');
   }
@@ -478,11 +484,14 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
   const hub = useUi((s) => s.hub);
   const chapter = useUi((s) => s.chapter);
   const createdAt = useUi((s) => s.character.createdAt);
+  const locale = useUi((s) => s.settings.locale);
   const [tab, setTab] = useState<OrrinTab>('buy');
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
   const [rerollTarget, setRerollTarget] = useState<ItemInstance | null>(null);
-  // D-14: optional single affix lock chosen in the reroll confirmation dialog.
-  const [lockIndex, setLockIndex] = useState<number | null>(null);
+  // D-14 / D-19: optional affix locks (up to GLOAM_LOCK_MAX = 2) chosen in the reroll dialog.
+  const [lockIndexes, setLockIndexes] = useState<number[]>([]);
+  // D-19: targeted single-affix reroll dialog.
+  const [targetReroll, setTargetReroll] = useState<ItemInstance | null>(null);
   const [ascendUid, setAscendUid] = useState<string | null>(null);
   const panelId = 'hub-orrin-panel';
   const riftUnlocked = isRiftUnlocked(chapter);
@@ -552,12 +561,17 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
   };
 
   const rerollTargets = owned.filter(({ item }) => isGloamRerollable(item));
-  const rerollLockedAffix =
-    rerollTarget && lockIndex !== null && isGloamLockable(rerollTarget, lockIndex)
-      ? rerollTarget.affixes[lockIndex]!
-      : null;
-  const rerollLockedDef = rerollLockedAffix ? affixById(rerollLockedAffix.affixId) : undefined;
-  const rerollCost = rerollTarget ? gloamRerollCost(rerollTarget, rerollLockedAffix ? 1 : 0) : null;
+  const lockSeparator = locale === 'en' ? ', ' : '、';
+  const rerollLockedIndexes = rerollTarget
+    ? lockIndexes.filter((index) => isGloamLockable(rerollTarget, index))
+    : [];
+  const rerollLockedDefs = rerollTarget
+    ? rerollLockedIndexes
+        .map((index) => affixById(rerollTarget.affixes[index]!.affixId))
+        .filter((def): def is NonNullable<typeof def> => Boolean(def))
+    : [];
+  const rerollLockedText = rerollLockedDefs.map((def) => t(def.nameKey)).join(lockSeparator);
+  const rerollCost = rerollTarget ? gloamRerollCost(rerollTarget, rerollLockedIndexes.length) : null;
   const rerollLockReason =
     rerollTarget && rerollCost
       ? profile.gold < rerollCost.gold
@@ -582,16 +596,34 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
   const handleRerollConfirm = () => {
     if (!rerollTarget) return;
     const target = rerollTarget;
-    const locked = lockIndex !== null && isGloamLockable(target, lockIndex) ? lockIndex : null;
-    const lockedDef = locked !== null ? affixById(target.affixes[locked]!.affixId) : undefined;
-    const res = gloamRerollAction(target.uid, locked);
+    const locks = rerollLockedIndexes;
+    const lockedText = rerollLockedText;
+    const res = gloamRerollAction(target.uid, locks.length > 0 ? locks : null);
     setRerollTarget(null);
-    setLockIndex(null);
+    setLockIndexes([]);
     if (res.ok) {
       setAnnounce(
-        lockedDef
-          ? t('hub.orrin.gloamRerolledLocked', { name: itemName(t, res.item ?? target), affix: t(lockedDef.nameKey) })
+        lockedText
+          ? t('hub.orrin.gloamRerolledLocked', { name: itemName(t, res.item ?? target), affix: lockedText })
           : t('hub.orrin.gloamRerolled', { name: itemName(t, res.item ?? target) }),
+      );
+      sfx.play('forge');
+    } else {
+      setAnnounce(gloamFailMessage(t, res.reason));
+      sfx.play('deny');
+    }
+  };
+
+  const handleTargetReroll = (item: ItemInstance, affixIndex: number) => {
+    const def = affixById(item.affixes[affixIndex]?.affixId ?? '');
+    const res = gloamTargetRerollAction(item.uid, affixIndex);
+    setTargetReroll(null);
+    if (res.ok) {
+      setAnnounce(
+        t('hub.orrin.gloamTargeted', {
+          name: itemName(t, res.item ?? item),
+          affix: def ? t(def.nameKey) : '',
+        }),
       );
       sfx.play('forge');
     } else {
@@ -772,19 +804,31 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
                           item={item}
                           meta={`${equipped ? t('hub.orrin.equipped') : t('hub.orrin.inBag')} · ${rarityLabel(t, item.rarity)} · ${t('inv.itemLevel', { n: item.ilvl })} · ${t('hub.orrin.gloamRerollCost', { gold: cost.gold, residue: cost.gloamResidue })}`}
                         />
-                        <button
-                          type="button"
-                          className="btn btn--small"
-                          disabled={reason !== null}
-                          title={reason ?? undefined}
-                          onClick={() => {
-                            sfx.play('uiClick');
-                            setLockIndex(null);
-                            setRerollTarget(item);
-                          }}
-                        >
-                          {t('hub.orrin.gloamRerollBtn')}
-                        </button>
+                        <div className="gloam-row__actions">
+                          <button
+                            type="button"
+                            className="btn btn--small"
+                            disabled={reason !== null}
+                            title={reason ?? undefined}
+                            onClick={() => {
+                              sfx.play('uiClick');
+                              setLockIndexes([]);
+                              setRerollTarget(item);
+                            }}
+                          >
+                            {t('hub.orrin.gloamRerollBtn')}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--small"
+                            onClick={() => {
+                              sfx.play('uiClick');
+                              setTargetReroll(item);
+                            }}
+                          >
+                            {t('hub.orrin.gloamTargetBtn')}
+                          </button>
+                        </div>
                       </li>
                     );
                   })}
@@ -967,7 +1011,7 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
         onClose={() => {
           sfx.play('uiClose');
           setRerollTarget(null);
-          setLockIndex(null);
+          setLockIndexes([]);
         }}
         className="modal--confirm modal--gloam-reroll"
       >
@@ -977,11 +1021,11 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
               {t('hub.orrin.gloamRerollConfirmTitle', { name: itemName(t, rerollTarget) })}
             </h3>
             <p className="confirm__body">
-              {rerollLockedDef
+              {rerollLockedDefs.length > 0
                 ? t('hub.orrin.gloamRerollConfirmBodyLocked', {
                     gold: rerollCost.gold,
                     residue: rerollCost.gloamResidue,
-                    affix: t(rerollLockedDef.nameKey),
+                    affix: rerollLockedText,
                   })
                 : t('hub.orrin.gloamRerollConfirmBody', {
                     gold: rerollCost.gold,
@@ -997,32 +1041,30 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
                 })}
               </p>
               <div className="gloam-lock__list">
-                <label className={`gloam-lock__option${rerollLockedAffix === null ? ' is-selected' : ''}`}>
-                  <input
-                    className="visually-hidden"
-                    type="radio"
-                    name="gloam-lock-affix"
-                    checked={rerollLockedAffix === null}
-                    onChange={() => setLockIndex(null)}
-                  />
-                  <span className="gloam-lock__dot" aria-hidden="true" />
-                  <span className="gloam-lock__option-main">{t('hub.orrin.gloamLockNone')}</span>
-                </label>
                 {rerollTarget.affixes.map((roll, index) => {
                   const def = affixById(roll.affixId);
                   if (!def) return null;
-                  const selected = rerollLockedAffix !== null && lockIndex === index;
+                  const selected = rerollLockedIndexes.includes(index);
+                  const atMax = !selected && rerollLockedIndexes.length >= GLOAM_LOCK_MAX;
                   return (
                     <label
                       key={`${roll.affixId}-${index}`}
-                      className={`gloam-lock__option${selected ? ' is-selected' : ''}`}
+                      className={`gloam-lock__option gloam-lock__option--multi${selected ? ' is-selected' : ''}${atMax ? ' is-disabled' : ''}`}
                     >
                       <input
                         className="visually-hidden"
-                        type="radio"
-                        name="gloam-lock-affix"
+                        type="checkbox"
                         checked={selected}
-                        onChange={() => setLockIndex(index)}
+                        disabled={atMax}
+                        onChange={() => {
+                          sfx.play('uiClick');
+                          setLockIndexes((prev) => {
+                            const valid = prev.filter((i) => isGloamLockable(rerollTarget, i));
+                            if (valid.includes(index)) return valid.filter((i) => i !== index);
+                            if (valid.length >= GLOAM_LOCK_MAX) return valid;
+                            return [...valid, index];
+                          });
+                        }}
                       />
                       <span className="gloam-lock__dot" aria-hidden="true" />
                       <span className="gloam-lock__option-main">
@@ -1039,6 +1081,18 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
                   );
                 })}
               </div>
+              {rerollLockedIndexes.length > 0 ? (
+                <button
+                  type="button"
+                  className="btn btn--small gloam-lock__clear"
+                  onClick={() => {
+                    sfx.play('uiClick');
+                    setLockIndexes([]);
+                  }}
+                >
+                  {t('hub.orrin.gloamLockNone')}
+                </button>
+              ) : null}
             </fieldset>
             {rerollLockReason ? <p className="gloam-lock__warn">{rerollLockReason}</p> : null}
             <div className="confirm__actions">
@@ -1049,7 +1103,7 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
                 onClick={() => {
                   sfx.play('uiClose');
                   setRerollTarget(null);
-                  setLockIndex(null);
+                  setLockIndexes([]);
                 }}
               >
                 {t('hub.orrin.gloamRerollCancel')}
@@ -1062,6 +1116,82 @@ function OrrinService({ t, setAnnounce }: ServiceProps) {
                 onClick={handleRerollConfirm}
               >
                 {t('hub.orrin.gloamRerollConfirm')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={targetReroll !== null}
+        labelledBy="gloam-target-title"
+        dismissible
+        onClose={() => {
+          sfx.play('uiClose');
+          setTargetReroll(null);
+        }}
+        className="modal--confirm modal--gloam-target"
+      >
+        {targetReroll ? (
+          <div className="confirm">
+            <h3 id="gloam-target-title" className="modal__title">
+              {t('hub.orrin.gloamTargetTitle', { name: itemName(t, targetReroll) })}
+            </h3>
+            <p className="confirm__body">{t('hub.orrin.gloamTargetHint')}</p>
+            <ul className="gloam-ascend__affixes gloam-target__rows">
+              {targetReroll.affixes.map((roll, index) => {
+                const def = affixById(roll.affixId);
+                if (!def) return null;
+                const cost = isGloamTargetRerollable(targetReroll, index)
+                  ? gloamTargetRerollCost(targetReroll, index)
+                  : null;
+                const reason =
+                  cost && profile.gold < cost.gold
+                    ? t('hub.orrin.needGold')
+                    : cost && profile.materials.gloamResidue < cost.gloamResidue
+                      ? t('hub.orrin.needGloamResidue')
+                      : null;
+                return (
+                  <li key={`${roll.affixId}-${index}`} className="gloam-ascend__row">
+                    <span className="gloam-ascend__row-main">
+                      <span className="gloam-ascend__row-name">
+                        {t(def.nameKey)}{' '}
+                        <span className="gloam-ascend__value">
+                          {`${formatStatValue(def.stat, roll.value)} ${t(statLabelKey(def.stat))}`}
+                        </span>
+                      </span>
+                      <span className="gloam-ascend__row-meta">
+                        {t('inv.affixTier', { tier: roll.tier + 1 })}
+                        {cost
+                          ? ` · ${t('hub.orrin.gloamTargetCost', { gold: cost.gold, residue: cost.gloamResidue })}`
+                          : ''}
+                        {reason ? ` · ${reason}` : ''}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn--small"
+                      disabled={!cost || reason !== null}
+                      title={reason ?? undefined}
+                      onClick={() => handleTargetReroll(targetReroll, index)}
+                    >
+                      {t('hub.orrin.gloamTargetRowBtn')}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="confirm__actions">
+              <button
+                type="button"
+                className="btn"
+                data-autofocus
+                onClick={() => {
+                  sfx.play('uiClose');
+                  setTargetReroll(null);
+                }}
+              >
+                {t('hub.orrin.gloamTargetCancel')}
               </button>
             </div>
           </div>

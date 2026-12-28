@@ -20,7 +20,7 @@ import {
   type Rarity,
 } from '../../content/items';
 import type { GearStats } from '../../content/build';
-import { REFINE_ARMOR_PER_LEVEL, REFINE_DAMAGE_PER_LEVEL } from '../../content/hub';
+import { REFINE_ARMOR_PER_LEVEL, REFINE_DAMAGE_PER_LEVEL, REFINE_MAX_LEVEL } from '../../content/hub';
 import type { Rng } from './math';
 
 // ---------------------------------------------------------------------------
@@ -58,7 +58,7 @@ export const ItemInstanceSchema = z.object({
   ),
   legendaryId: z.string().optional(),
   rareTitleId: z.string().optional(),
-  upgradeLevel: z.number().int().min(0).max(5),
+  upgradeLevel: z.number().int().min(0).max(REFINE_MAX_LEVEL),
 });
 
 /** Repair/validate a persisted item; returns null when invalid. */

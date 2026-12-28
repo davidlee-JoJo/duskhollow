@@ -62,11 +62,11 @@ describe('D-6 — SFX names, file mapping and delivered files', () => {
       expect(existsPublic(file), `public ${file}`).toBe(true);
       expect(existsIncoming(file), `incoming ${file}`).toBe(true);
     }
-    // D-15: 65 delivered media files + music_rift.ogg + two TTS prologue clips = 68 files in public/assets/audio.
+    // D-19: 65 delivered media files + music_rift.ogg + six Chapter 2–4 themes + two TTS prologue clips = 74 files.
     const out = [...publicAudioFiles];
-    expect(out).toHaveLength(68);
+    expect(out).toHaveLength(74);
     expect(out.filter((f) => /^sfx_.*\.wav$/.test(f))).toHaveLength(55);
-    expect(out.filter((f) => /^music_.*\.ogg$/.test(f))).toHaveLength(8);
+    expect(out.filter((f) => /^music_.*\.ogg$/.test(f))).toHaveLength(14);
     expect(out.filter((f) => /^amb_.*\.ogg$/.test(f))).toHaveLength(3);
     expect(out.filter((f) => /^vo_.*\.mp3$/.test(f))).toHaveLength(2);
     // Vendor README / MANIFEST stay in art/incoming/audio only.
@@ -94,8 +94,8 @@ describe('D-6 — SFX names, file mapping and delivered files', () => {
 });
 
 describe('D-6 — music / ambience routing', () => {
-  it('has specs for all 8 music tracks and 3 ambient loops, each backed by an OGG', () => {
-    expect(MUSIC_TRACKS).toHaveLength(8);
+  it('has specs for all 14 music tracks and 3 ambient loops, each backed by an OGG', () => {
+    expect(MUSIC_TRACKS).toHaveLength(14);
     expect(AMBIENT_TRACKS).toHaveLength(3);
     for (const id of MUSIC_TRACKS) {
       const spec = MUSIC_SPECS[id];
@@ -135,7 +135,7 @@ describe('D-6 — music / ambience routing', () => {
     expect(musicSceneFor({ phase: 'playing', zoneId: 'ch1-boss', bossPhase: 2, victoryOpen: false })).toBe('ch1-boss');
     expect(musicSceneFor({ phase: 'playing', zoneId: 'ch1-boss', bossPhase: 3, victoryOpen: false })).toBe('ch1-boss-p3');
     expect(musicSceneFor({ phase: 'playing', zoneId: 'ch1-boss', bossPhase: null, victoryOpen: true })).toBe('victory');
-    // D-7: Chapter 2 routes to its own scenes (reusing the delivered Chapter 1 tracks until new music arrives).
+    // D-7 / D-19: Chapter 2 routes to its own scenes (now with dedicated tidal explore/boss themes).
     expect(musicSceneFor({ phase: 'playing', zoneId: 'ch2-a', bossPhase: null, victoryOpen: false })).toBe('ch2-a');
     expect(musicSceneFor({ phase: 'playing', zoneId: 'ch2-b', bossPhase: null, victoryOpen: false })).toBe('ch2-b');
     expect(musicSceneFor({ phase: 'playing', zoneId: 'ch2-boss', bossPhase: 1, victoryOpen: false })).toBe('ch2-boss');
@@ -174,27 +174,28 @@ describe('D-6 — music / ambience routing', () => {
     expect(MUSIC_SCENES['ch1-b'].ambient).toBe('amb_ch1_chapel');
     expect(MUSIC_SCENES.hub.ambient).toBe('amb_hub_embers');
     expect(MUSIC_SCENES['ch1-boss'].ambient).toBeNull();
-    expect(MUSIC_SCENES['ch2-a'].music).toBe('music_ch1_explore');
+    // D-19: Chapters 2–4 now route to their own generated explore/boss tracks.
+    expect(MUSIC_SCENES['ch2-a'].music).toBe('music_ch2_explore');
     expect(MUSIC_SCENES['ch2-a'].ambient).toBe('amb_ch1_wind');
-    expect(MUSIC_SCENES['ch2-b'].music).toBe('music_ch1_chapel');
+    expect(MUSIC_SCENES['ch2-b'].music).toBe('music_ch2_explore');
     expect(MUSIC_SCENES['ch2-b'].ambient).toBe('amb_ch1_chapel');
-    expect(MUSIC_SCENES['ch2-boss'].music).toBe('music_boss_bellwarden');
+    expect(MUSIC_SCENES['ch2-boss'].music).toBe('music_ch2_boss');
     expect(MUSIC_SCENES['ch2-boss'].ambient).toBeNull();
-    expect(MUSIC_SCENES['ch2-boss-p3'].music).toBe('music_ch1_boss_p3');
-    expect(MUSIC_SCENES['ch3-a'].music).toBe('music_ch1_explore');
+    expect(MUSIC_SCENES['ch2-boss-p3'].music).toBe('music_ch2_boss');
+    expect(MUSIC_SCENES['ch3-a'].music).toBe('music_ch3_explore');
     expect(MUSIC_SCENES['ch3-a'].ambient).toBe('amb_ch1_wind');
-    expect(MUSIC_SCENES['ch3-b'].music).toBe('music_ch1_chapel');
+    expect(MUSIC_SCENES['ch3-b'].music).toBe('music_ch3_explore');
     expect(MUSIC_SCENES['ch3-b'].ambient).toBe('amb_ch1_chapel');
-    expect(MUSIC_SCENES['ch3-boss'].music).toBe('music_boss_bellwarden');
+    expect(MUSIC_SCENES['ch3-boss'].music).toBe('music_ch3_boss');
     expect(MUSIC_SCENES['ch3-boss'].ambient).toBeNull();
-    expect(MUSIC_SCENES['ch3-boss-p3'].music).toBe('music_ch1_boss_p3');
-    expect(MUSIC_SCENES['ch4-a'].music).toBe('music_ch1_explore');
+    expect(MUSIC_SCENES['ch3-boss-p3'].music).toBe('music_ch3_boss');
+    expect(MUSIC_SCENES['ch4-a'].music).toBe('music_ch4_explore');
     expect(MUSIC_SCENES['ch4-a'].ambient).toBe('amb_ch1_wind');
-    expect(MUSIC_SCENES['ch4-b'].music).toBe('music_ch1_chapel');
+    expect(MUSIC_SCENES['ch4-b'].music).toBe('music_ch4_explore');
     expect(MUSIC_SCENES['ch4-b'].ambient).toBe('amb_ch1_chapel');
-    expect(MUSIC_SCENES['ch4-boss'].music).toBe('music_boss_bellwarden');
+    expect(MUSIC_SCENES['ch4-boss'].music).toBe('music_ch4_boss');
     expect(MUSIC_SCENES['ch4-boss'].ambient).toBeNull();
-    expect(MUSIC_SCENES['ch4-boss-p3'].music).toBe('music_ch1_boss_p3');
+    expect(MUSIC_SCENES['ch4-boss-p3'].music).toBe('music_ch4_boss');
     expect(MUSIC_SCENES.rift.music).toBe('music_rift');
     expect(MUSIC_SCENES.rift.ambient).toBe('amb_ch1_wind');
   });
@@ -210,8 +211,16 @@ describe('D-15 — generated rift theme and TTS prologue voice-over', () => {
     expect(spec.generated).toBe(true);
     expect(MUSIC_TRACKS).toContain('music_rift');
     expect(existsPublic('music_rift.ogg')).toBe(true);
-    // Delivered music keeps its delivered-pack provenance; only music_rift is generated.
-    expect(MUSIC_TRACKS.filter((id) => MUSIC_SPECS[id].generated)).toEqual(['music_rift']);
+    // D-19: the in-house ACE-Step tracks (rift + Chapter 2–4 explore/boss) are flagged generated; delivered tracks are not.
+    expect(MUSIC_TRACKS.filter((id) => MUSIC_SPECS[id].generated)).toEqual([
+      'music_rift',
+      'music_ch2_explore',
+      'music_ch2_boss',
+      'music_ch3_explore',
+      'music_ch3_boss',
+      'music_ch4_explore',
+      'music_ch4_boss',
+    ]);
     expect(musicSceneFor({ phase: 'playing', zoneId: 'rift', bossPhase: null, victoryOpen: false })).toBe('rift');
     expect(musicSceneFor({ phase: 'playing', zoneId: 'rift', bossPhase: 3, victoryOpen: false })).toBe('ch1-boss-p3');
   });
@@ -232,6 +241,54 @@ describe('D-15 — generated rift theme and TTS prologue voice-over', () => {
     expect(states).toEqual([false]);
     expect(voiceOver.isPlaying()).toBe(false);
     expect(() => voiceOver.stop()).not.toThrow();
+  });
+});
+
+describe('D-19 — Chapter 2–4 dedicated generated music', () => {
+  it('ships six looped generated tracks and routes every Chapter 2–4 scene to them', () => {
+    const tracks = [
+      'music_ch2_explore',
+      'music_ch2_boss',
+      'music_ch3_explore',
+      'music_ch3_boss',
+      'music_ch4_explore',
+      'music_ch4_boss',
+    ] as const;
+    for (const id of tracks) {
+      expect(MUSIC_TRACKS).toContain(id);
+      const spec = MUSIC_SPECS[id];
+      expect(spec).toBeDefined();
+      expect(spec.file).toBe(`${id}.ogg`);
+      expect(spec.loop).toBe(true);
+      expect(spec.seamFade).toBe(false);
+      expect(spec.generated).toBe(true);
+      expect(existsPublic(`${id}.ogg`), `public ${id}.ogg`).toBe(true);
+      // Generated music has no delivered source under art/incoming/audio; raw files live under art/incoming/generated.
+      expect(existsIncoming(`${id}.ogg`)).toBe(false);
+    }
+    const routes: Array<[string, 1 | 2 | 3 | null, string]> = [
+      ['ch2-a', null, 'ch2-a'],
+      ['ch2-b', null, 'ch2-b'],
+      ['ch2-boss', 1, 'ch2-boss'],
+      ['ch2-boss', 3, 'ch2-boss-p3'],
+      ['ch3-a', null, 'ch3-a'],
+      ['ch3-b', null, 'ch3-b'],
+      ['ch3-boss', 2, 'ch3-boss'],
+      ['ch3-boss', 3, 'ch3-boss-p3'],
+      ['ch4-a', null, 'ch4-a'],
+      ['ch4-b', null, 'ch4-b'],
+      ['ch4-boss', 1, 'ch4-boss'],
+      ['ch4-boss', 3, 'ch4-boss-p3'],
+    ];
+    for (const [zoneId, bossPhase, scene] of routes) {
+      expect(musicSceneFor({ phase: 'playing', zoneId, bossPhase, victoryOpen: false }), zoneId).toBe(scene);
+    }
+    expect(MUSIC_SCENES['ch2-a'].music).toBe('music_ch2_explore');
+    expect(MUSIC_SCENES['ch2-boss'].music).toBe('music_ch2_boss');
+    expect(MUSIC_SCENES['ch3-a'].music).toBe('music_ch3_explore');
+    expect(MUSIC_SCENES['ch3-boss-p3'].music).toBe('music_ch3_boss');
+    expect(MUSIC_SCENES['ch4-a'].music).toBe('music_ch4_explore');
+    expect(MUSIC_SCENES['ch4-boss-p3'].music).toBe('music_ch4_boss');
   });
 });
 

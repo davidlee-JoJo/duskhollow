@@ -28,7 +28,7 @@ export const HUB_NPCS: readonly HubNpcDef[] = [
     roleKey: 'hub.npc.mara.role',
     greetingKey: 'hub.npc.mara.greeting',
     x: 19,
-    y: 44,
+    y: 45,
     accent: '#ffc66b',
   },
   {
@@ -36,8 +36,8 @@ export const HUB_NPCS: readonly HubNpcDef[] = [
     nameKey: 'hub.npc.orrin.name',
     roleKey: 'hub.npc.orrin.role',
     greetingKey: 'hub.npc.orrin.greeting',
-    x: 76,
-    y: 52,
+    x: 71,
+    y: 58,
     accent: '#ff9a4a',
   },
   {
@@ -45,8 +45,8 @@ export const HUB_NPCS: readonly HubNpcDef[] = [
     nameKey: 'hub.npc.oldPell.name',
     roleKey: 'hub.npc.oldPell.role',
     greetingKey: 'hub.npc.oldPell.greeting',
-    x: 64,
-    y: 78,
+    x: 56,
+    y: 70,
     accent: '#86d7d2',
   },
   {
@@ -54,8 +54,8 @@ export const HUB_NPCS: readonly HubNpcDef[] = [
     nameKey: 'hub.npc.elowen.name',
     roleKey: 'hub.npc.elowen.role',
     greetingKey: 'hub.npc.elowen.greeting',
-    x: 37,
-    y: 64,
+    x: 28,
+    y: 67,
     accent: '#d0a85c',
   },
 ];
@@ -77,6 +77,84 @@ z.array(hubNpcSchema)
 export function hubNpcById(id: HubNpcId): HubNpcDef {
   return HUB_NPCS.find((n) => n.id === id) as HubNpcDef;
 }
+
+// ---------------------------------------------------------------------------
+// D-19 — chapter-specific hub plates + copy (Cinderhold → Saltmere → Embergate → Last Bastion)
+// The four plates (map-ch{1..4}-hub.jpg) all exist in public/assets/art/maps; the active one
+// follows the campaign (see sim/hub.ts::activeHubPlateId).
+// ---------------------------------------------------------------------------
+
+export type HubPlateId = 'ch1' | 'ch2' | 'ch3' | 'ch4';
+
+export interface HubPlateDef {
+  id: HubPlateId;
+  /** Plate id passed to mapArtUrl() → art/maps/map-<mapId>.jpg */
+  mapId: string;
+  eyebrowKey: LocaleKey;
+  titleKey: LocaleKey;
+  subtitleKey: LocaleKey;
+  /** Standee anchor positions on the 16:9 plate, in percent (button anchor = bottom-centre). */
+  npcPos: Record<HubNpcId, { x: number; y: number }>;
+}
+
+export const HUB_PLATES: Record<HubPlateId, HubPlateDef> = {
+  // D-19 positions were chosen against each 1920×1080 plate (visual-qa overlay check) so the four
+  // standees stand on open ground, away from the title block and the brightest landmarks.
+  ch1: {
+    id: 'ch1',
+    mapId: 'ch1-hub',
+    eyebrowKey: 'hub.plate.ch1.eyebrow',
+    titleKey: 'hub.plate.ch1.title',
+    subtitleKey: 'hub.plate.ch1.subtitle',
+    npcPos: {
+      mara: { x: 19, y: 45 },
+      orrin: { x: 71, y: 58 },
+      oldPell: { x: 56, y: 70 },
+      elowen: { x: 28, y: 67 },
+    },
+  },
+  ch2: {
+    id: 'ch2',
+    mapId: 'ch2-hub',
+    eyebrowKey: 'hub.plate.ch2.eyebrow',
+    titleKey: 'hub.plate.ch2.title',
+    subtitleKey: 'hub.plate.ch2.subtitle',
+    npcPos: {
+      mara: { x: 29, y: 42 },
+      orrin: { x: 67, y: 48 },
+      oldPell: { x: 55, y: 64 },
+      elowen: { x: 40, y: 62 },
+    },
+  },
+  ch3: {
+    id: 'ch3',
+    mapId: 'ch3-hub',
+    eyebrowKey: 'hub.plate.ch3.eyebrow',
+    titleKey: 'hub.plate.ch3.title',
+    subtitleKey: 'hub.plate.ch3.subtitle',
+    npcPos: {
+      mara: { x: 28, y: 43 },
+      orrin: { x: 71, y: 44 },
+      oldPell: { x: 44, y: 70 },
+      elowen: { x: 60, y: 60 },
+    },
+  },
+  ch4: {
+    id: 'ch4',
+    mapId: 'ch4-hub',
+    eyebrowKey: 'hub.plate.ch4.eyebrow',
+    titleKey: 'hub.plate.ch4.title',
+    subtitleKey: 'hub.plate.ch4.subtitle',
+    npcPos: {
+      mara: { x: 24, y: 53 },
+      orrin: { x: 67, y: 45 },
+      oldPell: { x: 45, y: 72 },
+      elowen: { x: 41, y: 47 },
+    },
+  },
+};
+
+export const HUB_PLATE_IDS: readonly HubPlateId[] = ['ch1', 'ch2', 'ch3', 'ch4'];
 
 // ---------------------------------------------------------------------------
 // Mara's bounties (repeatable hub commissions: accept → progress → report)
@@ -184,12 +262,16 @@ z.array(
 /** Flat gold price to roll a fresh shelf. */
 export const SHOP_RESTOCK_COST = 25;
 
-/** Orrin's refine (淬煉): +1 .. +5, never fails, never downgrades. */
-export const REFINE_MAX_LEVEL = 5;
+/** Orrin's refine (淬煉): +1 .. +10, never fails, never downgrades. D-19: extended from +5 to +10. */
+export const REFINE_MAX_LEVEL = 10;
 /** Extra points added to each base damage% implicit per refine level (weapons / sceptres). */
 export const REFINE_DAMAGE_PER_LEVEL = 1.5;
 /** Extra flat armor added per refine level (armour, shields, jewellery). */
 export const REFINE_ARMOR_PER_LEVEL = 2;
+/** D-19: steps from +6 onward are "high tier" — each step adds these extras to the +1 cost. */
+export const REFINE_HIGH_TIER_START = 6;
+export const REFINE_HIGH_GOLD_STEP = 0.25;
+export const REFINE_HIGH_DUST_STEP = 2;
 
 // ---------------------------------------------------------------------------
 // D-11 — Orrin's Gloam Forge: endgame sink for Gloam Residue (from the Gloam Rifts)
@@ -204,13 +286,20 @@ export const GLOAM_REROLL_GOLD_BASE: Record<'rare' | 'legendary', number> = { ra
 /** Extra gold per item level for a reroll. */
 export const GLOAM_REROLL_GOLD_PER_ILVL: Record<'rare' | 'legendary', number> = { rare: 8, legendary: 10 };
 
-// D-14 — Gloam Locked Reroll: keep one chosen affix untouched while rerolling the rest.
+// D-14 — Gloam Locked Reroll: keep chosen affix(es) untouched while rerolling the rest.
+// D-19: up to two affixes can be locked; each lock adds +0.5 gold multiplier (×1.5 / ×2.0) and +3 residue.
 /** Maximum number of affixes that can be locked during a single reroll. */
-export const GLOAM_LOCK_MAX = 1;
-/** Gold multiplier applied to the base reroll cost when an affix is locked. */
+export const GLOAM_LOCK_MAX = 2;
+/** Gold multiplier added per locked affix on top of the base reroll cost (1 lock = ×1.5, 2 locks = ×2.0). */
 export const GLOAM_LOCK_GOLD_MULT = 1.5;
-/** Extra Gloam Residue added to the base reroll cost when an affix is locked. */
+/** Extra Gloam Residue added to the base reroll cost per locked affix. */
 export const GLOAM_LOCK_RESIDUE_BONUS = 3;
+
+// D-19 — Gloam Targeted Reroll: reroll exactly one chosen affix, keeping every other affix untouched.
+/** Gold multiplier applied to the base reroll cost for a targeted single-affix reroll. */
+export const GLOAM_TARGET_GOLD_MULT = 1.25;
+/** Extra Gloam Residue added to the base reroll cost for a targeted reroll. */
+export const GLOAM_TARGET_RESIDUE_BONUS = 2;
 
 // D-12 — Gloam Ascension: deterministically raise one affix by one tier (0 → 1 → 2).
 /** Highest affix tier index (the three tiers are 0, 1, 2 / shown as 1–3 階). */

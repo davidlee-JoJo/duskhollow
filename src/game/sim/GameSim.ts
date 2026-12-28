@@ -27,6 +27,16 @@ import { CINDER_KINDLE_STACKS, CINDER_SKILL_DEFS, type CinderSkillId } from '../
 import { GLOAM_SKILL_DEFS, type GloamSkillId } from '../../content/classes/gloamhunter';
 import { enemyXp } from '../../content/progression';
 import { cycleDef, difficultyDef, type CycleDef, type DifficultyDef } from '../../content/difficulty';
+import {
+  PROVING_MILESTONE_EVERY,
+  PROVING_TRIAL_EVERY,
+  PROVING_TRIAL_IDS,
+  emptyProvingTrialMods,
+  provingTrialMods,
+  provingTrialStacks as stackProvingTrials,
+  type ProvingTrialId,
+  type ProvingTrialMods,
+} from '../../content/proving';
 import type { RiftRun } from '../../content/rift';
 import { riftModsFor, riftTotalWaves, type RiftCombatMods } from './rift';
 import type { MaterialId } from '../../content/items';
@@ -83,6 +93,8 @@ import type {
 } from './types';
 
 const DEG = Math.PI / 180;
+/** D-19: shared neutral proving-trial multipliers (never mutated). */
+const EMPTY_PROVING_MODS: ProvingTrialMods = emptyProvingTrialMods();
 
 type SkillStartResult = { ok: true } | { ok: false; reason: NoticeReason };
 
@@ -235,6 +247,9 @@ export class GameSim {
   readonly rift: RiftRun | null;
   /** D-10: aggregated rift affix/tier modifiers (all 1/0 when not in a rift). */
   readonly riftMods: RiftCombatMods;
+  /** D-19: proving-ground trial mutators gained on every 5th cleared wave (empty outside proving). */
+  provingTrials: ProvingTrialId[] = [];
+  private provingModsCache: ProvingTrialMods | null = null;
 
   private readonly autoWaves: boolean;
   private events: SimEvent[] = [];
@@ -272,13 +287,41 @@ export class GameSim {
     return isChapterZoneId(this.zoneId) ? CHAPTER_ENCOUNTERS[this.zoneId].length : 0;
   }
 
-  // D-10 — effective scaling getters (difficulty × cycle × rift tier/affixes).
+  // D-19 — proving-ground trial mutators (all 1 outside `zoneId === 'proving'`).
+  get provingMods(): ProvingTrialMods {
+    if (this.zoneId !== 'proving' || this.provingTrials.length === 0) return EMPTY_PROVING_MODS;
+    if (!this.provingModsCache) this.provingModsCache = provingTrialMods(this.provingTrials);
+    return this.provingModsCache;
+  }
+
+  /** D-19: active proving trials collapsed into ordered stacks for HUD badges. */
+  getProvingTrialStacks(): { id: ProvingTrialId; stacks: number }[] {
+    return this.zoneId === 'proving' ? stackProvingTrials(this.provingTrials) : [];
+  }
+
+  /** D-19: next wave that drops a proving milestone cache (null outside the proving ground). */
+  getNextProvingMilestone(): number | null {
+    if (this.zoneId !== 'proving') return null;
+    return Math.max(PROVING_MILESTONE_EVERY, Math.ceil(this.wave / PROVING_MILESTONE_EVERY) * PROVING_MILESTONE_EVERY);
+  }
+
+  // D-10 — effective scaling getters (difficulty × cycle × rift tier/affixes × D-19 proving trials).
   private get enemyHpMult(): number {
-    return this.difficulty.enemyHpMult * this.cycleDef.enemyHpMult * this.riftMods.enemyHpMult;
+    return (
+      this.difficulty.enemyHpMult *
+      this.cycleDef.enemyHpMult *
+      this.riftMods.enemyHpMult *
+      this.provingMods.enemyHpMult
+    );
   }
 
   private get enemyDmgMult(): number {
-    return this.difficulty.enemyDmgMult * this.cycleDef.enemyDmgMult * this.riftMods.enemyDmgMult;
+    return (
+      this.difficulty.enemyDmgMult *
+      this.cycleDef.enemyDmgMult *
+      this.riftMods.enemyDmgMult *
+      this.provingMods.enemyDmgMult
+    );
   }
 
   private get rewardMult(): number {
@@ -1936,9 +1979,31 @@ export class GameSim {
     p.hp = Math.min(p.maxHp, p.hp + WAVES.clearHeal);
     this.emit({ type: 'wave-clear', wave: cleared, bonusPotion });
 
+    // D-19: every 5th cleared wave adds a stacking trial mutator; every 10th drops a milestone cache.
+    if (cleared % PROVING_TRIAL_EVERY === 0) {
+      const trial = this.rng.pick([...PROVING_TRIAL_IDS]);
+      this.provingTrials.push(trial);
+      this.provingModsCache = null;
+      this.emit({ type: 'proving-trial', wave: cleared, trial });
+    }
+    if (cleared % PROVING_MILESTONE_EVERY === 0) this.grantProvingMilestone(cleared);
+
     this.wave = cleared + 1;
     this.waveState = 'intermission';
     this.waveTimer = WAVES.intermission;
+  }
+
+  /** D-19: drop a milestone cache at the player's feet (every 20th wave guarantees a legendary). */
+  private grantProvingMilestone(wave: number): void {
+    const legendary = wave % (PROVING_MILESTONE_EVERY * 2) === 0;
+    const pos = { ...this.player.pos };
+    this.spawnLootGold(pos, 60 + wave * 4);
+    this.spawnLootMaterial(pos, 'emberDust', 4 + Math.floor(wave / 10));
+    this.spawnLootMaterial(pos, 'shard', 2 + Math.floor(wave / 10));
+    const ilvl = Math.max(3, Math.min(30, 3 + Math.floor(wave * 0.8) + this.lootIlvlBonus));
+    const item = generateItem(this.rng, ilvl, { rarity: legendary ? 'legendary' : 'rare' });
+    this.spawnLootItem(pos, item);
+    this.emit({ type: 'proving-milestone', wave, legendary });
   }
 
   // -------------------------------------------------------------------------
@@ -2189,7 +2254,8 @@ export class GameSim {
       smokeMult *
       paralyzeMult *
       stealthMult *
-      this.riftMods.enemySpeedMult;
+      this.riftMods.enemySpeedMult *
+      this.provingMods.enemySpeedMult;
     const step = e.speed * speedMult * dt;
     const moved = moveWithCollision(this.arena, e.pos, dir.x * step, dir.y * step, e.radius);
     const actuallyMoved = dist(e.pos, { x: moved.x, y: moved.y });
@@ -3773,9 +3839,12 @@ export class GameSim {
       enemy.kind === 'furnaceKnight' ||
       enemy.kind === 'eclipseAcolyte';
     const rewardMult = this.rewardMult;
+    const proving = this.provingMods;
     this.emit({ type: 'xp-gain', amount: Math.round(enemyXp(enemy.kind, this.wave) * rewardMult), pos: { ...enemy.pos } });
     const waveScale = 1 + 0.06 * Math.max(0, this.wave - 1);
-    const gold = Math.round(this.rng.range(isKnight ? 14 : 5, isKnight ? 24 : 10) * waveScale * rewardMult);
+    const gold = Math.round(
+      this.rng.range(isKnight ? 14 : 5, isKnight ? 24 : 10) * waveScale * rewardMult * proving.goldMult,
+    );
     this.spawnLootGold(enemy.pos, gold);
 
     const materialChance = isKnight ? 0.6 : 0.25;
@@ -3785,7 +3854,10 @@ export class GameSim {
       this.spawnLootMaterial(enemy.pos, material, amount);
     }
 
-    const itemChance = Math.min(0.95, (isKnight ? 0.55 : 0.22) * this.riftMods.itemChanceMult);
+    const itemChance = Math.min(
+      0.95,
+      (isKnight ? 0.55 : 0.22) * this.riftMods.itemChanceMult * proving.itemChanceMult,
+    );
     if (this.rng.next() < itemChance) {
       const baseIlvl = this.rift ? this.rift.itemIlvl : 1 + Math.floor(this.wave * 0.9);
       const ilvl = Math.max(1, Math.min(30, baseIlvl + this.lootIlvlBonus));
