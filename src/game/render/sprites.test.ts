@@ -16,6 +16,7 @@ import {
   BOSS_ART_IDS,
   BOSS_ART_MAX_PHASE,
   ITEM_ART_IDS,
+  actionIconUrl,
   bossArtPhase,
   bossArtSrc,
   bossArtUrl,
@@ -30,6 +31,13 @@ import {
   vfxArtUrl,
 } from '../../app/assets';
 import { PROVING_ARENA_PLATE } from '../../content/proving';
+
+// Vite glob keys give the exact file listings without needing Node typings in the test file.
+const baseName = (p: string): string => p.slice(p.lastIndexOf('/') + 1);
+const publicItemIcons = new Set(Object.keys(import.meta.glob('../../../public/assets/art/items/*.png')).map(baseName));
+const publicUiActionIcons = new Set(
+  Object.keys(import.meta.glob('../../../public/assets/art/ui/action-*.png')).map(baseName),
+);
 
 describe('actor sprite atlases (Missing Art Pack)', () => {
   it('defines 4×4 idle/walk atlases for the three classes and four Chapter 1 enemies', () => {
@@ -93,20 +101,60 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(spriteAtlasUrl('npc-hub')).toContain('assets/art/sprites/npc-hub.png');
     expect(skillArtUrl('kindle')).toContain('assets/art/skills/kindle.jpg');
     expect(itemArtUrl('oathkeepersBand')).toContain('assets/art/items/oathkeepersBand.png');
-    expect(itemArtUrl('ironSword')).toBeNull();
+    expect(itemArtUrl('ironSword')).toContain('assets/art/items/ironSword.png');
+    expect(itemArtUrl('emberDust')).toContain('assets/art/items/emberDust.png');
+    expect(itemArtUrl('shard')).toContain('assets/art/items/shard.png');
+    expect(itemArtUrl('gloamResidue')).toContain('assets/art/items/gloamResidue.png');
+    expect(itemArtUrl('unknownBase')).toBeNull();
     expect(itemArtUrl(null)).toBeNull();
+    // D-17: all 31 item bases + 4 materials now have raster icons (8 delivered + 27 generated).
+    expect(ITEM_ART_IDS.size).toBe(35);
     expect([...ITEM_ART_IDS].sort()).toEqual(
       [
+        'ashenBlade',
+        'bellMaul',
         'brandbearersGauntlets',
         'cinderCirclet',
+        'copperBand',
+        'emberDust',
+        'emberLantern',
+        'emberSash',
+        'emberScepter',
+        'emberSignet',
+        'emberTreads',
+        'gloamResidue',
+        'gloamTalisman',
+        'hideBelt',
+        'ironCuirass',
+        'ironGreaves',
+        'ironGrips',
+        'ironSallet',
+        'ironSword',
         'lastEmberPendant',
+        'leatherGloves',
         'legendaryEssence',
         'oathHalberd',
+        'oathbuckle',
         'oathkeepersBand',
+        'oathplate',
+        'paddedHauberk',
+        'scoutBoots',
+        'shard',
         'sunKiteShield',
+        'towerShield',
+        'travelerCharm',
+        'warMaul',
+        'wardenGreathelm',
         'woodBuckler',
       ].sort(),
     );
+    for (const id of ITEM_ART_IDS) expect(publicItemIcons.has(`${id}.png`), `public assets/art/items/${id}.png`).toBe(true);
+    expect(publicItemIcons.size).toBe(35);
+    // D-17 generated HUD action icons (dodge / potion).
+    expect(actionIconUrl('dodge')).toContain('assets/art/ui/action-dodge.png');
+    expect(actionIconUrl('potion')).toContain('assets/art/ui/action-potion.png');
+    expect(publicUiActionIcons.has('action-dodge.png')).toBe(true);
+    expect(publicUiActionIcons.has('action-potion.png')).toBe(true);
     expect(classCrestUrl('gloamhunter')).toContain('assets/art/ui/crest-gloamhunter.png');
     expect(classCrestUrl('gloamhunter', true)).toContain('assets/art/ui/crest-gloamhunter-dim.png');
     expect(tabIconUrl('attributes')).toContain('assets/art/ui/tab-attributes.png');

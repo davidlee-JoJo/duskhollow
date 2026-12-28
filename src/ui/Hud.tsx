@@ -6,9 +6,9 @@ import { QUESTS, isChapterQuest, questChapterId } from '../content/quests';
 import type { TranslateFn } from '../content/locales';
 import { clearBanner, clearSubtitleAction, clearToast, useUi, type HudState } from '../app/store';
 import { useT } from '../app/i18n';
-import { BOSS_ART_IDS, bossArtSrc, classCrestUrl, skillArtUrl } from '../app/assets';
+import { BOSS_ART_IDS, actionIconUrl, bossArtSrc, classCrestUrl, skillArtUrl } from '../app/assets';
 import { activeQuestsForContext, questProgress } from '../game/sim/quests';
-import { DodgeIcon, PauseIcon, PotionIcon } from './icons';
+import { PauseIcon } from './icons';
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
@@ -121,7 +121,7 @@ function SkillBar({
         title={`${t('skill.dodge.name')} — Space`}
       >
         <div className="slot__icon">
-          <DodgeIcon />
+          <img className="slot__art" src={actionIconUrl('dodge')} alt="" draggable={false} />
         </div>
         <div className="slot__pips" aria-hidden="true">
           {Array.from({ length: hud.dodgeMaxCharges }, (_, i) => (
@@ -152,7 +152,7 @@ function PotionBelt({ hud, t }: { hud: HudState; t: TranslateFn }) {
           role="img"
           aria-label={`${t('controls.potion')} ${i + 1}: ${i < hud.potions ? t('hud.potionCharges', { n: hud.potions }) : t('toast.noPotions')}`}
         >
-          <PotionIcon />
+          <img className="belt-slot__art" src={actionIconUrl('potion')} alt="" draggable={false} />
           <span className="belt-slot__key" aria-hidden="true">
             {i + 1}
           </span>

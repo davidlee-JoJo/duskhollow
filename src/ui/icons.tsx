@@ -156,8 +156,8 @@ export function VoiceIcon(props: IconProps) {
 }
 
 /**
- * Raster item art when the base/material was delivered in ICON_SHEET_MISSING_01
- * (see docs/ART_ASSETS.md); otherwise (or if the image fails to load) the SVG glyph.
+ * Raster item art for every base/material (ICON_SHEET_MISSING_01 + D-17 generated icons; see
+ * docs/ART_ASSETS.md §3); the SVG glyph is only a defensive fallback if the image fails to load.
  */
 export function ItemIcon({ baseId, icon, className }: { baseId?: string; icon: string; className?: string }) {
   const art = itemArtUrl(baseId);
@@ -177,7 +177,7 @@ export function ItemIcon({ baseId, icon, className }: { baseId?: string; icon: s
   return <ItemGlyph icon={icon} />;
 }
 
-/** Simple original glyphs for item bases inside the inventory grid. */
+/** Fallback glyphs for item bases if a raster item icon fails to load (all shipped ids have PNG art). */
 export function ItemGlyph({ icon, ...props }: IconProps & { icon: string }) {
   const p = base({ viewBox: '0 0 32 32', strokeWidth: 2.2, ...props });
   switch (icon) {

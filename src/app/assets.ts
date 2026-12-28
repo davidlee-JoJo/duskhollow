@@ -14,10 +14,11 @@ export function skillArtUrl(id: string): string {
 }
 
 /**
- * Item art slices processed from `ICON_SHEET_MISSING_01` (art/incoming, see docs/ART_ASSETS.md).
- * Only the 8 bases delivered in that sheet have raster art; everything else falls back to SVG glyphs.
+ * Item art slices processed from `ICON_SHEET_MISSING_01` (art/incoming) plus D-17 generated icons
+ * (all 31 item bases + 4 materials now have raster art; see docs/ART_ASSETS.md §3).
  */
 export const ITEM_ART_IDS: ReadonlySet<string> = new Set([
+  // ICON_SHEET_MISSING_01 (Missing Art Pack)
   'oathkeepersBand',
   'brandbearersGauntlets',
   'lastEmberPendant',
@@ -26,6 +27,34 @@ export const ITEM_ART_IDS: ReadonlySet<string> = new Set([
   'oathHalberd',
   'woodBuckler',
   'sunKiteShield',
+  // D-17 ComfyUI Z-Image-Turbo: remaining 24 item bases + 3 materials
+  'ironSword',
+  'warMaul',
+  'ashenBlade',
+  'bellMaul',
+  'emberScepter',
+  'towerShield',
+  'emberLantern',
+  'ironSallet',
+  'wardenGreathelm',
+  'paddedHauberk',
+  'ironCuirass',
+  'oathplate',
+  'leatherGloves',
+  'ironGrips',
+  'scoutBoots',
+  'ironGreaves',
+  'emberTreads',
+  'hideBelt',
+  'oathbuckle',
+  'emberSash',
+  'travelerCharm',
+  'gloamTalisman',
+  'copperBand',
+  'emberSignet',
+  'emberDust',
+  'shard',
+  'gloamResidue',
 ]);
 
 /** Raster item icon URL for a base id / material id, or null when no processed art exists. */
@@ -46,6 +75,13 @@ export type TabIconId = 'skills' | 'talents' | 'attributes' | 'inventory' | 'que
 /** UI tab glyph from UI_TAB_ICONS. */
 export function tabIconUrl(id: TabIconId): string {
   return assetUrl(`art/ui/tab-${id}.png`);
+}
+
+export type ActionIconId = 'dodge' | 'potion';
+
+/** D-17 generated HUD action icons (dodge roll, ember potion) on the item-icon dark plate. */
+export function actionIconUrl(id: ActionIconId): string {
+  return assetUrl(`art/ui/action-${id}.png`);
 }
 
 /** Sprite atlas URL under `art/sprites/` (see sprites/atlas.json for cell layout). */
