@@ -112,14 +112,19 @@ function rollRarity(rng: Rng, ilvl: number): Rarity {
   return 'common';
 }
 
-export function rollAffixes(rng: Rng, count: number, ilvl: number): ItemAffixRoll[] {
+export function rollAffixes(
+  rng: Rng,
+  count: number,
+  ilvl: number,
+  excludeGroups?: ReadonlySet<string>,
+): ItemAffixRoll[] {
   if (count <= 0) return [];
   const pool = rng.shuffle([...AFFIXES]);
   const usedGroups = new Set<string>();
   const out: ItemAffixRoll[] = [];
   for (const affix of pool) {
     if (out.length >= count) break;
-    if (usedGroups.has(affix.group)) continue;
+    if (usedGroups.has(affix.group) || excludeGroups?.has(affix.group)) continue;
     usedGroups.add(affix.group);
     const tier = affixTierIndex(affix, ilvl);
     const tierDef = affix.tiers[tier]!;

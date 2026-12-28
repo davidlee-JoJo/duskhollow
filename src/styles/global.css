@@ -5066,6 +5066,113 @@ button.gloam-ascend__item.is-active {
   }
 }
 
+/* D-14: Gloam locked reroll — choose at most one affix to keep in the reroll confirm dialog */
+
+.modal--confirm.modal--gloam-reroll {
+  width: min(560px, 94vw);
+}
+
+.gloam-lock {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.gloam-lock__legend {
+  margin-bottom: 2px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: #d9ccff;
+}
+
+.gloam-lock__hint {
+  margin: 0;
+  color: #9c927f;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.gloam-lock__list {
+  display: grid;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.gloam-lock__option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid rgba(156, 122, 60, 0.26);
+  border-radius: 3px;
+  background: rgba(11, 12, 18, 0.72);
+  color: #d8cdba;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.gloam-lock__option:hover {
+  border-color: var(--brass-light);
+  color: #fff2d9;
+}
+
+.gloam-lock__option.is-selected {
+  border-color: #b9a4ff;
+  background: linear-gradient(180deg, rgba(72, 52, 128, 0.42), rgba(22, 18, 42, 0.72));
+  color: #f1e9ff;
+  box-shadow: inset 0 0 0 1px rgba(185, 164, 255, 0.28);
+}
+
+.gloam-lock__option:has(input:focus-visible) {
+  outline: 2px solid var(--amber-pale);
+  outline-offset: 2px;
+}
+
+.gloam-lock__dot {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1px solid rgba(156, 122, 60, 0.55);
+  background: rgba(8, 9, 13, 0.85);
+}
+
+.gloam-lock__option.is-selected .gloam-lock__dot {
+  border-color: #d9ccff;
+  background: radial-gradient(circle, #e6dcff 0 38%, rgba(185, 164, 255, 0.22) 46%);
+  box-shadow: 0 0 8px rgba(185, 164, 255, 0.55);
+}
+
+.gloam-lock__option-main {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.gloam-lock__option-meta {
+  color: #9c927f;
+  font-size: 11px;
+}
+
+.gloam-lock__warn {
+  margin: 8px 0 0;
+  color: #ffb0a0;
+  font-size: 12px;
+}
+
+@media (forced-colors: active) {
+  .gloam-lock__option,
+  .gloam-lock__dot {
+    border: 1px solid ButtonText;
+  }
+}
+
 /* Old Pell: stash & codex */
 
 .stash {

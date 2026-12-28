@@ -1041,8 +1041,11 @@ export function refineItemAction(uid: string): { ok: boolean; reason?: HubFailRe
   return { ok: true, level: res.level };
 }
 
-export function gloamRerollAction(uid: string): { ok: boolean; reason?: HubFailReason; item?: ItemInstance } {
-  const res = gloamRerollItem(state.profile, state.hub, uid, state.character.createdAt);
+export function gloamRerollAction(
+  uid: string,
+  lockedIndex: number | null = null,
+): { ok: boolean; reason?: HubFailReason; item?: ItemInstance } {
+  const res = gloamRerollItem(state.profile, state.hub, uid, state.character.createdAt, lockedIndex);
   if (!res.ok) return { ok: false, reason: res.reason };
   persistProfile(res.profile);
   setState({ ...state, profile: res.profile, hub: res.hub });

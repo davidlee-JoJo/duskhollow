@@ -8,6 +8,9 @@ import {
   GLOAM_ASCEND_MAX_TIER,
   GLOAM_ASCEND_RESIDUE,
   GLOAM_EXCHANGES,
+  GLOAM_LOCK_GOLD_MULT,
+  GLOAM_LOCK_MAX,
+  GLOAM_LOCK_RESIDUE_BONUS,
   GLOAM_REROLL_GOLD_BASE,
   GLOAM_REROLL_GOLD_PER_ILVL,
   GLOAM_REROLL_RARITIES,
@@ -125,6 +128,7 @@ export type HubFailReason =
   | 'rarity'
   | 'essence'
   | 'maxTier'
+  | 'lock'
   | 'stashFull'
   | 'nothingToReset'
   | 'alreadyActive'
@@ -427,13 +431,32 @@ export function isGloamRerollable(item: ItemInstance): boolean {
   return (GLOAM_REROLL_RARITIES as readonly string[]).includes(item.rarity);
 }
 
-/** Gold + Gloam Residue cost to reroll an item's affixes, or null for unsupported rarities. */
-export function gloamRerollCost(item: ItemInstance): GloamRerollCost | null {
+/** True when the affix at `affixIndex` can be locked during a Gloam reroll. */
+export function isGloamLockable(item: ItemInstance, affixIndex: number): boolean {
+  if (!isGloamRerollable(item)) return false;
+  if (!Number.isInteger(affixIndex) || affixIndex < 0 || affixIndex >= item.affixes.length) return false;
+  const roll = item.affixes[affixIndex];
+  return Boolean(roll && affixById(roll.affixId));
+}
+
+/**
+ * Gold + Gloam Residue cost to reroll an item's affixes, or null for unsupported rarities.
+ * D-14: locking one affix multiplies the gold cost by GLOAM_LOCK_GOLD_MULT and adds
+ * GLOAM_LOCK_RESIDUE_BONUS residue (up to GLOAM_LOCK_MAX locked affixes).
+ */
+export function gloamRerollCost(item: ItemInstance, lockedCount = 0): GloamRerollCost | null {
   if (!isGloamRerollable(item)) return null;
   const key = item.rarity as 'rare' | 'legendary';
+  const baseGold = GLOAM_REROLL_GOLD_BASE[key] + GLOAM_REROLL_GOLD_PER_ILVL[key] * Math.max(1, item.ilvl);
+  const locks = Number.isFinite(lockedCount)
+    ? Math.max(0, Math.min(GLOAM_LOCK_MAX, Math.floor(lockedCount)))
+    : 0;
+  if (locks <= 0) {
+    return { gold: baseGold, gloamResidue: GLOAM_REROLL_RESIDUE[key] };
+  }
   return {
-    gold: GLOAM_REROLL_GOLD_BASE[key] + GLOAM_REROLL_GOLD_PER_ILVL[key] * Math.max(1, item.ilvl),
-    gloamResidue: GLOAM_REROLL_RESIDUE[key],
+    gold: Math.round(baseGold * GLOAM_LOCK_GOLD_MULT),
+    gloamResidue: GLOAM_REROLL_RESIDUE[key] + GLOAM_LOCK_RESIDUE_BONUS * locks,
   };
 }
 
@@ -459,8 +482,12 @@ function gloamForgeSeed(characterSeed: number, count: number, salt: number): num
   return h >>> 0;
 }
 
-/** Pure affix reroll: keeps base, rarity, ilvl, upgradeLevel, rareTitleId / legendaryId and uid. */
-export function rerollItemAffixes(item: ItemInstance, rng: Rng): ItemInstance {
+/**
+ * Pure affix reroll: keeps base, rarity, ilvl, upgradeLevel, rareTitleId / legendaryId and uid.
+ * D-14: pass `lockedIndex` to preserve that affix exactly (same id / tier / value) while the
+ * remaining affixes are rerolled; the locked affix keeps its index when the rolled count allows.
+ */
+export function rerollItemAffixes(item: ItemInstance, rng: Rng, lockedIndex?: number | null): ItemInstance {
   if (!isGloamRerollable(item)) return item;
   let count: number;
   if (item.rarity === 'legendary') {
@@ -470,7 +497,15 @@ export function rerollItemAffixes(item: ItemInstance, rng: Rng): ItemInstance {
     const counts = RARITY_AFFIX_COUNT[item.rarity];
     count = rng.int(counts.min, counts.max);
   }
-  return { ...item, affixes: rollAffixes(rng, count, item.ilvl) };
+  if (lockedIndex == null || !isGloamLockable(item, lockedIndex)) {
+    return { ...item, affixes: rollAffixes(rng, count, item.ilvl) };
+  }
+  const locked = item.affixes[lockedIndex]!;
+  const lockedDef = affixById(locked.affixId)!;
+  const rolled = rollAffixes(rng, Math.max(0, count - 1), item.ilvl, new Set([lockedDef.group]));
+  const affixes = [...rolled];
+  affixes.splice(Math.min(lockedIndex, affixes.length), 0, { ...locked });
+  return { ...item, affixes };
 }
 
 function locateOwnedItem(profile: ProfileState, uid: string): { item: ItemInstance; slot: EquipSlot | null } | null {
@@ -499,22 +534,31 @@ function withReplacedItem(
   };
 }
 
-/** Reroll a bag or equipped rare/legendary item's affixes for gold + Gloam Residue. */
+/**
+ * Reroll a bag or equipped rare/legendary item's affixes for gold + Gloam Residue.
+ * D-14: when `lockedIndex` is a valid affix index, that affix is kept untouched and the
+ * locked reroll price applies; an invalid lock index fails with `lock` and no side effects.
+ */
 export function gloamRerollItem(
   profile: ProfileState,
   hub: HubState,
   uid: string,
   characterSeed: number,
+  lockedIndex: number | null = null,
 ): HubResult<{ profile: ProfileState; hub: HubState; item: ItemInstance; cost: GloamRerollCost }> {
   const located = locateOwnedItem(profile, uid);
   if (!located) return { ok: false, reason: 'notFound' };
-  const cost = gloamRerollCost(located.item);
+  if (!isGloamRerollable(located.item)) return { ok: false, reason: 'rarity' };
+  if (lockedIndex !== null && !isGloamLockable(located.item, lockedIndex)) {
+    return { ok: false, reason: 'lock' };
+  }
+  const cost = gloamRerollCost(located.item, lockedIndex !== null ? 1 : 0);
   if (!cost) return { ok: false, reason: 'rarity' };
   if (profile.gold < cost.gold) return { ok: false, reason: 'gold' };
   if (profile.materials.gloamResidue < cost.gloamResidue) return { ok: false, reason: 'material' };
 
   const rng = new Rng(gloamForgeSeed(characterSeed, hub.gloamForgeCount, hashSalt(`reroll:${uid}`)));
-  const rerolled = rerollItemAffixes(located.item, rng);
+  const rerolled = rerollItemAffixes(located.item, rng, lockedIndex);
   const paid: ProfileState = {
     ...profile,
     gold: profile.gold - cost.gold,

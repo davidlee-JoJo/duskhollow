@@ -204,6 +204,14 @@ export const GLOAM_REROLL_GOLD_BASE: Record<'rare' | 'legendary', number> = { ra
 /** Extra gold per item level for a reroll. */
 export const GLOAM_REROLL_GOLD_PER_ILVL: Record<'rare' | 'legendary', number> = { rare: 8, legendary: 10 };
 
+// D-14 — Gloam Locked Reroll: keep one chosen affix untouched while rerolling the rest.
+/** Maximum number of affixes that can be locked during a single reroll. */
+export const GLOAM_LOCK_MAX = 1;
+/** Gold multiplier applied to the base reroll cost when an affix is locked. */
+export const GLOAM_LOCK_GOLD_MULT = 1.5;
+/** Extra Gloam Residue added to the base reroll cost when an affix is locked. */
+export const GLOAM_LOCK_RESIDUE_BONUS = 3;
+
 // D-12 — Gloam Ascension: deterministically raise one affix by one tier (0 → 1 → 2).
 /** Highest affix tier index (the three tiers are 0, 1, 2 / shown as 1–3 階). */
 export const GLOAM_ASCEND_MAX_TIER = 2;
