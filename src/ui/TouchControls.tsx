@@ -260,7 +260,12 @@ export function TouchControls() {
           aria-valuemax={nextXp}
           aria-valuenow={Math.round(xp)}
         >
-          <span className="touch-xp__fill" style={{ width: `${xpRatio * 100}%` }} />
+          <span className="touch-xp__label" aria-hidden="true">
+            XP
+          </span>
+          <span className="touch-xp__track">
+            <span className="touch-xp__fill" style={{ width: `${xpRatio * 100}%` }} />
+          </span>
         </div>
       </div>
 
