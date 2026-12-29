@@ -6608,9 +6608,11 @@ button.gloam-ascend__item.is-active {
 }
 
 .touch-controls {
+  --edge-x: clamp(32px, 5.2vw, 52px);
+  --edge-y: clamp(28px, 6vh, 44px);
   --joy: clamp(90px, 17vh, 124px);
   --act: clamp(48px, 11.5vh, 54px);
-  --arc-r: clamp(150px, 26vh, 172px);
+  --arc-r: clamp(146px, 24vh, 160px);
   --aux-r: clamp(80px, 14vh, 90px);
   position: absolute;
   inset: 0;
@@ -6626,7 +6628,7 @@ button.gloam-ascend__item.is-active {
 
 .touch-joystick {
   position: absolute;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--edge-y) + env(safe-area-inset-bottom, 0px));
   width: var(--joy);
   height: var(--joy);
   border-radius: 50%;
@@ -6652,11 +6654,11 @@ button.gloam-ascend__item.is-active {
 }
 
 .touch-joystick--move {
-  left: calc(14px + env(safe-area-inset-left, 0px));
+  left: calc(var(--edge-x) + env(safe-area-inset-left, 0px));
 }
 
 .touch-joystick--aim {
-  right: calc(14px + env(safe-area-inset-right, 0px));
+  right: calc(var(--edge-x) + env(safe-area-inset-right, 0px));
   border-color: rgba(255, 198, 107, 0.55);
 }
 
@@ -6714,8 +6716,8 @@ button.gloam-ascend__item.is-active {
    around its left/top side (per-button --dx/--dy unit vectors set inline). */
 .touch-actions {
   position: absolute;
-  right: calc(14px + env(safe-area-inset-right, 0px));
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  right: calc(var(--edge-x) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--edge-y) + env(safe-area-inset-bottom, 0px));
   width: var(--joy);
   height: var(--joy);
   pointer-events: none;
@@ -6764,8 +6766,8 @@ button.gloam-ascend__item.is-active {
    (upper-right of the stick, ~305°, just outside its rim like a satellite button). */
 .touch-potion {
   position: absolute;
-  left: calc(14px + env(safe-area-inset-left, 0px) + var(--joy) / 2 - var(--act) / 2);
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--joy) / 2 - var(--act) / 2);
+  left: calc(var(--edge-x) + env(safe-area-inset-left, 0px) + var(--joy) / 2 - var(--act) / 2);
+  bottom: calc(var(--edge-y) + env(safe-area-inset-bottom, 0px) + var(--joy) / 2 - var(--act) / 2);
   transform: translate(calc(var(--dx, 0.5736) * var(--aux-r)), calc(var(--dy, -0.8192) * var(--aux-r)));
 }
 
@@ -6884,7 +6886,7 @@ button.gloam-ascend__item.is-active {
   left: 50%;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
-  width: clamp(170px, 34vw, 320px);
+  width: clamp(160px, 29vw, 280px);
   display: grid;
   gap: 4px;
   padding: 6px 10px 7px;
