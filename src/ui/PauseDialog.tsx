@@ -1,4 +1,5 @@
 import { useT } from '../app/i18n';
+import { AchievementsPanel } from './AchievementsPanel';
 import { Modal } from './Modal';
 import { SavePanel } from './SavePanel';
 import { ControlsList, GameSettings } from './SettingsControls';
@@ -28,6 +29,8 @@ export function PauseDialog({ open, onResume, onRestart, onSwitchCharacter, onRe
         <GameSettings t={t} />
         <ControlsList t={t} />
       </div>
+
+      <AchievementsPanel />
 
       <SavePanel />
 

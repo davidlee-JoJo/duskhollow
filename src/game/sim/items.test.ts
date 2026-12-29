@@ -28,12 +28,12 @@ import { Rng } from './math';
 
 describe('P2B — item content', () => {
   it('has 30+ bases, 30+ affixes and 6 legendaries with valid footprints and slots', () => {
-    expect(ITEM_BASES.length).toBeGreaterThanOrEqual(30);
-    expect(AFFIXES.length).toBeGreaterThanOrEqual(30);
-    expect(LEGENDARIES).toHaveLength(6);
+    expect(ITEM_BASES.length).toBeGreaterThanOrEqual(40);
+    expect(AFFIXES.length).toBeGreaterThanOrEqual(40);
+    expect(LEGENDARIES).toHaveLength(18);
     expect(new Set(ITEM_BASES.map((b) => b.id)).size).toBe(ITEM_BASES.length);
     expect(new Set(AFFIXES.map((a) => a.id)).size).toBe(AFFIXES.length);
-    expect(new Set(LEGENDARIES.map((l) => l.powerId)).size).toBe(6);
+    expect(new Set(LEGENDARIES.map((l) => l.powerId)).size).toBe(18);
     for (const base of ITEM_BASES) {
       expect([1, 2]).toContain(base.footprint.w);
       expect([1, 2]).toContain(base.footprint.h);
@@ -50,10 +50,11 @@ describe('P2B — item content', () => {
     }
   });
 
-  it('rarity tier rules: magic 1–2, rare 3–4, legendary 3 affixes', () => {
+  it('rarity tier rules: magic 1–2, rare 3–4, legendary 3 affixes, set 2 affixes', () => {
     expect(RARITY_AFFIX_COUNT.magic).toEqual({ min: 1, max: 2 });
     expect(RARITY_AFFIX_COUNT.rare).toEqual({ min: 3, max: 4 });
     expect(RARITY_AFFIX_COUNT.legendary).toEqual({ min: 3, max: 3 });
+    expect(RARITY_AFFIX_COUNT.set).toEqual({ min: 2, max: 2 });
     expect(RARITIES).toContain('set');
   });
 });

@@ -6,6 +6,7 @@ import { MAX_LEVEL, xpToNext } from '../content/progression';
 import { QUESTS, isChapterQuest, questChapterId } from '../content/quests';
 import type { LocaleKey, TranslateFn } from '../content/locales';
 import { EMBER_STREAK } from '../content/elites';
+import { achievementById } from '../content/achievements';
 import {
   clearBanner,
   clearBossCardAction,
@@ -185,6 +186,7 @@ export function Hud({
   const banner = useUi((s) => s.banner);
   const subtitle = useUi((s) => s.subtitle);
   const bossCard = useUi((s) => s.bossCard);
+  const achievements = useUi((s) => s.achievements);
   const loadout = useUi((s) => s.build.loadout);
   const classId = useUi((s) => s.build.classId);
   const characterName = useUi((s) => s.character.name);
@@ -199,6 +201,12 @@ export function Hud({
   const unspentPoints = skillPoints + talentPoints;
   const t = useT();
   const resourceLabel = t(kit.resource.nameKey);
+  const titleDef = achievementById(achievements.titleId);
+  const classSubLine = titleDef
+    ? `${t(titleDef.titleKey)} · ${characterName ? `${characterName} · ${t(kit.titleKey)}` : t(kit.titleKey)}`
+    : characterName
+      ? `${characterName} · ${t(kit.titleKey)}`
+      : t(kit.titleKey);
   const nextXp = xpToNext(level);
   const xpRatio = clamp01(xp / nextXp);
   const atMaxLevel = level >= MAX_LEVEL;
@@ -275,7 +283,7 @@ export function Hud({
           </span>
           <div className="class-text">
             <span className="class-name">{t(kit.nameKey)}</span>
-            <span className="class-sub">{characterName ? `${characterName} · ${t(kit.titleKey)}` : t(kit.titleKey)}</span>
+            <span className="class-sub">{classSubLine}</span>
           </div>
           <span className="level-badge">{t('hud.level', { n: level })}</span>
         </div>

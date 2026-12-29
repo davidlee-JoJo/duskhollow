@@ -33,6 +33,7 @@ import {
   rollEliteAffix,
   type EliteAffixId,
 } from '../../content/elites';
+import { SET_DROP_CHANCE } from '../../content/sets';
 import { cycleDef, difficultyDef, type CycleDef, type DifficultyDef } from '../../content/difficulty';
 import {
   PROVING_MILESTONE_EVERY,
@@ -4097,8 +4098,13 @@ export class GameSim {
       this.spawnLootMaterial(enemy.pos, 'shard', this.rng.int(1, 2));
       const baseIlvl = this.rift ? this.rift.itemIlvl : 1 + Math.floor(this.wave * 0.9);
       const ilvl = Math.max(1, Math.min(30, baseIlvl + this.lootIlvlBonus + 1));
-      const rarity = this.rng.next() < ELITE_TUNING.legendaryChance ? 'legendary' : 'rare';
-      this.spawnLootItem(enemy.pos, generateItem(this.rng, ilvl, { rarity }));
+      // D-23: elites can drop a set piece; otherwise guaranteed rare (with a legendary roll).
+      if (this.rng.next() < SET_DROP_CHANCE) {
+        this.spawnLootItem(enemy.pos, generateItem(this.rng, ilvl, { rarity: 'set' }));
+      } else {
+        const rarity = this.rng.next() < ELITE_TUNING.legendaryChance ? 'legendary' : 'rare';
+        this.spawnLootItem(enemy.pos, generateItem(this.rng, ilvl, { rarity }));
+      }
       return;
     }
 

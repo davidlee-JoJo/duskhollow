@@ -33,7 +33,7 @@ function tiers(
   ];
 }
 
-/** 32 affixes: two or more naming variants per stat, grouped so stats never duplicate on one item. */
+/** 40 affixes (D-23): naming variants per stat, grouped so stats never duplicate on one item. */
 export const AFFIXES: readonly AffixDef[] = [
   // Life & armor
   { id: 'sturdy', kind: 'suffix', nameKey: 'affix.sturdy', group: 'maxHp', stat: 'maxHp', tiers: tiers(12, 20, 21, 35, 36, 55) },
@@ -75,6 +75,15 @@ export const AFFIXES: readonly AffixDef[] = [
   { id: 'aegis', kind: 'prefix', nameKey: 'affix.aegis', group: 'damageReductionPct', stat: 'damageReductionPct', tiers: tiers(1, 2, 2, 3, 3, 4.5) },
   { id: 'thorned', kind: 'prefix', nameKey: 'affix.thorned', group: 'thornsDamage', stat: 'thornsDamage', tiers: tiers(3, 6, 8, 13, 15, 24) },
   { id: 'spiked', kind: 'suffix', nameKey: 'affix.spiked', group: 'thornsDamage', stat: 'thornsDamage', tiers: tiers(2, 5, 6, 11, 12, 20) },
+  // D-23: 8 new affixes (total 40) — extra naming variants across existing stat groups.
+  { id: 'stalwart', kind: 'prefix', nameKey: 'affix.stalwart', group: 'armor', stat: 'armor', tiers: tiers(7, 11, 13, 20, 22, 33) },
+  { id: 'colossal', kind: 'prefix', nameKey: 'affix.colossal', group: 'maxHp', stat: 'maxHp', tiers: tiers(14, 22, 24, 38, 40, 58) },
+  { id: 'ruthless', kind: 'suffix', nameKey: 'affix.ruthless', group: 'critDamagePct', stat: 'critDamagePct', tiers: tiers(9, 15, 17, 25, 27, 38) },
+  { id: 'echoing', kind: 'suffix', nameKey: 'affix.echoing', group: 'cooldownRatePct', stat: 'cooldownRatePct', tiers: tiers(2.5, 4.5, 5.5, 7.5, 8.5, 11) },
+  { id: 'blazing', kind: 'prefix', nameKey: 'affix.blazing', group: 'burnDamagePct', stat: 'burnDamagePct', tiers: tiers(7, 11, 13, 19, 21, 30) },
+  { id: 'arcane', kind: 'suffix', nameKey: 'affix.arcane', group: 'skillDamagePct', stat: 'skillDamagePct', tiers: tiers(4, 7, 8, 12, 13, 17) },
+  { id: 'fortified', kind: 'prefix', nameKey: 'affix.fortified', group: 'damageReductionPct', stat: 'damageReductionPct', tiers: tiers(1, 2, 2.5, 3.5, 4, 5.5) },
+  { id: 'barbed', kind: 'suffix', nameKey: 'affix.barbed', group: 'thornsDamage', stat: 'thornsDamage', tiers: tiers(4, 7, 9, 14, 16, 25) },
 ];
 
 const affixSchema = z

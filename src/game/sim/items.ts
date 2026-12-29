@@ -19,6 +19,7 @@ import {
   type MaterialId,
   type Rarity,
 } from '../../content/items';
+import { SET_LIST, setById, setForPiece } from '../../content/sets';
 import type { GearStats } from '../../content/build';
 import { REFINE_ARMOR_PER_LEVEL, REFINE_DAMAGE_PER_LEVEL, REFINE_MAX_LEVEL } from '../../content/hub';
 import type { Rng } from './math';
@@ -40,6 +41,8 @@ export interface ItemInstance {
   ilvl: number;
   affixes: ItemAffixRoll[];
   legendaryId?: string;
+  /** D-23: set id for `rarity: 'set'` items. */
+  setId?: string;
   rareTitleId?: string;
   upgradeLevel: number;
 }
@@ -57,6 +60,7 @@ export const ItemInstanceSchema = z.object({
     }),
   ),
   legendaryId: z.string().optional(),
+  setId: z.string().optional(),
   rareTitleId: z.string().optional(),
   upgradeLevel: z.number().int().min(0).max(REFINE_MAX_LEVEL),
 });
@@ -68,6 +72,8 @@ export function normalizeItem(raw: unknown): ItemInstance | null {
   const item = parsed.data;
   if (!baseById(item.baseId)) return null;
   if (item.legendaryId && !legendaryById(item.legendaryId)) delete item.legendaryId;
+  // D-23: validate set pieces (setId + base must match one of its four pieces).
+  if (item.setId && !setForPiece(item.setId, item.baseId)) delete item.setId;
   item.affixes = item.affixes.filter((a) => affixById(a.affixId));
   return item;
 }
@@ -92,6 +98,8 @@ export interface GenerateItemOptions {
   slot?: ItemSlotKind;
   rarity?: Rarity;
   legendaryId?: string;
+  /** D-23: force a specific set piece (or set rarity with a random set). */
+  setId?: string;
   /** Force a specific base (used for starter items / tests). */
   baseId?: string;
 }
@@ -166,8 +174,34 @@ export function generateItem(rng: Rng, ilvlRaw: number, opts: GenerateItemOption
     }
   }
 
-  // No set items drop in P2B; a 'set' request falls back to rare.
-  const rarity: Rarity = rolledRarity === 'set' ? 'rare' : rolledRarity;
+  // D-23: set pieces (4 items × 6 sets). `setId` selects the set; a base/slot narrows the piece.
+  if (opts.setId || opts.rarity === 'set') {
+    let set = opts.setId ? setById(opts.setId) : undefined;
+    if (opts.baseId) {
+      const matching = SET_LIST.find((s) => s.baseIds.includes(opts.baseId as string));
+      if (matching && (!set || set.id !== matching.id)) set = matching;
+    }
+    if (!set) {
+      let candidates = SET_LIST.filter((s) =>
+        opts.slot ? s.baseIds.some((id) => requireBase(id).slot === opts.slot) : true,
+      );
+      if (candidates.length === 0) candidates = [...SET_LIST];
+      set = rng.pick(candidates);
+    }
+    const baseId = opts.baseId && set.baseIds.includes(opts.baseId) ? opts.baseId : rng.pick([...set.baseIds]);
+    const base = requireBase(baseId);
+    return {
+      uid: nextUid(rng),
+      baseId: base.id,
+      rarity: 'set',
+      ilvl: Math.max(ilvl, base.ilvl),
+      affixes: rollAffixes(rng, RARITY_AFFIX_COUNT.set.min, ilvl),
+      setId: set.id,
+      upgradeLevel: 0,
+    };
+  }
+
+  const rarity: Rarity = rolledRarity;
   const base = opts.baseId
     ? requireBase(opts.baseId)
     : rng.pick(candidatesFor(opts.slot, ilvl));
@@ -264,6 +298,19 @@ function emptyEquipmentRecord(): Record<EquipSlot, ItemInstance | null> {
 
 export { emptyEquipmentRecord };
 
+/** D-23: equipped piece counts per set (only sets with at least one piece equipped). */
+export function equippedSetCounts(
+  equipment: Record<EquipSlot, ItemInstance | null>,
+): { setId: string; pieces: number }[] {
+  const counts = new Map<string, number>();
+  for (const slot of EQUIP_SLOTS) {
+    const item = equipment[slot];
+    if (!item?.setId) continue;
+    counts.set(item.setId, (counts.get(item.setId) ?? 0) + 1);
+  }
+  return [...counts.entries()].map(([setId, pieces]) => ({ setId, pieces }));
+}
+
 export function statTotalsFromEquipment(equipment: Record<EquipSlot, ItemInstance | null>): {
   stats: StatTotals;
   powers: string[];
@@ -276,6 +323,25 @@ export function statTotalsFromEquipment(equipment: Record<EquipSlot, ItemInstanc
     for (const line of itemStatLines(item)) stats[line.stat] += line.value;
     const power = legendaryPowerId(item);
     if (power && !powers.includes(power)) powers.push(power);
+  }
+  // D-23: 2-piece / 4-piece set bonuses are folded into the same stat totals and exposed as powers.
+  for (const { setId, pieces } of equippedSetCounts(equipment)) {
+    const set = setById(setId);
+    if (!set) continue;
+    if (pieces >= 2) {
+      for (const [stat, value] of Object.entries(set.bonus.two)) {
+        if (typeof value === 'number') stats[stat as ItemStat] += value;
+      }
+      const key = `set:${setId}:2`;
+      if (!powers.includes(key)) powers.push(key);
+    }
+    if (pieces >= 4) {
+      for (const [stat, value] of Object.entries(set.bonus.four)) {
+        if (typeof value === 'number') stats[stat as ItemStat] += value;
+      }
+      const key = `set:${setId}:4`;
+      if (!powers.includes(key)) powers.push(key);
+    }
   }
   return { stats, powers };
 }

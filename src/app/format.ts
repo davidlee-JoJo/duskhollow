@@ -1,4 +1,5 @@
 import { affixById } from '../content/affixes';
+import { setById } from '../content/sets';
 import {
   RARITY_NAME_KEY,
   baseById,
@@ -23,6 +24,10 @@ export function itemName(t: TranslateFn, item: ItemInstance): string {
   if (item.rarity === 'legendary' && item.legendaryId) {
     const legendary = legendaryById(item.legendaryId);
     if (legendary) return withRefine(t(legendary.nameKey));
+  }
+  if (item.rarity === 'set' && item.setId) {
+    const set = setById(item.setId);
+    if (set) return withRefine(`${t(set.nameKey)} · ${baseName}`);
   }
   if (item.rarity === 'rare' && item.rareTitleId) {
     return withRefine(`${t(rareTitleKey(item.rareTitleId as RareTitleId))} ${baseName}`);

@@ -62,9 +62,27 @@ export const ITEM_ART_IDS: ReadonlySet<string> = new Set([
  * D-19 (F2): the 35 item icons were converted from PNG to WebP (q92, ~90% smaller) by
  * `scripts/convert-art-webp.ps1`; PNG originals stay reproducible from art/incoming.
  */
+/**
+ * D-23: the 9 new high-level bases reuse the closest existing raster icon (no new raw delivery);
+ * the art files / ITEM_ART_IDS stay at the 35 processed WebP icons.
+ */
+export const ITEM_ART_ALIASES: Readonly<Record<string, string>> = {
+  dawnReaver: 'ashenBlade',
+  gloamfang: 'ashenBlade',
+  bulwarkAegis: 'towerShield',
+  stormCrown: 'wardenGreathelm',
+  ashenMantle: 'oathplate',
+  gamblersWraps: 'ironGrips',
+  riftstalkersTreads: 'emberTreads',
+  cinderheart: 'lastEmberPendant',
+  sovereignSignet: 'emberSignet',
+};
+
 export function itemArtUrl(id: string | undefined | null): string | null {
-  if (!id || !ITEM_ART_IDS.has(id)) return null;
-  return assetUrl(`art/items/${id}.webp`);
+  if (!id) return null;
+  const resolved = ITEM_ART_ALIASES[id] ?? id;
+  if (!ITEM_ART_IDS.has(resolved)) return null;
+  return assetUrl(`art/items/${resolved}.webp`);
 }
 
 export type ClassCrestId = 'ironbound' | 'gloamhunter' | 'cinderweaver';

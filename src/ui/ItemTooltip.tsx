@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { affixById } from '../content/affixes';
 import { ITEM_STATS, baseById, legendaryById, type ItemStat, type Rarity } from '../content/items';
+import { setById } from '../content/sets';
 import type { TranslateFn } from '../content/locales';
 import { itemStatLines, salvageYield, sellPrice, type ItemInstance } from '../game/sim/items';
 import { itemArtUrl, rarityIconUrl } from '../app/assets';
@@ -76,6 +77,7 @@ interface TooltipContentProps {
 export function ItemTooltipContent({ item, compare, t, children }: TooltipContentProps) {
   const base = baseById(item.baseId);
   const legendary = item.legendaryId ? legendaryById(item.legendaryId) : null;
+  const itemSet = item.setId ? setById(item.setId) : null;
   const lines = itemStatLines(item);
   const baseLines = lines.filter((l) => l.source === 'implicit' || l.source === 'fixed');
   const upgradeLines = lines.filter((l) => l.source === 'upgrade');
@@ -142,6 +144,21 @@ export function ItemTooltipContent({ item, compare, t, children }: TooltipConten
         <section className="tip__power">
           <h4 className="tip__section">{t('inv.power')}</h4>
           <p>{t(legendary.descKey)}</p>
+        </section>
+      ) : null}
+
+      {itemSet ? (
+        <section className="tip__set">
+          <h4 className="tip__section">{t(itemSet.nameKey)}</h4>
+          <p className="tip__set-desc">{t(itemSet.descKey)}</p>
+          <ul className="tip__set-bonuses">
+            <li>
+              <strong>{t('inv.setTwo')}</strong> {t(itemSet.twoKey)}
+            </li>
+            <li>
+              <strong>{t('inv.setFour')}</strong> {t(itemSet.fourKey)}
+            </li>
+          </ul>
         </section>
       ) : null}
 

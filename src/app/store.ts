@@ -19,7 +19,13 @@ import type { EquipSlot, MaterialId } from '../content/items';
 import { translate, type Locale, type LocaleKey } from '../content/locales';
 import { applyXpGain, LEVEL_REWARDS, type AttrId } from '../content/progression';
 import type { QuestDef, QuestEventKind } from '../content/quests';
-import { equipmentToGear, type ItemInstance } from '../game/sim/items';
+import { equipmentToGear, equippedSetCounts, type ItemInstance } from '../game/sim/items';
+import {
+  ACHIEVEMENT_IDS,
+  achievementById,
+  eliteKillAchievementsFor,
+  type AchievementId,
+} from '../content/achievements';
 import {
   addGold,
   addLootItem,
@@ -191,6 +197,47 @@ export interface HudState {
   emberStreakTimer: number;
 }
 
+/** D-23 (B): persistent per-browser achievements & selected title. */
+export interface AchievementState {
+  unlocked: string[];
+  titleId: string | null;
+  eliteKills: number;
+}
+
+export const ACHIEVEMENTS_STORAGE_KEY = 'duskhollow.d23.achievements';
+
+function loadAchievements(): AchievementState {
+  try {
+    if (typeof localStorage === 'undefined') return { unlocked: [], titleId: null, eliteKills: 0 };
+    const raw = JSON.parse(localStorage.getItem(ACHIEVEMENTS_STORAGE_KEY) ?? 'null') as
+      | { unlocked?: unknown; titleId?: unknown; eliteKills?: unknown }
+      | null;
+    const known = new Set<string>(ACHIEVEMENT_IDS);
+    const unlocked = Array.isArray(raw?.unlocked)
+      ? raw!.unlocked.filter((id): id is string => typeof id === 'string' && known.has(id))
+      : [];
+    const titleId =
+      typeof raw?.titleId === 'string' && unlocked.includes(raw.titleId) && achievementById(raw.titleId)
+        ? raw.titleId
+        : null;
+    const eliteKills =
+      typeof raw?.eliteKills === 'number' && Number.isFinite(raw.eliteKills)
+        ? Math.max(0, Math.floor(raw.eliteKills))
+        : 0;
+    return { unlocked: [...new Set(unlocked)], titleId, eliteKills };
+  } catch {
+    return { unlocked: [], titleId: null, eliteKills: 0 };
+  }
+}
+
+function persistAchievements(next: AchievementState): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(ACHIEVEMENTS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+}
+
 /** D-22 (A2): transient boss intro / phase / defeat cinematic card. */
 export interface BossCardState {
   id: number;
@@ -232,6 +279,8 @@ export interface UiState {
   chapter: ChapterState;
   /** D-22 (A2): boss intro / phase / defeat cinematic card (transient). */
   bossCard: BossCardState | null;
+  /** D-23 (B): achievements + selected title (localStorage). */
+  achievements: AchievementState;
   /** D-5 / D-7: open settlement summary after defeating a chapter boss (transient). */
   chapterClear: ChapterClearSummary | null;
   /** D-9: three-ending choice dialog open after the Chapter 4 settlement (transient). */
@@ -539,6 +588,7 @@ function createInitialState(): UiState {
     riftRun: null,
     riftClear: null,
     bossCard: null,
+    achievements: loadAchievements(),
     subtitle: null,
     save: { hydrated: false, lastSavedAt: null, backend: saveBackend.kind },
     toast: null,
@@ -692,6 +742,50 @@ export function clearBossCardAction(id: number): void {
   if (state.bossCard?.id === id) setState({ ...state, bossCard: null });
 }
 
+/** D-23 (B): unlock an achievement (idempotent) and show a loot toast. */
+export function unlockAchievementAction(id: AchievementId): boolean {
+  const def = achievementById(id);
+  if (!def || state.achievements.unlocked.includes(id)) return false;
+  const next: AchievementState = {
+    ...state.achievements,
+    unlocked: [...state.achievements.unlocked, id],
+  };
+  persistAchievements(next);
+  setState({ ...state, achievements: next });
+  pushToast('banner.achievement', { name: translate(state.settings.locale, def.nameKey) }, 'loot');
+  return true;
+}
+
+/** D-23 (B): count an elite kill and unlock elite-kill achievements at 1 / 10. */
+export function recordEliteKillAction(): void {
+  const next: AchievementState = { ...state.achievements, eliteKills: state.achievements.eliteKills + 1 };
+  persistAchievements(next);
+  setState({ ...state, achievements: next });
+  for (const id of eliteKillAchievementsFor(next.eliteKills)) unlockAchievementAction(id);
+}
+
+export function selectTitleAction(titleId: string | null): void {
+  if (titleId && (!state.achievements.unlocked.includes(titleId) || !achievementById(titleId))) return;
+  const next: AchievementState = { ...state.achievements, titleId };
+  persistAchievements(next);
+  setState({ ...state, achievements: next });
+}
+
+export function checkGearAchievementsAction(): void {
+  const eq = state.profile.equipment;
+  if (Object.values(eq).some((item) => item?.rarity === 'legendary')) unlockAchievementAction('legendKeeper');
+  if (equippedSetCounts(eq).some((entry) => entry.pieces >= 4)) unlockAchievementAction('setCollector');
+}
+
+export function checkChapterAchievementsAction(): void {
+  const c = state.chapter;
+  if (c.ch1Cleared && c.ch2Cleared && c.ch3Cleared && c.ch4Cleared) unlockAchievementAction('worldWalker');
+}
+
+export function checkRiftAchievementAction(tier: number): void {
+  if (tier >= 5) unlockAchievementAction('riftVeteran');
+}
+
 /** D-5: show a boss telegraph subtitle (call on SimEvent only, never per frame). */
 export function pushSubtitleAction(key: LocaleKey, vars?: Record<string, string | number>): void {
   subtitleCounter += 1;
@@ -739,6 +833,7 @@ export function completeChapterAction(chapterId: ChapterId = 'ch1'): ChapterClea
     hub,
     chapterClear: summary,
   });
+  checkChapterAchievementsAction();
   void requestSaveNow();
   return summary;
 }
@@ -835,6 +930,7 @@ export function completeRiftAction(): RiftClearSummary | null {
     reward: res.reward,
   };
   setState({ ...state, build: res.build, profile: res.profile, chapter: res.chapter, riftClear: summary });
+  checkRiftAchievementAction(summary.tier);
   void requestSaveNow();
   return summary;
 }
@@ -896,6 +992,7 @@ export function pickupItemAction(item: ItemInstance): boolean {
   const res = addLootItem(state.profile, item);
   if (!res.added) return false;
   updateProfile(res.profile);
+  checkGearAchievementsAction();
   return true;
 }
 
@@ -904,6 +1001,7 @@ export function equipItemAction(uid: string): { ok: boolean; reason?: string; sl
   if (!res.ok) return { ok: false, reason: res.reason };
   updateProfile(res.profile);
   questEventAction('equip');
+  checkGearAchievementsAction();
   return { ok: true, slot: res.slot };
 }
 

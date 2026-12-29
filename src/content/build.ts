@@ -453,7 +453,7 @@ export function computeBuildMods(build: BuildState, gear: GearStats = EMPTY_GEAR
     Math.max(0, num('damageReductionPct') + gear.damageReductionPct),
   );
 
-  return {
+  const mods: BuildMods = {
     classId: kit.id,
     maxHpMult: 1 + num('maxHpPct'),
     maxHpFlat: gear.maxHp + attrs.vigor * ATTR_DEFS.vigor.maxHpFlat,
@@ -492,6 +492,58 @@ export function computeBuildMods(build: BuildState, gear: GearStats = EMPTY_GEAR
     talentStats: t,
     powers: new Set(gear.powers),
   };
+
+  // D-23: twelve additional legendary powers (pool 6 → 18) wired as build-level modifiers.
+  const has = (power: string): boolean => mods.powers.has(power);
+  if (has('stormLantern')) {
+    mods.maxResourceBonus += 18;
+    mods.resourceGainMult *= 1.12;
+  }
+  if (has('gravecallerMaul')) {
+    mods.damageMult *= 1.1;
+    mods.thornsDamage += 8;
+  }
+  if (has('huntersTalisman')) {
+    mods.critChance = Math.min(0.75, mods.critChance + 0.05);
+    mods.critMult += 0.2;
+  }
+  if (has('windstepBoots')) {
+    mods.moveSpeedMult *= 1.12;
+    mods.dodgeRechargeMult *= 0.8;
+  }
+  if (has('ironVowCuirass')) {
+    mods.maxHpMult *= 1.12;
+    mods.damageReduction = Math.min(0.6, mods.damageReduction + 0.03);
+  }
+  if (has('emberheartLocket')) {
+    mods.maxHpFlat += 35;
+    mods.damageReduction = Math.min(0.6, mods.damageReduction + 0.02);
+  }
+  if (has('kindlingWraps')) {
+    mods.burnDamageMult *= 1.2;
+    mods.skillDamageMult *= 1.08;
+  }
+  if (has('dawnwardSallet')) {
+    mods.damageMult *= 1.08;
+    mods.critChance = Math.min(0.75, mods.critChance + 0.04);
+  }
+  if (has('gloamstrideTreads')) {
+    mods.cooldownRate += 0.08;
+    mods.moveSpeedMult *= 1.05;
+  }
+  if (has('thornboundMail')) {
+    mods.thornsDamage += 15;
+    mods.damageReduction = Math.min(0.6, mods.damageReduction + 0.02);
+  }
+  if (has('aegisOfDusk')) {
+    mods.damageReduction = Math.min(0.6, mods.damageReduction + 0.03);
+    mods.maxHpFlat += 25;
+  }
+  if (has('oathbreakersCharm')) {
+    mods.maxResourceBonus += 20;
+    mods.resourceGainMult *= 1.15;
+  }
+  return mods;
 }
 
 /** Display summary of derived numbers (used by the build panel + HUD). */

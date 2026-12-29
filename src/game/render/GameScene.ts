@@ -27,6 +27,8 @@ import {
   pulseHurt,
   questEventAction,
   recordBestWave,
+  recordEliteKillAction,
+  unlockAchievementAction,
   setDead,
   setHud,
   setZoneAction,
@@ -1276,6 +1278,7 @@ export class GameScene extends Phaser.Scene {
           sfx.play('enemyDie');
           questEventAction('kill', ev.kind);
           codexDiscoverAction('monsters', ev.kind);
+          if (ev.elite) recordEliteKillAction();
           forceHud = true;
           break;
         }
@@ -2318,6 +2321,7 @@ export class GameScene extends Phaser.Scene {
           else sfx.play('bossSlam', { gain: 1 });
           questEventAction('bossKill', ev.boss);
           completeChapterAction(def.chapterId);
+          unlockAchievementAction('bellBreaker');
           pushBanner(CHAPTER_DEFS[def.chapterId].bannerKey);
           this.fx.push({
             kind: 'ring',
@@ -2434,6 +2438,7 @@ export class GameScene extends Phaser.Scene {
         // ---- D-22 (A3): Ember Streak milestones ----
         case 'ember-streak': {
           forceHud = true;
+          if (ev.streak >= 15) unlockAchievementAction('emberChain');
           if (ev.reward === 'heal') {
             pushBanner('banner.emberStreak', { n: ev.streak });
             pushToast('toast.emberStreakHeal', { n: ev.streak, amount: ev.amount ?? 0 }, 'loot');
