@@ -5872,6 +5872,41 @@ button.gloam-ascend__item.is-active {
   gap: 16px;
 }
 
+.chapter-clear__banner-wrap {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  max-height: 190px;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid rgba(208, 168, 92, 0.42);
+  background: #0c0b12;
+}
+
+.chapter-clear__banner {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+
+/* D-20: the short banner strip crops vertically; bias each illustration toward its focal band. */
+.chapter-clear[data-chapter='ch2'] .chapter-clear__banner {
+  object-position: 50% 5%;
+}
+
+.chapter-clear[data-chapter='ch4'] .chapter-clear__banner {
+  object-position: 50% 72%;
+  filter: brightness(1.15) contrast(1.03);
+}
+
+@media (max-height: 780px) {
+  .chapter-clear__banner-wrap {
+    max-height: 132px;
+  }
+}
+
 .chapter-clear__head {
   display: grid;
   grid-template-columns: 128px 1fr;

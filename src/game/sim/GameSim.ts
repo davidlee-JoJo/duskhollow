@@ -1926,6 +1926,8 @@ export class GameSim {
       addsSpawned: false,
       nextZoneId: 1,
     };
+    // D-20: one-shot intro signal (voice line + subtitle in the presentation layer).
+    this.emit({ type: 'boss-spawn', boss: def.id, pos: { ...pos } });
     return boss;
   }
 

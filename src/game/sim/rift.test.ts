@@ -17,7 +17,14 @@ import {
   type RiftRun,
 } from '../../content/rift';
 import { SAVE_VERSION, makeSaveData, migrateSave } from '../save/saveStore';
-import { ARENA_RIFT_VOID, arenaForZone, collides } from './arena';
+import {
+  ARENA_RIFT_ECLIPSE,
+  ARENA_RIFT_FORGE,
+  ARENA_RIFT_TIDE,
+  ARENA_RIFT_VOID,
+  arenaForZone,
+  collides,
+} from './arena';
 import {
   canReoath,
   createDefaultChapterState,
@@ -148,7 +155,7 @@ describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
       const keys = Object.keys(affix).filter((k) => k !== 'id' && k !== 'nameKey' && k !== 'descKey');
       expect(keys.length, id).toBeGreaterThan(0);
     }
-    // D-15: ten arena modules — the nine chapter modules plus the dedicated rift-void plate.
+    // D-15/D-20: thirteen arena modules — nine chapter modules plus four dedicated rift plates.
     expect(RIFT_ARENAS).toEqual([
       'ch1-a',
       'ch1-b',
@@ -160,6 +167,9 @@ describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
       'ch4-b',
       'ch4-boss',
       'rift-void',
+      'rift-tide',
+      'rift-forge',
+      'rift-eclipse',
     ]);
     expect(RIFT_BOSS_ECHOES).toEqual(['bellwarden', 'curator', 'regent', 'sovereign']);
 
@@ -249,13 +259,40 @@ describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
     const sim = new GameSim({ seed: 7, autoWaves: false, firstWaveDelay: 999, zoneId: 'rift', rift: run });
     expect(sim.arena).toBe(ARENA_RIFT_VOID);
 
-    // The new arena rolls deterministically alongside the nine chapter modules.
+    // The new arenas roll deterministically alongside the nine chapter modules.
     const arenas = new Set<string>();
-    for (let attempt = 0; attempt < 120; attempt += 1) {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
       arenas.add(rollRiftRun({ characterSeed: 4242, attempt, tier: 1 }).arenaId);
     }
     expect(arenas.has('rift-void')).toBe(true);
-    expect(arenas.size).toBe(10);
+    expect(arenas.has('rift-tide')).toBe(true);
+    expect(arenas.has('rift-forge')).toBe(true);
+    expect(arenas.has('rift-eclipse')).toBe(true);
+    expect(arenas.size).toBe(13);
+  });
+
+  it('supports the D-20 rift-tide / rift-forge / rift-eclipse arenas with walkable layouts', () => {
+    const cases = [
+      ['rift-tide', ARENA_RIFT_TIDE],
+      ['rift-forge', ARENA_RIFT_FORGE],
+      ['rift-eclipse', ARENA_RIFT_ECLIPSE],
+    ] as const;
+    for (const [id, arena] of cases) {
+      expect(arenaForZone(id)).toBe(arena);
+      expect(arenaForZone(id)).not.toBe(arenaForZone('proving'));
+      expect(collides(arena, arena.playerStart.x, arena.playerStart.y, 0.4), id).toBe(false);
+      expect(arena.chestPos, id).toBeDefined();
+      expect(collides(arena, arena.chestPos!.x, arena.chestPos!.y, 0.3), id).toBe(false);
+      for (const spawn of arena.spawnPoints) {
+        expect(collides(arena, spawn.x, spawn.y, 0.5), `${id} spawn`).toBe(false);
+      }
+      const run = mkRun({ arenaId: id });
+      expect(() => RiftRunSchema.parse(run)).not.toThrow();
+      const sim = new GameSim({ seed: 7, autoWaves: false, firstWaveDelay: 999, zoneId: 'rift', rift: run });
+      expect(sim.arena).toBe(arena);
+    }
+    const ids = new Set(cases.map(([, arena]) => arena));
+    expect(ids.size).toBe(3);
   });
 
   it('unlocks tiers progressively once Chapter 4 is cleared', () => {

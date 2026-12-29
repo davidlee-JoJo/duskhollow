@@ -131,6 +131,7 @@ export function App() {
         zoneId,
         bossPhase,
         victoryOpen: chapterClearOpen || endingOpen || riftClearOpen,
+        endingOpen,
       }),
     );
   }, [phase, zoneId, bossPhase, chapterClearOpen, endingOpen, riftClearOpen]);

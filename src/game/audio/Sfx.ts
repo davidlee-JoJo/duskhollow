@@ -4,8 +4,8 @@ import { audioUrl } from '../../app/assets';
  * D-6 — Sound effects.
  *
  * The 25 legacy events keep their procedural WebAudio synthesis as a fallback; D-6 adds
- * 30 new events (11 skills, 6 boss / new enemies, 13 hub & UI) for a total of 55, each
- * backed by a delivered WAV in `public/assets/audio/sfx_<snake_case>.wav`.
+ * 30 new events (11 skills, 6 boss / new enemies, 13 hub & UI) backed by delivered WAVs;
+ * D-20 adds 2 generated elite stingers (57 events total), all in `public/assets/audio/`.
  *
  * `play(name)` prefers the decoded sample and falls back to the synthesized version of the
  * legacy events when a file is missing, fails to decode or has not loaded yet. New events
@@ -77,12 +77,19 @@ export const NEW_SFX_NAMES = [
   'footstep4',
 ] as const;
 
+/**
+ * D-20 in-house generated SFX (ffmpeg synthesis, not in the delivered pack):
+ * elite spawn stinger + elite surge pulse (ready for the future elite-affix system).
+ */
+export const GENERATED_SFX_NAMES = ['eliteSpawn', 'eliteSurge'] as const;
+
 export type LegacySfxName = (typeof LEGACY_SFX_NAMES)[number];
 export type NewSfxName = (typeof NEW_SFX_NAMES)[number];
-export type SfxName = LegacySfxName | NewSfxName;
+export type GeneratedSfxName = (typeof GENERATED_SFX_NAMES)[number];
+export type SfxName = LegacySfxName | NewSfxName | GeneratedSfxName;
 
-export const SFX_NAMES: readonly SfxName[] = [...LEGACY_SFX_NAMES, ...NEW_SFX_NAMES];
-export const SFX_COUNT = SFX_NAMES.length; // 55
+export const SFX_NAMES: readonly SfxName[] = [...LEGACY_SFX_NAMES, ...NEW_SFX_NAMES, ...GENERATED_SFX_NAMES];
+export const SFX_COUNT = SFX_NAMES.length; // 57
 
 const LEGACY_SET: ReadonlySet<string> = new Set(LEGACY_SFX_NAMES);
 
@@ -122,6 +129,8 @@ const SFX_TRIM: Partial<Record<SfxName, number>> = {
   meteorImpact: 1.05,
   death: 1.0,
   levelUp: 0.95,
+  eliteSpawn: 1.0,
+  eliteSurge: 0.95,
 };
 
 export interface SfxVolumes {
@@ -211,7 +220,7 @@ class Sfx {
     this.preloadPromise = this.preloadAll();
   }
 
-  /** Fetch + decode all 55 WAVs once the AudioContext exists. Failures are recorded per file. */
+  /** Fetch + decode all SFX WAVs once the AudioContext exists. Failures are recorded per file. */
   private async preloadAll(): Promise<void> {
     const ctx = this.ctx;
     if (!ctx || typeof fetch !== 'function') return;

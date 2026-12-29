@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { AMBIENT_TRACKS, MUSIC_TRACKS } from '../../app/assets';
 import { migrateSettings } from '../../app/store';
 import { AudioDirector } from './AudioDirector';
-import { titleVoiceFile, voiceOver } from './voice';
+import { bossVoiceFile, titleVoiceFile, voiceOver } from './voice';
 import {
+  GENERATED_SFX_NAMES,
   LEGACY_SFX_NAMES,
   NEW_SFX_NAMES,
   SFX_COUNT,
@@ -29,11 +30,12 @@ const existsPublic = (file: string): boolean => publicAudioFiles.has(file);
 const existsIncoming = (file: string): boolean => incomingAudioFiles.has(file);
 
 describe('D-6 — SFX names, file mapping and delivered files', () => {
-  it('defines 55 unique events: the 25 legacy names plus 30 new ones', () => {
+  it('defines 57 unique events: 25 legacy + 30 delivered new + 2 D-20 generated', () => {
     expect(LEGACY_SFX_NAMES).toHaveLength(25);
     expect(NEW_SFX_NAMES).toHaveLength(30);
-    expect(SFX_COUNT).toBe(55);
-    expect(new Set(SFX_NAMES).size).toBe(55);
+    expect(GENERATED_SFX_NAMES).toEqual(['eliteSpawn', 'eliteSurge']);
+    expect(SFX_COUNT).toBe(57);
+    expect(new Set(SFX_NAMES).size).toBe(57);
     expect(new Set([...LEGACY_SFX_NAMES, ...NEW_SFX_NAMES]).size).toBe(55);
   });
 
@@ -53,22 +55,26 @@ describe('D-6 — SFX names, file mapping and delivered files', () => {
     expect(sfxFileName('questComplete')).toBe('sfx_quest_complete.wav');
     expect(sfxFileName('footstep1')).toBe('sfx_footstep_1.wav');
     expect(sfxFileName('footstep4')).toBe('sfx_footstep_4.wav');
+    expect(sfxFileName('eliteSpawn')).toBe('sfx_elite_spawn.wav');
+    expect(sfxFileName('eliteSurge')).toBe('sfx_elite_surge.wav');
   });
 
-  it('resolves every event to a unique WAV that exists in public/assets/audio and art/incoming/audio', () => {
+  it('resolves every event to a unique WAV in public audio (delivered ones also in art/incoming/audio)', () => {
     const names = SFX_NAMES.map((name) => sfxFileName(name));
-    expect(new Set(names).size).toBe(55);
+    expect(new Set(names).size).toBe(57);
+    const delivered = new Set([...LEGACY_SFX_NAMES, ...NEW_SFX_NAMES].map((name) => sfxFileName(name)));
     for (const file of names) {
       expect(existsPublic(file), `public ${file}`).toBe(true);
-      expect(existsIncoming(file), `incoming ${file}`).toBe(true);
+      if (delivered.has(file)) expect(existsIncoming(file), `incoming ${file}`).toBe(true);
+      else expect(existsIncoming(file), `incoming ${file}`).toBe(false);
     }
-    // D-19: 65 delivered media files + music_rift.ogg + six Chapter 2–4 themes + two TTS prologue clips = 74 files.
+    // D-20: 57 SFX + 15 music + 6 ambience + 10 voice files (2 title + 8 boss intro) = 88 files.
     const out = [...publicAudioFiles];
-    expect(out).toHaveLength(74);
-    expect(out.filter((f) => /^sfx_.*\.wav$/.test(f))).toHaveLength(55);
-    expect(out.filter((f) => /^music_.*\.ogg$/.test(f))).toHaveLength(14);
-    expect(out.filter((f) => /^amb_.*\.ogg$/.test(f))).toHaveLength(3);
-    expect(out.filter((f) => /^vo_.*\.mp3$/.test(f))).toHaveLength(2);
+    expect(out).toHaveLength(88);
+    expect(out.filter((f) => /^sfx_.*\.wav$/.test(f))).toHaveLength(57);
+    expect(out.filter((f) => /^music_.*\.ogg$/.test(f))).toHaveLength(15);
+    expect(out.filter((f) => /^amb_.*\.ogg$/.test(f))).toHaveLength(6);
+    expect(out.filter((f) => /^vo_.*\.mp3$/.test(f))).toHaveLength(10);
     // Vendor README / MANIFEST stay in art/incoming/audio only.
     expect(existsPublic('README.md')).toBe(false);
     expect(existsPublic('MANIFEST.json')).toBe(false);
@@ -94,9 +100,9 @@ describe('D-6 — SFX names, file mapping and delivered files', () => {
 });
 
 describe('D-6 — music / ambience routing', () => {
-  it('has specs for all 14 music tracks and 3 ambient loops, each backed by an OGG', () => {
-    expect(MUSIC_TRACKS).toHaveLength(14);
-    expect(AMBIENT_TRACKS).toHaveLength(3);
+  it('has specs for all 15 music tracks and 6 ambient loops, each backed by an OGG', () => {
+    expect(MUSIC_TRACKS).toHaveLength(15);
+    expect(AMBIENT_TRACKS).toHaveLength(6);
     for (const id of MUSIC_TRACKS) {
       const spec = MUSIC_SPECS[id];
       expect(spec).toBeDefined();
@@ -174,30 +180,32 @@ describe('D-6 — music / ambience routing', () => {
     expect(MUSIC_SCENES['ch1-b'].ambient).toBe('amb_ch1_chapel');
     expect(MUSIC_SCENES.hub.ambient).toBe('amb_hub_embers');
     expect(MUSIC_SCENES['ch1-boss'].ambient).toBeNull();
-    // D-19: Chapters 2–4 now route to their own generated explore/boss tracks.
+    // D-19/D-20: Chapters 2–4 route to their own generated explore/boss tracks and chapter ambience loops.
     expect(MUSIC_SCENES['ch2-a'].music).toBe('music_ch2_explore');
-    expect(MUSIC_SCENES['ch2-a'].ambient).toBe('amb_ch1_wind');
+    expect(MUSIC_SCENES['ch2-a'].ambient).toBe('amb_ch2_marsh');
     expect(MUSIC_SCENES['ch2-b'].music).toBe('music_ch2_explore');
-    expect(MUSIC_SCENES['ch2-b'].ambient).toBe('amb_ch1_chapel');
+    expect(MUSIC_SCENES['ch2-b'].ambient).toBe('amb_ch2_marsh');
     expect(MUSIC_SCENES['ch2-boss'].music).toBe('music_ch2_boss');
     expect(MUSIC_SCENES['ch2-boss'].ambient).toBeNull();
     expect(MUSIC_SCENES['ch2-boss-p3'].music).toBe('music_ch2_boss');
     expect(MUSIC_SCENES['ch3-a'].music).toBe('music_ch3_explore');
-    expect(MUSIC_SCENES['ch3-a'].ambient).toBe('amb_ch1_wind');
+    expect(MUSIC_SCENES['ch3-a'].ambient).toBe('amb_ch3_forge');
     expect(MUSIC_SCENES['ch3-b'].music).toBe('music_ch3_explore');
-    expect(MUSIC_SCENES['ch3-b'].ambient).toBe('amb_ch1_chapel');
+    expect(MUSIC_SCENES['ch3-b'].ambient).toBe('amb_ch3_forge');
     expect(MUSIC_SCENES['ch3-boss'].music).toBe('music_ch3_boss');
     expect(MUSIC_SCENES['ch3-boss'].ambient).toBeNull();
     expect(MUSIC_SCENES['ch3-boss-p3'].music).toBe('music_ch3_boss');
     expect(MUSIC_SCENES['ch4-a'].music).toBe('music_ch4_explore');
-    expect(MUSIC_SCENES['ch4-a'].ambient).toBe('amb_ch1_wind');
+    expect(MUSIC_SCENES['ch4-a'].ambient).toBe('amb_ch4_ash');
     expect(MUSIC_SCENES['ch4-b'].music).toBe('music_ch4_explore');
-    expect(MUSIC_SCENES['ch4-b'].ambient).toBe('amb_ch1_chapel');
+    expect(MUSIC_SCENES['ch4-b'].ambient).toBe('amb_ch4_ash');
     expect(MUSIC_SCENES['ch4-boss'].music).toBe('music_ch4_boss');
     expect(MUSIC_SCENES['ch4-boss'].ambient).toBeNull();
     expect(MUSIC_SCENES['ch4-boss-p3'].music).toBe('music_ch4_boss');
     expect(MUSIC_SCENES.rift.music).toBe('music_rift');
     expect(MUSIC_SCENES.rift.ambient).toBe('amb_ch1_wind');
+    expect(MUSIC_SCENES.ending.music).toBe('music_ending');
+    expect(MUSIC_SCENES.ending.ambient).toBeNull();
   });
 });
 
@@ -211,7 +219,7 @@ describe('D-15 — generated rift theme and TTS prologue voice-over', () => {
     expect(spec.generated).toBe(true);
     expect(MUSIC_TRACKS).toContain('music_rift');
     expect(existsPublic('music_rift.ogg')).toBe(true);
-    // D-19: the in-house ACE-Step tracks (rift + Chapter 2–4 explore/boss) are flagged generated; delivered tracks are not.
+    // D-19/D-20: the in-house ACE-Step tracks (rift, Chapter 2–4 explore/boss, ending) are flagged generated; delivered tracks are not.
     expect(MUSIC_TRACKS.filter((id) => MUSIC_SPECS[id].generated)).toEqual([
       'music_rift',
       'music_ch2_explore',
@@ -220,6 +228,7 @@ describe('D-15 — generated rift theme and TTS prologue voice-over', () => {
       'music_ch3_boss',
       'music_ch4_explore',
       'music_ch4_boss',
+      'music_ending',
     ]);
     expect(musicSceneFor({ phase: 'playing', zoneId: 'rift', bossPhase: null, victoryOpen: false })).toBe('rift');
     expect(musicSceneFor({ phase: 'playing', zoneId: 'rift', bossPhase: 3, victoryOpen: false })).toBe('ch1-boss-p3');
@@ -289,6 +298,67 @@ describe('D-19 — Chapter 2–4 dedicated generated music', () => {
     expect(MUSIC_SCENES['ch3-boss-p3'].music).toBe('music_ch3_boss');
     expect(MUSIC_SCENES['ch4-a'].music).toBe('music_ch4_explore');
     expect(MUSIC_SCENES['ch4-boss-p3'].music).toBe('music_ch4_boss');
+  });
+});
+
+describe('D-20 — ending theme, chapter ambience loops, boss intro voices and elite stingers', () => {
+  it('routes the ending dialog to the generated music_ending track (takes precedence over victory)', () => {
+    const spec = MUSIC_SPECS.music_ending;
+    expect(spec.file).toBe('music_ending.ogg');
+    expect(spec.loop).toBe(true);
+    expect(spec.seamFade).toBe(false);
+    expect(spec.generated).toBe(true);
+    expect(existsPublic('music_ending.ogg')).toBe(true);
+    expect(
+      musicSceneFor({ phase: 'playing', zoneId: 'ch4-boss', bossPhase: 3, victoryOpen: true, endingOpen: true }),
+    ).toBe('ending');
+    expect(
+      musicSceneFor({ phase: 'playing', zoneId: 'ch4-boss', bossPhase: 3, victoryOpen: true, endingOpen: false }),
+    ).toBe('victory');
+    expect(musicSceneFor({ phase: 'playing', zoneId: 'hub', bossPhase: null, victoryOpen: false, endingOpen: true })).toBe(
+      'ending',
+    );
+    expect(musicSceneFor({ phase: 'intro', zoneId: 'hub', bossPhase: null, victoryOpen: false, endingOpen: true })).toBe(
+      'title',
+    );
+  });
+
+  it('ships three generated chapter ambience loops routed per chapter', () => {
+    const expected = ['amb_ch2_marsh', 'amb_ch3_forge', 'amb_ch4_ash'] as const;
+    for (const id of expected) {
+      expect(AMBIENT_TRACKS).toContain(id);
+      const spec = AMBIENT_SPECS[id];
+      expect(spec.loop).toBe(true);
+      expect(spec.seamFade).toBe(false);
+      expect(spec.generated).toBe(true);
+      expect(existsPublic(spec.file), spec.file).toBe(true);
+      expect(existsIncoming(spec.file), `incoming ${spec.file}`).toBe(false);
+    }
+    expect(MUSIC_SCENES['ch2-a'].ambient).toBe('amb_ch2_marsh');
+    expect(MUSIC_SCENES['ch2-b'].ambient).toBe('amb_ch2_marsh');
+    expect(MUSIC_SCENES['ch3-a'].ambient).toBe('amb_ch3_forge');
+    expect(MUSIC_SCENES['ch3-b'].ambient).toBe('amb_ch3_forge');
+    expect(MUSIC_SCENES['ch4-a'].ambient).toBe('amb_ch4_ash');
+    expect(MUSIC_SCENES['ch4-b'].ambient).toBe('amb_ch4_ash');
+  });
+
+  it('maps boss intro voices for both locales and ships all eight clips', () => {
+    const bosses = ['bellwarden', 'curator', 'regent', 'sovereign'] as const;
+    for (const boss of bosses) {
+      expect(bossVoiceFile(boss, 'zh-TW')).toBe(`vo_boss_${boss}_zh.mp3`);
+      expect(bossVoiceFile(boss, 'en')).toBe(`vo_boss_${boss}_en.mp3`);
+      expect(existsPublic(`vo_boss_${boss}_zh.mp3`)).toBe(true);
+      expect(existsPublic(`vo_boss_${boss}_en.mp3`)).toBe(true);
+      expect(existsIncoming(`vo_boss_${boss}_zh.mp3`)).toBe(false);
+    }
+  });
+
+  it('ships the two generated elite SFX and keeps them public-only', () => {
+    for (const name of GENERATED_SFX_NAMES) {
+      const file = sfxFileName(name);
+      expect(existsPublic(file)).toBe(true);
+      expect(existsIncoming(file)).toBe(false);
+    }
   });
 });
 

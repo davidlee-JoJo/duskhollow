@@ -407,6 +407,96 @@ export const ARENA_RIFT_VOID: ArenaDef = {
   chestPos: { x: 25.2, y: 21.2 },
 };
 
+/**
+ * D-20 rift-tide 溺沒柱廊: a drowned sea-stone colonnade ringed by teal water —
+ * four corner pillars, twin coral rubble heaps and left/right stone braziers.
+ */
+export const ARENA_RIFT_TIDE: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'tide-pillar-nw', kind: 'pillar', pos: { x: 8.8, y: 8.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'tide-pillar-ne', kind: 'pillar', pos: { x: 23.2, y: 8.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'tide-pillar-sw', kind: 'pillar', pos: { x: 8.8, y: 17.8 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'tide-pillar-se', kind: 'pillar', pos: { x: 23.2, y: 17.8 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'tide-coral-w', kind: 'rubble', pos: { x: 12.4, y: 12.6 }, radius: 0.85, height: 0.65, footRadius: 0.85 },
+    { id: 'tide-coral-e', kind: 'rubble', pos: { x: 19.6, y: 12.6 }, radius: 0.85, height: 0.65, footRadius: 0.85 },
+    { id: 'tide-brazier-w', kind: 'brazier', pos: { x: 4.8, y: 13.0 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'tide-brazier-e', kind: 'brazier', pos: { x: 27.2, y: 13.0 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 3.8 },
+    { x: 5.4, y: 8.6 },
+    { x: 26.6, y: 8.6 },
+    { x: 5.2, y: 17.6 },
+    { x: 26.8, y: 17.6 },
+    { x: 9.6, y: 22.4 },
+    { x: 22.4, y: 22.4 },
+  ],
+  playerStart: { x: 16, y: 20.4 },
+  chestPos: { x: 25.2, y: 21.2 },
+};
+
+/**
+ * D-20 rift-forge 熔爐聖所: a floating basalt forge ringed by cooling lava —
+ * four heavy corner pillars, twin slag heaps and left/right ember braziers.
+ */
+export const ARENA_RIFT_FORGE: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'forge-pillar-nw', kind: 'pillar', pos: { x: 9.2, y: 8.6 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'forge-pillar-ne', kind: 'pillar', pos: { x: 22.8, y: 8.6 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'forge-pillar-sw', kind: 'pillar', pos: { x: 9.2, y: 17.4 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'forge-pillar-se', kind: 'pillar', pos: { x: 22.8, y: 17.4 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'forge-slag-w', kind: 'rubble', pos: { x: 13.2, y: 13.4 }, radius: 0.85, height: 0.65, footRadius: 0.85 },
+    { id: 'forge-slag-e', kind: 'rubble', pos: { x: 18.8, y: 13.4 }, radius: 0.85, height: 0.65, footRadius: 0.85 },
+    { id: 'forge-brazier-w', kind: 'brazier', pos: { x: 4.8, y: 13.0 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'forge-brazier-e', kind: 'brazier', pos: { x: 27.2, y: 13.0 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 3.8 },
+    { x: 5.4, y: 8.6 },
+    { x: 26.6, y: 8.6 },
+    { x: 5.2, y: 17.6 },
+    { x: 26.8, y: 17.6 },
+    { x: 9.6, y: 22.4 },
+    { x: 22.4, y: 22.4 },
+  ],
+  playerStart: { x: 16, y: 20.4 },
+  chestPos: { x: 25.2, y: 21.2 },
+};
+
+/**
+ * D-20 rift-eclipse 日蝕聖所: an ash-marble sanctuary suspended in violet void —
+ * four obsidian corner pillars, twin rubble shards and left/right violet braziers.
+ */
+export const ARENA_RIFT_ECLIPSE: ArenaDef = {
+  cols: COLS,
+  rows: ROWS,
+  obstacles: [
+    { id: 'eclipse-pillar-nw', kind: 'pillar', pos: { x: 8.8, y: 8.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'eclipse-pillar-ne', kind: 'pillar', pos: { x: 23.2, y: 8.2 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'eclipse-pillar-sw', kind: 'pillar', pos: { x: 8.8, y: 17.8 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'eclipse-pillar-se', kind: 'pillar', pos: { x: 23.2, y: 17.8 }, radius: 0.95, height: 2.4, footRadius: 0.9 },
+    { id: 'eclipse-shard-w', kind: 'rubble', pos: { x: 12.6, y: 13.2 }, radius: 0.85, height: 0.65, footRadius: 0.85 },
+    { id: 'eclipse-shard-e', kind: 'rubble', pos: { x: 19.4, y: 13.2 }, radius: 0.85, height: 0.65, footRadius: 0.85 },
+    { id: 'eclipse-brazier-w', kind: 'brazier', pos: { x: 4.8, y: 13.0 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+    { id: 'eclipse-brazier-e', kind: 'brazier', pos: { x: 27.2, y: 13.0 }, radius: 0.8, height: 1.15, footRadius: 0.75 },
+  ],
+  spawnPoints: [
+    { x: 16, y: 3.8 },
+    { x: 5.4, y: 8.6 },
+    { x: 26.6, y: 8.6 },
+    { x: 5.2, y: 17.6 },
+    { x: 26.8, y: 17.6 },
+    { x: 9.6, y: 22.4 },
+    { x: 22.4, y: 22.4 },
+  ],
+  playerStart: { x: 16, y: 20.4 },
+  chestPos: { x: 25.2, y: 21.2 },
+};
+
 /** Arena override for chapter / rift zones; the proving ground and hub resolve to the classic ARENA. */
 export function arenaForZone(zone: string): ArenaDef {
   if (zone === 'ch1-a') return ARENA_CH1_A;
@@ -422,6 +512,9 @@ export function arenaForZone(zone: string): ArenaDef {
   if (zone === 'ch4-b') return ARENA_CH4_B;
   if (zone === 'ch4-boss') return ARENA_CH4_BOSS;
   if (zone === 'rift-void') return ARENA_RIFT_VOID;
+  if (zone === 'rift-tide') return ARENA_RIFT_TIDE;
+  if (zone === 'rift-forge') return ARENA_RIFT_FORGE;
+  if (zone === 'rift-eclipse') return ARENA_RIFT_ECLIPSE;
   return ARENA;
 }
 

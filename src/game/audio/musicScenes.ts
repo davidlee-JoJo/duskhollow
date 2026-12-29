@@ -39,12 +39,18 @@ export const MUSIC_SPECS: Record<MusicTrackId, TrackSpec> = {
   music_ch3_boss: { file: 'music_ch3_boss.ogg', loop: true, seamFade: false, generated: true },
   music_ch4_explore: { file: 'music_ch4_explore.ogg', loop: true, seamFade: false, generated: true },
   music_ch4_boss: { file: 'music_ch4_boss.ogg', loop: true, seamFade: false, generated: true },
+  // D-20: shared ending theme (ACE-Step 1.5, 118.8 s, −15 LUFS, 0.25 s/0.4 s fades) played while the ending dialog is open.
+  music_ending: { file: 'music_ending.ogg', loop: true, seamFade: false, generated: true },
 };
 
 export const AMBIENT_SPECS: Record<AmbientTrackId, TrackSpec> = {
   amb_hub_embers: { file: 'amb_hub_embers.ogg', loop: true, seamFade: false },
   amb_ch1_wind: { file: 'amb_ch1_wind.ogg', loop: true, seamFade: false },
   amb_ch1_chapel: { file: 'amb_ch1_chapel.ogg', loop: true, seamFade: false },
+  // D-20 generated chapter ambience loops (ACE-Step 1.5, 40 s, 0.35 s fades at the seam).
+  amb_ch2_marsh: { file: 'amb_ch2_marsh.ogg', loop: true, seamFade: false, generated: true },
+  amb_ch3_forge: { file: 'amb_ch3_forge.ogg', loop: true, seamFade: false, generated: true },
+  amb_ch4_ash: { file: 'amb_ch4_ash.ogg', loop: true, seamFade: false, generated: true },
 };
 
 export type MusicScene =
@@ -68,7 +74,8 @@ export type MusicScene =
   | 'ch4-boss'
   | 'ch4-boss-p3'
   | 'rift'
-  | 'victory';
+  | 'victory'
+  | 'ending';
 
 export interface MusicSceneDef {
   music: MusicTrackId;
@@ -83,24 +90,26 @@ export const MUSIC_SCENES: Record<MusicScene, MusicSceneDef> = {
   'ch1-b': { music: 'music_ch1_chapel', ambient: 'amb_ch1_chapel' },
   'ch1-boss': { music: 'music_boss_bellwarden', ambient: null },
   'ch1-boss-p3': { music: 'music_ch1_boss_p3', ambient: null },
-  // D-19: Chapter 2 has its own tidal explore + boss themes (ambience still the delivered CH1 loops).
-  'ch2-a': { music: 'music_ch2_explore', ambient: 'amb_ch1_wind' },
-  'ch2-b': { music: 'music_ch2_explore', ambient: 'amb_ch1_chapel' },
+  // D-19/D-20: Chapter 2 has its own tidal explore + boss themes and (D-20) marsh rain ambience.
+  'ch2-a': { music: 'music_ch2_explore', ambient: 'amb_ch2_marsh' },
+  'ch2-b': { music: 'music_ch2_explore', ambient: 'amb_ch2_marsh' },
   'ch2-boss': { music: 'music_ch2_boss', ambient: null },
   'ch2-boss-p3': { music: 'music_ch2_boss', ambient: null },
-  // D-19: Chapter 3 has its own forge-industrial explore + boss themes.
-  'ch3-a': { music: 'music_ch3_explore', ambient: 'amb_ch1_wind' },
-  'ch3-b': { music: 'music_ch3_explore', ambient: 'amb_ch1_chapel' },
+  // D-19/D-20: Chapter 3 has its own forge-industrial explore + boss themes and (D-20) forge ambience.
+  'ch3-a': { music: 'music_ch3_explore', ambient: 'amb_ch3_forge' },
+  'ch3-b': { music: 'music_ch3_explore', ambient: 'amb_ch3_forge' },
   'ch3-boss': { music: 'music_ch3_boss', ambient: null },
   'ch3-boss-p3': { music: 'music_ch3_boss', ambient: null },
-  // D-19: Chapter 4 has its own gothic explore + final-boss themes (eclipse vaults → cathedral → Ashen Throne).
-  'ch4-a': { music: 'music_ch4_explore', ambient: 'amb_ch1_wind' },
-  'ch4-b': { music: 'music_ch4_explore', ambient: 'amb_ch1_chapel' },
+  // D-19/D-20: Chapter 4 has its own gothic explore + final-boss themes and (D-20) ash wind ambience.
+  'ch4-a': { music: 'music_ch4_explore', ambient: 'amb_ch4_ash' },
+  'ch4-b': { music: 'music_ch4_explore', ambient: 'amb_ch4_ash' },
   'ch4-boss': { music: 'music_ch4_boss', ambient: null },
   'ch4-boss-p3': { music: 'music_ch4_boss', ambient: null },
   // D-15: Gloam Rifts have their own exploration theme (`music_rift`) with wind ambience; the echo boss's final phase switches to the P3 track.
   rift: { music: 'music_rift', ambient: 'amb_ch1_wind' },
   victory: { music: 'music_victory', ambient: null },
+  // D-20: ending epilogue theme (takes precedence over the victory theme while the ending dialog is open).
+  ending: { music: 'music_ending', ambient: null },
 };
 
 export interface MusicSceneInput {
@@ -109,11 +118,14 @@ export interface MusicSceneInput {
   bossPhase: 1 | 2 | 3 | null;
   /** True while a chapter settlement dialog is open. */
   victoryOpen: boolean;
+  /** D-20: true while the ending choice / epilogue dialog is open (takes precedence over victoryOpen). */
+  endingOpen?: boolean;
 }
 
 /** Map the current app state to the music scene (pure; used by App and unit tests). */
 export function musicSceneFor(input: MusicSceneInput): MusicScene {
   if (input.phase !== 'playing') return 'title';
+  if (input.endingOpen) return 'ending';
   if (input.victoryOpen) return 'victory';
   switch (input.zoneId) {
     case 'hub':

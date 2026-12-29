@@ -543,6 +543,7 @@ export type SimEvent =
       radius: number;
       windup: number;
     }
+  | { type: 'boss-spawn'; boss: BossId; pos: Vec2 }
   | { type: 'boss-phase'; boss: BossId; phase: BossPhase; pos: Vec2 }
   | { type: 'boss-strike'; boss: BossId; attack: BossZoneKind; pos: Vec2; radius: number; hit: boolean }
   | { type: 'boss-defeated'; boss: BossId; pos: Vec2 }

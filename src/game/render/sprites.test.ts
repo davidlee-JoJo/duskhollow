@@ -20,6 +20,7 @@ import {
   bossArtPhase,
   bossArtSrc,
   bossArtUrl,
+  chapterClearArtUrl,
   classCrestUrl,
   endingArtUrl,
   itemArtUrl,
@@ -48,9 +49,12 @@ import {
   VFX_FRAMES,
   VFX_FRAME_COUNT,
   VFX_SHEET_IDS,
+  VFX_SINGLE_IDS,
+  VFX_SINGLE_PX,
   vfxAtlasLoadList,
   vfxCellIndex,
   vfxFrameName,
+  vfxSingleTextureKey,
   vfxTextureKey,
   type VfxFrameId,
 } from './vfxArt';
@@ -70,6 +74,10 @@ const publicUiRarityIcons = new Set(
   Object.keys(import.meta.glob('../../../public/assets/art/ui/rarity-*.png')).map(baseName),
 );
 const publicMaps = new Set(Object.keys(import.meta.glob('../../../public/assets/art/maps/*.jpg')).map(baseName));
+const publicClearArts = new Set(
+  Object.keys(import.meta.glob('../../../public/assets/art/clear/*.jpg')).map(baseName),
+);
+const publicVfxArt = new Set(Object.keys(import.meta.glob('../../../public/assets/art/vfx/*.png')).map(baseName));
 
 describe('actor sprite atlases (Missing Art Pack)', () => {
   it('defines 4×4 idle/walk atlases for the three classes and four Chapter 1 enemies', () => {
@@ -235,7 +243,14 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
       expect(mapArtUrl(HUB_PLATES[id].mapId)).toContain(`assets/art/maps/map-${id}-hub.jpg`);
       expect(publicMaps.has(`map-${id}-hub.jpg`), `public assets/art/maps/map-${id}-hub.jpg`).toBe(true);
     }
-    expect(publicMaps.size).toBe(18);
+    // D-20: three new dedicated rift plates (tide / forge / eclipse) join the 18 existing maps.
+    expect(publicMaps.has('map-rift-tide.jpg')).toBe(true);
+    expect(publicMaps.has('map-rift-forge.jpg')).toBe(true);
+    expect(publicMaps.has('map-rift-eclipse.jpg')).toBe(true);
+    expect(mapArtUrl('rift-tide')).toContain('assets/art/maps/map-rift-tide.jpg');
+    expect(mapArtUrl('rift-forge')).toContain('assets/art/maps/map-rift-forge.jpg');
+    expect(mapArtUrl('rift-eclipse')).toContain('assets/art/maps/map-rift-eclipse.jpg');
+    expect(publicMaps.size).toBe(21);
     expect(endingArtUrl('rekindle')).toContain('assets/art/endings/ending-rekindle.jpg');
     expect(endingArtUrl('shatter')).toContain('assets/art/endings/ending-shatter.jpg');
     expect(endingArtUrl('bear')).toContain('assets/art/endings/ending-bear.jpg');
@@ -294,7 +309,7 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(publicUiRarityIcons.size).toBe(5);
   });
 
-  it('D-19: addresses the two additive VFX atlases and only clean 4×4 frame indexes', () => {
+  it('D-19/D-20: addresses the two additive VFX atlases plus four single additive sprites and clean frames only', () => {
     expect(VFX_SHEET_IDS).toEqual(['01', '02']);
     expect(VFX_CELL).toBe(256);
     expect(VFX_FRAME_COUNT).toBe(16);
@@ -302,16 +317,24 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(vfxFrameName(0)).toBe('0');
     expect(vfxFrameName(15)).toBe('15');
     expect(vfxCellIndex(3, 1)).toBe(13);
+    expect(VFX_SINGLE_IDS).toEqual(['meteor', 'lightning', 'holy', 'elite-aura']);
+    expect(VFX_SINGLE_PX).toBe(512);
+    expect(vfxSingleTextureKey('meteor')).toBe('vfx-meteor');
     const loadList = vfxAtlasLoadList();
-    expect(loadList).toHaveLength(2);
+    expect(loadList).toHaveLength(6);
     for (const def of loadList) {
-      expect(def.key).toBe(`vfx-${def.sheet}`);
-      expect(def.url).toContain(`assets/art/vfx/vfx-${def.sheet}.png`);
+      expect(def.key).toBe(`vfx-${def.sheet ?? def.single}`);
+      expect(def.url).toContain(`assets/art/vfx/vfx-${def.sheet ?? def.single}.png`);
     }
+    for (const id of ['vfx-01.png', 'vfx-02.png', 'vfx-meteor.png', 'vfx-lightning.png', 'vfx-holy.png', 'vfx-elite-aura.png']) {
+      expect(publicVfxArt.has(id), `public assets/art/vfx/${id}`).toBe(true);
+    }
+    expect(publicVfxArt.size).toBe(6);
     expect(vfxArtUrl('01')).toContain('assets/art/vfx/vfx-01.png');
+    expect(vfxArtUrl('meteor')).toContain('assets/art/vfx/vfx-meteor.png');
 
     // Named effects map to the specific clean cells chosen by visual QA.
-    const expected: Record<VfxFrameId, [string, number]> = {
+    const expected: Record<string, [string, number]> = {
       goldBurst: ['01', 3],
       fireRing: ['01', 4],
       fireSmoke: ['01', 8],
@@ -325,17 +348,38 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
       lootDust: ['02', 14],
       goldFlare: ['02', 15],
     };
-    expect(Object.keys(VFX_FRAMES).sort()).toEqual(Object.keys(expected).sort());
+    const singles: Record<string, string> = {
+      meteorTrail: 'meteor',
+      lightningStrike: 'lightning',
+      holyBurst: 'holy',
+      eliteAura: 'elite-aura',
+    };
+    expect(Object.keys(VFX_FRAMES).sort()).toEqual([...Object.keys(expected), ...Object.keys(singles)].sort());
     for (const id of Object.keys(expected) as VfxFrameId[]) {
       expect([VFX_FRAMES[id].sheet, VFX_FRAMES[id].frame]).toEqual(expected[id]);
       expect(VFX_FRAMES[id].frame).toBeGreaterThanOrEqual(0);
       expect(VFX_FRAMES[id].frame).toBeLessThan(VFX_FRAME_COUNT);
     }
+    for (const [id, single] of Object.entries(singles)) {
+      expect(VFX_FRAMES[id as VfxFrameId].single).toBe(single);
+    }
     // Deliberately unused (hard-cut) cells are not referenced by any effect.
-    const used = new Set(Object.values(VFX_FRAMES).map((def) => `${def.sheet}:${def.frame}`));
+    const used = new Set(
+      Object.values(VFX_FRAMES)
+        .filter((def) => def.sheet !== undefined)
+        .map((def) => `${def.sheet}:${def.frame}`),
+    );
     for (const bad of ['01:5', '01:12', '02:0', '02:1', '02:8', '02:9', '02:12']) {
       expect(used.has(bad), bad).toBe(false);
     }
+  });
+
+  it('D-20: ships four chapter settlement illustrations and addresses them via chapterClearArtUrl', () => {
+    for (const id of ['ch1', 'ch2', 'ch3', 'ch4'] as const) {
+      expect(chapterClearArtUrl(id)).toContain(`assets/art/clear/${id}.jpg`);
+      expect(publicClearArts.has(`${id}.jpg`), `public assets/art/clear/${id}.jpg`).toBe(true);
+    }
+    expect(publicClearArts.size).toBe(4);
   });
 
   it('gives Chapter 2–4 enemies their own art pack atlases (no aliases or placeholder tints)', () => {

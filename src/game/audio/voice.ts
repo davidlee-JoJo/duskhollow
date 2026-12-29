@@ -1,10 +1,19 @@
 import { audioUrl } from '../../app/assets';
+import type { BossId } from '../sim/types';
 
 /** D-15: title-screen prologue narration (BlueMagpie-TTS, Traditional Chinese / English). */
 export type TitleVoiceLocale = 'zh-TW' | 'en';
 
 export function titleVoiceFile(locale: TitleVoiceLocale | string): string {
   return locale === 'en' ? 'vo_title_en.mp3' : 'vo_title_zh.mp3';
+}
+
+/**
+ * D-20: boss intro one-liners (BlueMagpie-TTS, zh-TW / en) — played once when a boss spawns.
+ * Files live under `public/assets/audio/vo_boss_<boss>_<zh|en>.mp3`.
+ */
+export function bossVoiceFile(boss: BossId, locale: TitleVoiceLocale | string): string {
+  return `vo_boss_${boss}_${locale === 'en' ? 'en' : 'zh'}.mp3`;
 }
 
 /**

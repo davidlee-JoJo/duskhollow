@@ -223,6 +223,10 @@ describe('D-5 — Chapter 1 encounters & zone transitions', () => {
     expect(boss?.hp).toBe(Math.round(ENEMIES.bellwarden.hp));
     expect(simBoss.boss?.phase).toBe(1);
     expect(simBoss.chapterWavesTotal).toBe(1);
+    // D-20: spawning a boss emits a one-shot boss-spawn intro event (voice + subtitle).
+    const spawn = simBoss.drainEvents().find((e) => e.type === 'boss-spawn');
+    expect(spawn).toBeDefined();
+    if (spawn && spawn.type === 'boss-spawn') expect(spawn.boss).toBe('bellwarden');
     // A live boss never emits zone-clear through an empty-wave check.
     stepFrames(simBoss, 5);
     expect(simBoss.encounterCleared).toBe(false);

@@ -175,8 +175,9 @@ export const RiftAffixIdSchema = z.enum(RIFT_AFFIX_IDS);
 // ---------------------------------------------------------------------------
 
 /**
- * Rift arena modules: the nine reused chapter arenas plus (D-15) the dedicated
- * `rift-void` module with its own floating-island plate (`maps/map-rift-void.jpg`).
+ * Rift arena modules: the nine reused chapter arenas plus the dedicated rift-only
+ * modules — D-15 `rift-void` (`maps/map-rift-void.jpg`) and D-20 `rift-tide`,
+ * `rift-forge`, `rift-eclipse` (`maps/map-rift-tide.jpg`, …).
  */
 export const RIFT_ARENAS = [
   'ch1-a',
@@ -189,10 +190,13 @@ export const RIFT_ARENAS = [
   'ch4-b',
   'ch4-boss',
   'rift-void',
+  'rift-tide',
+  'rift-forge',
+  'rift-eclipse',
 ] as const;
 export type RiftArenaId = (typeof RIFT_ARENAS)[number];
 
-/** D-15: rift-only map plates (chapter arenas keep using `CHAPTER_ZONES[id]`). */
+/** D-15/D-20: rift-only map plates (chapter arenas keep using `CHAPTER_ZONES[id]`). */
 export interface RiftArenaPlate {
   /** Plate id passed to `mapArtUrl()` (loads `art/maps/map-<mapId>.jpg`). */
   mapId: string;
@@ -202,6 +206,9 @@ export interface RiftArenaPlate {
 
 export const RIFT_ARENA_PLATES: Partial<Record<RiftArenaId, RiftArenaPlate>> = {
   'rift-void': { mapId: 'rift-void', shade: 0.24, shadeColor: 0x0b0818 },
+  'rift-tide': { mapId: 'rift-tide', shade: 0.26, shadeColor: 0x07161c },
+  'rift-forge': { mapId: 'rift-forge', shade: 0.24, shadeColor: 0x150b08 },
+  'rift-eclipse': { mapId: 'rift-eclipse', shade: 0.24, shadeColor: 0x0c0a1c },
 };
 
 /** The echo boss is one of the four campaign bosses (scaled by tier/cycle/affixes). */

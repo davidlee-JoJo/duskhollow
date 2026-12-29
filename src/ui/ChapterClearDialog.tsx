@@ -1,4 +1,4 @@
-import { BOSS_ART_IDS, bossArtSrc } from '../app/assets';
+import { BOSS_ART_IDS, bossArtSrc, chapterClearArtUrl } from '../app/assets';
 import { itemName, rarityLabel } from '../app/format';
 import { useT } from '../app/i18n';
 import { leaveChapterClearAction, useUi } from '../app/store';
@@ -27,6 +27,17 @@ export function ChapterClearDialog() {
     <Modal open={open} labelledBy="chapter-clear-title" dismissible onClose={handleReturn} className="modal--chapter-clear">
       {clear && def ? (
         <div className="chapter-clear" data-chapter={def.id}>
+          <div className="chapter-clear__banner-wrap">
+            <img
+              className="chapter-clear__banner"
+              src={chapterClearArtUrl(def.id)}
+              alt=""
+              draggable={false}
+              onError={(e) => {
+                e.currentTarget.parentElement?.style.setProperty('display', 'none');
+              }}
+            />
+          </div>
           <header className="chapter-clear__head">
             <span className="chapter-clear__art-wrap" aria-hidden="true">
               {BOSS_ART_IDS.has(def.boss.id) ? (

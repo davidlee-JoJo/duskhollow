@@ -157,8 +157,20 @@ export function endingArtUrl(id: string): string {
   return assetUrl(`art/endings/ending-${id}.jpg`);
 }
 
-/** Additive combat VFX atlas (`vfx-01` / `vfx-02`, 4×4 cells of 256px). */
-export function vfxArtUrl(id: '01' | '02'): string {
+/**
+ * D-20: chapter settlement illustrations (CH1–CH4, 16:9 JPEG) shown in `ChapterClearDialog`.
+ */
+export type ChapterClearArtId = 'ch1' | 'ch2' | 'ch3' | 'ch4';
+export function chapterClearArtUrl(id: ChapterClearArtId): string {
+  return assetUrl(`art/clear/${id}.jpg`);
+}
+
+/**
+ * Additive combat VFX atlas art:
+ *  - D-19 sheets `vfx-01` / `vfx-02` (4×4 cells of 256px)
+ *  - D-20 single additive sprites `vfx-meteor` / `vfx-lightning` / `vfx-holy` / `vfx-elite-aura` (512px)
+ */
+export function vfxArtUrl(id: string): string {
   return assetUrl(`art/vfx/vfx-${id}.png`);
 }
 
@@ -171,6 +183,7 @@ export function vfxArtUrl(id: '01' | '02'): string {
  *  - D-15 `music_rift` (Gloam Rift theme)
  *  - D-19 `music_ch2_explore` / `music_ch2_boss` / `music_ch3_explore` / `music_ch3_boss` /
  *    `music_ch4_explore` / `music_ch4_boss` (dedicated Chapter 2–4 exploration and boss scores)
+ *  - D-20 `music_ending` (shared ending theme, played while the EndingDialog is open)
  * All are OGG Vorbis 48 kHz stereo. `music_victory` is the only one-shot track.
  */
 export const MUSIC_TRACKS = [
@@ -188,11 +201,22 @@ export const MUSIC_TRACKS = [
   'music_ch3_boss',
   'music_ch4_explore',
   'music_ch4_boss',
+  'music_ending',
 ] as const;
 export type MusicTrackId = (typeof MUSIC_TRACKS)[number];
 
-/** All 3 delivered ambient loops (40 s seamless loops). */
-export const AMBIENT_TRACKS = ['amb_hub_embers', 'amb_ch1_wind', 'amb_ch1_chapel'] as const;
+/**
+ * Background ambience loops: the 3 delivered 40 s loops plus D-20 generated chapter loops
+ * (CH2 marsh rain, CH3 forge, CH4 ash wind; 40 s each with short fades at the seam).
+ */
+export const AMBIENT_TRACKS = [
+  'amb_hub_embers',
+  'amb_ch1_wind',
+  'amb_ch1_chapel',
+  'amb_ch2_marsh',
+  'amb_ch3_forge',
+  'amb_ch4_ash',
+] as const;
 export type AmbientTrackId = (typeof AMBIENT_TRACKS)[number];
 
 /** URL helper for a file under `public/assets/audio/` (e.g. `sfx_hit.wav`, `music_hub.ogg`). */

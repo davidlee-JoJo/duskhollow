@@ -11,6 +11,10 @@ import { vfxArtUrl } from '../../app/assets';
  *  - #3 gold burst, #4 fire ring, #8 fire-smoke explosion, #13 ground slam, #14 gold shockwave,
  *    #15 arcane ring (sheet 01); #2 acid splash, #4 frost ring, #10 violet burst, #13 heal ring,
  *    #14 loot dust, #15 gold flare (sheet 02).
+ *
+ * D-20 — Single additive sprites (1024×1024 generated on pure black → 512×512 PNG, ADD blend):
+ *  - `meteor` (fiery meteor trail), `lightning` (violet-white bolt), `holy` (radiant holy burst),
+ *    `elite-aura` (golden-violet aura ring, ready for the future elite-affix system).
  */
 export type VfxSheetId = '01' | '02';
 
@@ -20,13 +24,20 @@ export const VFX_SHEET_ROWS = 4;
 export const VFX_CELL = 256;
 export const VFX_FRAME_COUNT = VFX_SHEET_COLS * VFX_SHEET_ROWS;
 
+/** D-20: single additive VFX textures (not grid sheets). */
+export const VFX_SINGLE_IDS = ['meteor', 'lightning', 'holy', 'elite-aura'] as const;
+export type VfxSingleId = (typeof VFX_SINGLE_IDS)[number];
+export const VFX_SINGLE_PX = 512;
+
 export interface VfxFrameDef {
-  sheet: VfxSheetId;
-  /** Row-major cell index 0..15 inside the sheet. */
-  frame: number;
+  sheet?: VfxSheetId;
+  /** Row-major cell index 0..15 inside a sheet (sheet frames only). */
+  frame?: number;
+  /** D-20 standalone additive texture id. */
+  single?: VfxSingleId;
 }
 
-export const VFX_FRAMES = {
+const VFX_FRAMES_DATA = {
   goldBurst: { sheet: '01', frame: 3 },
   fireRing: { sheet: '01', frame: 4 },
   fireSmoke: { sheet: '01', frame: 8 },
@@ -39,13 +50,26 @@ export const VFX_FRAMES = {
   healRing: { sheet: '02', frame: 13 },
   lootDust: { sheet: '02', frame: 14 },
   goldFlare: { sheet: '02', frame: 15 },
+  // D-20 single additive sprites.
+  meteorTrail: { single: 'meteor' },
+  lightningStrike: { single: 'lightning' },
+  holyBurst: { single: 'holy' },
+  eliteAura: { single: 'elite-aura' },
 } as const satisfies Record<string, VfxFrameDef>;
 
-export type VfxFrameId = keyof typeof VFX_FRAMES;
+export type VfxFrameId = keyof typeof VFX_FRAMES_DATA;
+
+/** Named additive effects → sheet cell or standalone single sprite (typed loosely for mixed access). */
+export const VFX_FRAMES: Record<VfxFrameId, VfxFrameDef> = VFX_FRAMES_DATA;
 
 /** Texture key in Phaser for a sheet ('vfx-01' / 'vfx-02'). */
 export function vfxTextureKey(sheet: VfxSheetId): string {
   return `vfx-${sheet}`;
+}
+
+/** D-20: texture key for a single additive sprite ('vfx-meteor', 'vfx-holy', …). */
+export function vfxSingleTextureKey(id: VfxSingleId): string {
+  return `vfx-${id}`;
 }
 
 /** Frame names registered on each sheet texture ('0'..'15'). */
@@ -58,7 +82,10 @@ export function vfxCellIndex(row: number, col: number): number {
   return row * VFX_SHEET_COLS + col;
 }
 
-/** Texture key + file URL pairs to preload in GameScene. */
-export function vfxAtlasLoadList(): Array<{ key: string; url: string; sheet: VfxSheetId }> {
-  return VFX_SHEET_IDS.map((sheet) => ({ key: vfxTextureKey(sheet), url: vfxArtUrl(sheet), sheet }));
+/** Texture key + file URL pairs to preload in GameScene (two sheets + four single sprites). */
+export function vfxAtlasLoadList(): Array<{ key: string; url: string; sheet?: VfxSheetId; single?: VfxSingleId }> {
+  return [
+    ...VFX_SHEET_IDS.map((sheet) => ({ key: vfxTextureKey(sheet), url: vfxArtUrl(sheet), sheet })),
+    ...VFX_SINGLE_IDS.map((single) => ({ key: vfxSingleTextureKey(single), url: vfxArtUrl(single), single })),
+  ];
 }

@@ -34,6 +34,7 @@ import {
 import { registerGameBridge } from '../bridge';
 import { sfx, type SfxName } from '../audio/Sfx';
 import { audioDirector } from '../audio/AudioDirector';
+import { bossVoiceFile, voiceOver } from '../audio/voice';
 import { KeyboardInput } from '../input/KeyboardInput';
 import { GameSim } from '../sim/GameSim';
 import { Rng, clamp, type Vec2 } from '../sim/math';
@@ -98,8 +99,10 @@ import {
   VFX_SHEET_COLS,
   VFX_SHEET_ROWS,
   VFX_SHEET_IDS,
+  VFX_SINGLE_PX,
   vfxAtlasLoadList,
   vfxFrameName,
+  vfxSingleTextureKey,
   vfxTextureKey,
   type VfxFrameId,
 } from './vfxArt';
@@ -375,14 +378,16 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** D-19: spawn one additive VFX atlas frame at a ground position (destroyed automatically). */
+  /** D-19/D-20: spawn one additive VFX atlas frame or single additive sprite at a ground position (destroyed automatically). */
   private spawnVfxFrame(id: VfxFrameId, pos: Vec2, opts: VfxSpawnOptions): void {
     const def = VFX_FRAMES[id];
-    const key = vfxTextureKey(def.sheet);
+    const key = def.single ? vfxSingleTextureKey(def.single) : vfxTextureKey(def.sheet as '01' | '02');
     if (!this.textures.exists(key)) return;
     const iso = isoProject(pos.x, pos.y);
-    const img = this.add.image(iso.x, iso.y + (opts.yOffset ?? 0), key, vfxFrameName(def.frame));
-    const baseScale = opts.display / VFX_CELL;
+    const img = def.single
+      ? this.add.image(iso.x, iso.y + (opts.yOffset ?? 0), key)
+      : this.add.image(iso.x, iso.y + (opts.yOffset ?? 0), key, vfxFrameName(def.frame as number));
+    const baseScale = opts.display / (def.single ? VFX_SINGLE_PX : VFX_CELL);
     const alpha = opts.alpha ?? 0.95;
     img
       .setOrigin(0.5, 0.5)
@@ -1545,8 +1550,9 @@ export class GameScene extends Phaser.Scene {
           const iso = isoProject(this.sim.player.pos.x, this.sim.player.pos.y);
           if (ev.amount > 0) this.addFloater(iso.x, iso.y - 88, `+${ev.amount}`, '#a8e6a3', 22);
           this.spawnHealMotes(this.sim.player.pos, 8, C.heal);
-          // D-19: gold-green healing ring at the hero's feet.
+          // D-19/D-20: gold-green healing ring + radiant holy burst at the hero's feet.
           this.spawnVfxFrame('healRing', this.sim.player.pos, { display: 120, duration: 0.6, yOffset: 2, alpha: 0.9 });
+          this.spawnVfxFrame('holyBurst', this.sim.player.pos, { display: 150, duration: 0.62, yOffset: -12, alpha: 0.88 });
           sfx.play('potion');
           forceHud = true;
           break;
@@ -1883,7 +1889,14 @@ export class GameScene extends Phaser.Scene {
         }
         // ------------------------------------------------------------ D-5 chapter & boss
         case 'meteor-impact': {
-          // D-19: ground slam dust burst + flame ring from the VFX atlas.
+          // D-19/D-20: falling meteor trail + ground slam dust burst + flame ring.
+          this.spawnVfxFrame('meteorTrail', ev.pos, {
+            display: Math.max(220, ev.radius * 128),
+            duration: 0.55,
+            yOffset: -76,
+            alpha: 0.9,
+            grow: 1.05,
+          });
           this.spawnVfxFrame('groundSlam', ev.pos, {
             display: Math.max(150, ev.radius * 118),
             duration: 0.5,
@@ -1913,6 +1926,13 @@ export class GameScene extends Phaser.Scene {
               if (cur.phase === 'playing' && cur.zoneId === ev.zone) setZoneAction(nextZone);
             }, 1700);
           }
+          break;
+        }
+        case 'boss-spawn': {
+          // D-20: boss intro subtitle + localized TTS one-liner (when the boss first appears).
+          pushSubtitleAction(`boss.${ev.boss}.intro` as LocaleKey);
+          voiceOver.play(bossVoiceFile(ev.boss, settings.locale));
+          forceHud = true;
           break;
         }
         case 'boss-telegraph': {
@@ -2011,8 +2031,15 @@ export class GameScene extends Phaser.Scene {
             if (isToll) this.spawnVfxFrame('frostRing', ev.pos, { display: vfxDisplay, duration: 0.5, yOffset: 2 });
             else if (isTide) this.spawnVfxFrame('acidSplash', ev.pos, { display: vfxDisplay, duration: 0.5, yOffset: 2 });
             else if (isForge) this.spawnVfxFrame('fireRing', ev.pos, { display: vfxDisplay, duration: 0.52, yOffset: 2 });
-            else if (isEclipse) this.spawnVfxFrame('violetBurst', ev.pos, { display: vfxDisplay, duration: 0.5, yOffset: -4 });
-            else this.spawnVfxFrame('goldShockwave', ev.pos, { display: vfxDisplay, duration: 0.55, yOffset: 2 });
+            else if (isEclipse) {
+              this.spawnVfxFrame('violetBurst', ev.pos, { display: vfxDisplay, duration: 0.5, yOffset: -4 });
+              this.spawnVfxFrame('lightningStrike', ev.pos, {
+                display: Math.max(200, ev.radius * 140),
+                duration: 0.42,
+                yOffset: -48,
+                alpha: 0.92,
+              });
+            } else this.spawnVfxFrame('goldShockwave', ev.pos, { display: vfxDisplay, duration: 0.55, yOffset: 2 });
           }
           if (!isHazardStrike) {
             const strong = ev.attack === 'nova' || ev.attack === 'slam';
@@ -2046,6 +2073,7 @@ export class GameScene extends Phaser.Scene {
           });
           this.spawnVfxFrame('goldFlare', ev.pos, { display: 280, duration: 0.9, yOffset: -24 });
           this.spawnVfxFrame('arcaneRing', ev.pos, { display: 320, duration: 0.9, yOffset: 4 });
+          this.spawnVfxFrame('holyBurst', ev.pos, { display: 300, duration: 0.85, yOffset: -12, alpha: 0.85 });
           this.shake(420, 0.02);
           forceHud = true;
           break;
