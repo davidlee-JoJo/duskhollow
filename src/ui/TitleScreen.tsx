@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { useT } from '../app/i18n';
 import { assetUrl } from '../app/assets';
+import { FullscreenButton } from './FullscreenButton';
 import { ArrowIcon, VoiceIcon } from './icons';
 
 const TITLE_ART_STYLE: CSSProperties = {
@@ -95,6 +96,7 @@ export function TitleScreen({
               <VoiceIcon className="title-screen__voice-icon" />
               <span>{voicePlaying ? t('title.voiceStop') : t('title.voice')}</span>
             </button>
+            <FullscreenButton className="title-screen__fullscreen" />
           </div>
           <p className="title-screen__hint">{t('title.pressHint')}</p>
         </footer>

@@ -763,12 +763,22 @@ export class GameScene extends Phaser.Scene {
     this.applyZoom();
   }
 
+  /** D-22: keep the hero slightly above center without eating too much of a phone-height view. */
+  private followOffsetY(): number {
+    return clamp(this.scale.height * 0.1, 28, 64);
+  }
+
   private applyZoom(): void {
-    const zoom = clamp(Math.min(this.scale.width / 1180, this.scale.height / 700), 1.02, 1.65);
+    const w = this.scale.width;
+    const h = this.scale.height;
+    // D-22: allow phone-sized viewports to zoom out further. The old floor of 1.02 made the
+    // battlefield look oversized on iPhone landscape/portrait (390 CSS px tall).
+    const minZoom = w < 700 || h < 500 ? 0.58 : 1.02;
+    const zoom = clamp(Math.min(w / 1180, h / 700), minZoom, 1.65);
     const cam = this.cameras.main;
     cam.setZoom(zoom);
-    // Keep the hero ~64 screen px above center so the HUD never covers them.
-    cam.setFollowOffset(0, -64 / zoom);
+    // Keep the hero slightly above center so the HUD never covers them.
+    cam.setFollowOffset(0, -this.followOffsetY() / zoom);
   }
 
   private snapCamera(): void {
@@ -777,10 +787,11 @@ export class GameScene extends Phaser.Scene {
     this.followTarget.y = pos.y;
     const cam = this.cameras.main;
     const zoom = cam.zoom;
+    const offsetY = this.followOffsetY();
     cam.stopFollow();
     cam.startFollow(this.followTarget, false, 0.14, 0.14);
-    cam.setFollowOffset(0, -64 / zoom);
-    cam.centerOn(pos.x, pos.y + 64 / zoom);
+    cam.setFollowOffset(0, -offsetY / zoom);
+    cam.centerOn(pos.x, pos.y + offsetY / zoom);
   }
 
   private restartRun(): void {

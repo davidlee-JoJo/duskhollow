@@ -8,6 +8,10 @@ export const zhTW = {
   'title.pressHint': '點擊按鈕或按 Enter 進入',
   'title.voice': '聆聽序章',
   'title.voiceStop': '停止朗讀',
+  'fullscreen.enter': '全螢幕',
+  'fullscreen.exit': '退出全螢幕',
+  'fullscreen.iosHint':
+    'iPhone Safari 不支援網頁全螢幕。請點下方「分享」→「加入主畫面」，之後從主畫面開啟即可全螢幕遊玩。',
 
   'start.eyebrow': 'THREE OATHS · ONE LAST EMBER',
   'start.pitch':

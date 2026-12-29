@@ -10,6 +10,10 @@ export const en: Record<LocaleKey, string> = {
   'title.pressHint': 'Click the button or press Enter',
   'title.voice': 'Play Prologue',
   'title.voiceStop': 'Stop Voice',
+  'fullscreen.enter': 'Fullscreen',
+  'fullscreen.exit': 'Exit Fullscreen',
+  'fullscreen.iosHint':
+    'iPhone Safari does not allow web pages to go fullscreen. Tap Share → Add to Home Screen, then launch the game from your Home Screen for fullscreen play.',
 
   'start.eyebrow': 'THREE OATHS · ONE LAST EMBER',
   'start.pitch':

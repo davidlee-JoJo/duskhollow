@@ -26,6 +26,15 @@
     'Times New Roman', serif;
   --font-body: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', 'Heiti TC', system-ui, -apple-system,
     'Segoe UI', sans-serif;
+
+  /* D-22: iPhone notch / Dynamic Island / home-indicator insets and one shared visual-viewport box. */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --app-w: 100vw;
+  --app-h: 100vh;
+  --app-h: 100dvh;
 }
 
 *,
@@ -47,12 +56,23 @@ body {
   font-size: 14px;
   line-height: 1.5;
   overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 button {
   font: inherit;
+  touch-action: manipulation;
+}
+
+input,
+select,
+textarea {
+  touch-action: manipulation;
 }
 
 button:focus-visible,
@@ -70,10 +90,23 @@ button:focus-visible,
    Stage & overlays
    -------------------------------------------------------------------------- */
 
-#game-root {
+/* D-22: one fixed shell sized from the real visual viewport (synced in src/app/viewport.ts).
+   Phaser's canvas and the DOM HUD both live inside this exact box, so iOS Safari rotations /
+   toolbar collapse / keyboard close can no longer make the battlefield drift to one side. */
+#app {
   position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--app-w, 100vw);
+  height: var(--app-h, 100dvh);
+  overflow: hidden;
+}
+
+#game-root {
+  position: absolute;
   inset: 0;
   z-index: 0;
+  overflow: hidden;
 }
 
 #game-root canvas {
@@ -82,9 +115,10 @@ button:focus-visible,
 }
 
 #ui-root {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 10;
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -314,7 +348,11 @@ button:focus-visible,
   flex-direction: column;
   /* Top bar stays pinned to the top; the bottom dock is pushed down by `.hud__bottom { margin-top: auto }`. */
   justify-content: flex-start;
-  padding: clamp(12px, 2.2vh, 24px) clamp(14px, 2.8vw, 38px) clamp(6px, 1.2vh, 12px);
+  padding:
+    calc(clamp(12px, 2.2vh, 24px) + var(--safe-t))
+    calc(clamp(14px, 2.8vw, 38px) + var(--safe-r))
+    calc(clamp(6px, 1.2vh, 12px) + var(--safe-b))
+    calc(clamp(14px, 2.8vw, 38px) + var(--safe-l));
   pointer-events: none;
 }
 
@@ -1103,9 +1141,9 @@ dialog.modal {
   border: 0;
   background: transparent;
   color: var(--bone);
-  width: min(900px, 94vw);
+  width: min(900px, calc(var(--app-w, 100vw) - var(--safe-l) - var(--safe-r) - 28px));
   max-width: none;
-  max-height: 92dvh;
+  max-height: min(92dvh, calc(var(--app-h, 100dvh) - var(--safe-t) - var(--safe-b) - 16px));
   overflow: visible;
   pointer-events: auto;
   user-select: text;
@@ -1122,20 +1160,20 @@ dialog.modal::backdrop {
 }
 
 .modal--start {
-  width: min(980px, 95vw);
+  width: min(980px, calc(var(--app-w, 100vw) - var(--safe-l) - var(--safe-r) - 28px));
 }
 
 .modal--pause {
-  width: min(900px, 95vw);
+  width: min(900px, calc(var(--app-w, 100vw) - var(--safe-l) - var(--safe-r) - 28px));
 }
 
 .modal--death {
-  width: min(560px, 94vw);
+  width: min(560px, calc(var(--app-w, 100vw) - var(--safe-l) - var(--safe-r) - 28px));
 }
 
 .modal__inner {
   position: relative;
-  max-height: 92dvh;
+  max-height: min(92dvh, calc(var(--app-h, 100dvh) - var(--safe-t) - var(--safe-b) - 24px));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: clamp(22px, 3vw, 38px);
@@ -1343,6 +1381,12 @@ dialog.modal::backdrop {
   gap: 10px;
 }
 
+.start__fullscreen {
+  min-height: 42px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+}
+
 .start__mode {
   margin: 12px 0 0;
   padding: 9px 12px;
@@ -1361,7 +1405,11 @@ dialog.modal::backdrop {
   inset: 0;
   z-index: 6;
   display: flex;
-  padding: clamp(24px, 5vh, 56px) clamp(24px, 5.5vw, 84px);
+  padding:
+    calc(clamp(24px, 5vh, 56px) + var(--safe-t))
+    calc(clamp(24px, 5.5vw, 84px) + var(--safe-r))
+    calc(clamp(24px, 5vh, 56px) + var(--safe-b))
+    calc(clamp(24px, 5.5vw, 84px) + var(--safe-l));
   background-color: #05060a;
   background-size: cover;
   background-position: center;
@@ -1505,6 +1553,61 @@ dialog.modal::backdrop {
   filter: brightness(1.12) saturate(1.08);
 }
 
+/* D-22: main-menu fullscreen button (touch devices only) + iPhone Safari Home Screen hint. */
+
+.fullscreen-control {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.fullscreen-btn {
+  gap: 8px;
+  border-color: rgba(208, 168, 92, 0.48);
+  background: linear-gradient(180deg, rgba(28, 24, 32, 0.86), rgba(12, 11, 17, 0.92));
+  color: #e8dfc8;
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.fullscreen-btn:hover {
+  border-color: var(--brass-light);
+  color: #fff2d9;
+}
+
+.fullscreen-btn[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: #ffe9bf;
+  box-shadow: 0 0 18px rgba(224, 138, 46, 0.25);
+}
+
+.fullscreen-btn__glyph {
+  font-size: 1.05em;
+  line-height: 1;
+}
+
+.title-screen__fullscreen {
+  min-height: 56px;
+  padding: 11px 18px;
+  font-size: 14px;
+}
+
+.fullscreen-hint {
+  margin: 0;
+  max-width: 36ch;
+  padding: 7px 10px;
+  border: 1px solid rgba(208, 168, 92, 0.35);
+  border-radius: 4px;
+  background: rgba(9, 10, 15, 0.86);
+  color: #d8c9a8;
+  font-size: 11.5px;
+  line-height: 1.55;
+  letter-spacing: 0;
+  white-space: normal;
+}
+
 .title-screen__hint {
   margin: 0;
   color: #a99f8d;
@@ -1526,11 +1629,19 @@ dialog.modal::backdrop {
 
 @media (max-width: 900px) {
   .title-screen {
-    padding: 22px 20px;
+    padding:
+      calc(22px + var(--safe-t))
+      calc(20px + var(--safe-r))
+      calc(22px + var(--safe-b))
+      calc(20px + var(--safe-l));
   }
 
   .title-screen__inner {
     width: 100%;
+  }
+
+  .title-screen__actions {
+    gap: 10px;
   }
 }
 
@@ -1552,6 +1663,12 @@ dialog.modal::backdrop {
   }
 
   .title-screen__voice {
+    min-height: 50px;
+    padding: 9px 16px;
+    font-size: 13px;
+  }
+
+  .title-screen__fullscreen {
     min-height: 50px;
     padding: 9px 16px;
     font-size: 13px;
@@ -1988,12 +2105,16 @@ dialog.modal--art[open] {
 }
 
 .modal--start.modal--art {
-  width: 100vw;
-  height: 100dvh;
+  width: var(--app-w, 100vw);
+  height: var(--app-h, 100dvh);
   max-width: none;
   max-height: none;
   margin: 0;
-  padding: 16px;
+  padding:
+    calc(16px + var(--safe-t))
+    calc(16px + var(--safe-r))
+    calc(16px + var(--safe-b))
+    calc(16px + var(--safe-l));
   background-color: #05060a;
   background-size: cover;
   background-position: center;
@@ -2001,10 +2122,11 @@ dialog.modal--art[open] {
 }
 
 .modal--art .modal__inner {
-  width: min(940px, 94vw);
+  width: min(940px, 100%);
 }
 
 .modal--start.modal--art .modal__inner {
+  max-height: calc(var(--app-h, 100dvh) - var(--safe-t) - var(--safe-b) - 32px);
   background:
     radial-gradient(ellipse at 50% 0%, rgba(224, 138, 46, 0.1) 0%, rgba(224, 138, 46, 0) 42%),
     linear-gradient(180deg, rgba(21, 22, 30, 0.93) 0%, rgba(10, 11, 16, 0.96) 100%);
@@ -2689,9 +2811,13 @@ dialog.inv-drawer {
   inset: 0;
   z-index: 60;
   margin: 0;
-  padding: clamp(8px, 1.6vh, 20px) clamp(8px, 1.6vw, 24px);
-  width: 100vw;
-  height: 100dvh;
+  padding:
+    calc(clamp(8px, 1.6vh, 20px) + var(--safe-t))
+    calc(clamp(8px, 1.6vw, 24px) + var(--safe-r))
+    calc(clamp(8px, 1.6vh, 20px) + var(--safe-b))
+    calc(clamp(8px, 1.6vw, 24px) + var(--safe-l));
+  width: var(--app-w, 100vw);
+  height: var(--app-h, 100dvh);
   max-width: none;
   max-height: none;
   border: 0;
@@ -4036,7 +4162,9 @@ dialog.inv-drawer::backdrop {
   width: 100%;
   max-width: 440px;
   min-height: 40px;
-  font-size: 14px;
+  /* D-22: 16px stops iOS Safari from auto-zooming the page when the name field is focused
+     (the leftover zoom/pan used to make the battle screen look oversized and shifted). */
+  font-size: 16px;
 }
 
 .char-group {
@@ -4420,7 +4548,11 @@ dialog.inv-drawer::backdrop {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: start;
   gap: 12px;
-  padding: clamp(12px, 2vh, 20px) clamp(14px, 2.6vw, 34px);
+  padding:
+    calc(clamp(12px, 2vh, 20px) + var(--safe-t))
+    calc(clamp(14px, 2.6vw, 34px) + var(--safe-r))
+    0
+    calc(clamp(14px, 2.6vw, 34px) + var(--safe-l));
   pointer-events: none;
 }
 
@@ -4644,7 +4776,11 @@ dialog.inv-drawer::backdrop {
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
-  padding: 10px clamp(14px, 2.6vw, 34px) clamp(10px, 1.6vh, 16px);
+  padding:
+    10px
+    calc(clamp(14px, 2.6vw, 34px) + var(--safe-r))
+    calc(clamp(10px, 1.6vh, 16px) + var(--safe-b))
+    calc(clamp(14px, 2.6vw, 34px) + var(--safe-l));
   pointer-events: none;
 }
 
@@ -6979,12 +7115,21 @@ button.gloam-ascend__item.is-active {
 }
 
 @media (max-height: 500px) {
+  /* D-22: phone landscape (e.g. iPhone 844×390 CSS). Safe-area insets already keep the sticks
+     clear of the notch / home indicator, so the extra edge margin shrinks to leave the centre
+     free for the vitals panel and the arc's leftmost button. */
+  .touch-controls {
+    --edge-x: clamp(10px, 2.2vw, 24px);
+    --edge-y: clamp(14px, 3.6vh, 24px);
+  }
+
   .touch-joystick__caption {
     top: -15px;
     font-size: 9px;
   }
 
   .touch-vitals {
+    width: clamp(150px, 22vw, 220px);
     padding: 4px 8px 5px;
     gap: 3px;
   }
@@ -6993,12 +7138,307 @@ button.gloam-ascend__item.is-active {
   .touch-vital__value {
     font-size: 10px;
   }
+
+  /* Compact HUD top bar in phone landscape so the safe-area insets don't force overlap. */
+  .hud--touch .hud__top {
+    gap: 6px;
+  }
+
+  .hud--touch .hud__identity {
+    min-height: 38px;
+    padding: 4px 9px 4px 7px;
+    gap: 6px;
+  }
+
+  .hud--touch .class-mark {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hud--touch .class-name {
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .hud--touch .class-sub {
+    display: none;
+  }
+
+  .hud--touch .level-badge {
+    font-size: 10.5px;
+    padding: 2px 6px;
+  }
+
+  .hud--touch .hud__wave {
+    min-height: 34px;
+    padding: 4px 10px;
+    gap: 2px 6px;
+    font-size: 10.5px;
+  }
+
+  .hud--touch .wave-label {
+    font-size: 12.5px;
+  }
+
+  .hud--touch .hud__actions {
+    gap: 5px;
+  }
+
+  .hud--touch .hud__actions .gold-chip {
+    padding: 3px 8px;
+    font-size: 11.5px;
+  }
+
+  .hud--touch .hud__actions .btn--pause {
+    min-height: 34px;
+    padding: 4px 8px;
+    gap: 5px;
+    font-size: 11px;
+  }
+
+  .hud--touch .hud__proving {
+    margin-top: 4px;
+    gap: 4px;
+  }
+
+  .hud--touch .proving-chip {
+    font-size: 9.5px;
+    padding: 2px 7px;
+  }
 }
 
 /* On phone-landscape heights the quest tracker would collide with the left stick. */
 @media (max-height: 520px) {
   .hud--touch .quest-tracker {
     display: none;
+  }
+}
+
+/* D-22: phone portrait (e.g. iPhone 390×844 CSS). Two-row top HUD, hidden quest tracker and
+   arc buttons rotated upward so the bottom-centre vitals panel stays clear of every skill. */
+@media (orientation: portrait) and (max-width: 600px) {
+  .touch-controls {
+    --joy: clamp(84px, 12vh, 104px);
+    --act: clamp(44px, 5.6vh, 50px);
+    --arc-r: clamp(128px, 18.4vh, 156px);
+    --aux-r: clamp(68px, 9.6vh, 88px);
+    --edge-x: 14px;
+    --edge-y: clamp(18px, 3vh, 28px);
+  }
+
+  /* [198°, 217.5°, 237°, 256.5°, 276°] — lifted upward so the bottom-centre vitals stay clear. */
+  .touch-actions .touch-btn:nth-child(1) {
+    --dx: -0.9511 !important;
+    --dy: -0.309 !important;
+  }
+
+  .touch-actions .touch-btn:nth-child(2) {
+    --dx: -0.7934 !important;
+    --dy: -0.6088 !important;
+  }
+
+  .touch-actions .touch-btn:nth-child(3) {
+    --dx: -0.5446 !important;
+    --dy: -0.8387 !important;
+  }
+
+  .touch-actions .touch-btn:nth-child(4) {
+    --dx: -0.2334 !important;
+    --dy: -0.9724 !important;
+  }
+
+  .touch-actions .touch-btn:nth-child(5) {
+    --dx: 0.1045 !important;
+    --dy: -0.9945 !important;
+  }
+
+  .touch-vitals {
+    width: min(176px, calc(100% - 32px));
+  }
+
+  .hud--touch .quest-tracker {
+    display: none;
+  }
+
+  .hud--touch .hud__top {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'identity actions'
+      'wave wave';
+    gap: 6px 8px;
+    align-items: center;
+  }
+
+  .hud--touch .hud__identity {
+    grid-area: identity;
+    min-height: 38px;
+    min-width: 0;
+    padding: 4px 8px 4px 6px;
+    gap: 6px;
+  }
+
+  .hud--touch .class-mark {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hud--touch .class-name {
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .hud--touch .class-sub {
+    display: none;
+  }
+
+  .hud--touch .level-badge {
+    font-size: 10.5px;
+    padding: 2px 6px;
+  }
+
+  .hud--touch .hud__actions {
+    grid-area: actions;
+    gap: 4px;
+  }
+
+  .hud--touch .hud__actions .gold-chip {
+    padding: 3px 7px;
+    font-size: 11.5px;
+  }
+
+  .hud--touch .hud__actions .btn--pause {
+    min-height: 34px;
+    padding: 4px 7px;
+    gap: 4px;
+    font-size: 11px;
+  }
+
+  .hud--touch .hud__actions .btn__icon {
+    width: 11px;
+    height: 11px;
+  }
+
+  .hud--touch .hud__wave {
+    grid-area: wave;
+    justify-self: stretch;
+    max-width: none;
+    min-height: 0;
+    padding: 4px 8px;
+    gap: 2px 6px;
+    font-size: 10.5px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .hud--touch .wave-label {
+    font-size: 12px;
+  }
+
+  .hud--touch .wave-meta--best,
+  .hud--touch .wave-sep:has(+ .wave-meta--best) {
+    display: none;
+  }
+
+  .hud--touch .hud__proving {
+    margin-top: 4px;
+    gap: 3px;
+  }
+
+  .hud--touch .proving-chip {
+    font-size: 9.5px;
+    padding: 2px 7px;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 480px) {
+  .hud--touch .hud__identity .class-name {
+    display: none;
+  }
+
+  .hud--touch .hud__actions .btn--pause {
+    padding: 4px 6px;
+    font-size: 10.5px;
+  }
+}
+
+/* D-22: compact main menu on touch phones (portrait and short landscape) so the start CTA
+   fits on screen without scrolling through the desktop keyboard-control list. */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
+  .modal--start.modal--art .modal__inner {
+    padding: 16px 14px 14px;
+  }
+
+  .start__head {
+    margin-bottom: 8px;
+  }
+
+  .start__emblem {
+    width: 46px;
+    height: 46px;
+    margin-bottom: 2px;
+  }
+
+  .start__title {
+    font-size: clamp(26px, 7vw, 34px);
+  }
+
+  .start__pitch {
+    font-size: 12px;
+    line-height: 1.55;
+    margin-top: 8px;
+  }
+
+  .start__grid {
+    grid-template-columns: 1fr;
+    margin-bottom: 10px;
+  }
+
+  .start__grid .start__col:last-child {
+    display: none;
+  }
+
+  .start__grid .start__col:first-child {
+    padding-top: 0;
+  }
+
+  .start__footer {
+    gap: 8px;
+    padding-top: 10px;
+  }
+
+  .start__footnote {
+    font-size: 10.5px;
+    line-height: 1.45;
+  }
+
+  .start__actions {
+    justify-content: center;
+  }
+}
+
+/* D-22: phone landscape is only ~390 CSS px tall — drop secondary intro copy so all three
+   action buttons stay visible without scrolling the start menu. */
+@media (pointer: coarse) and (max-height: 500px) {
+  .start__emblem {
+    width: 38px;
+    height: 38px;
+  }
+
+  .start__subtitle,
+  .start__tag,
+  .start__pitch,
+  .start__footnote {
+    display: none;
+  }
+
+  .start__head {
+    margin-bottom: 6px;
+  }
+
+  .start__grid {
+    margin-bottom: 6px;
   }
 }
 

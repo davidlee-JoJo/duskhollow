@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useT } from '../app/i18n';
 import { assetUrl } from '../app/assets';
+import { FullscreenButton } from './FullscreenButton';
 import { ArrowIcon } from './icons';
 import { Modal } from './Modal';
 import { ControlsList, LanguageChooser } from './SettingsControls';
@@ -55,6 +56,7 @@ export function StartDialog({
         <footer className="start__footer">
           <p className="start__footnote">{t('start.footnote')}</p>
           <div className="start__actions">
+            <FullscreenButton className="start__fullscreen" />
             <button type="button" className="btn" onClick={onBack}>
               {t('start.backToTitle')}
             </button>

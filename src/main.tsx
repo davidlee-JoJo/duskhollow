@@ -1,8 +1,11 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { hydrateFromSave } from './app/store';
+import { installViewportSync } from './app/viewport';
 import { destroyLazyGame } from './game/lazyGame';
 import './styles/global.css';
+
+installViewportSync();
 
 const container = document.getElementById('ui-root');
 if (container) {
