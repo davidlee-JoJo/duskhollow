@@ -22,6 +22,7 @@ describe('D-21 — virtual joystick input state', () => {
   it('tracks move and aim sticks independently', () => {
     virtualInput.setMove(0.8, -0.2);
     expect(virtualInput.getMove()).toEqual({ x: 0.8, y: -0.2 });
+    expect(virtualInput.getLastMove()).toEqual({ x: 0.8, y: -0.2 });
     expect(virtualInput.isAimActive()).toBe(false);
     virtualInput.setAim(0, 0.9);
     expect(virtualInput.getAim()).toEqual({ x: 0, y: 0.9 });
@@ -29,6 +30,10 @@ describe('D-21 — virtual joystick input state', () => {
     virtualInput.setAim(0.01, 0.01);
     expect(virtualInput.isAimActive()).toBe(false);
     expect(virtualInput.getAim()).toEqual({ x: 0, y: 0 });
+    // Releasing the stick zeroes the live move but keeps the last direction for dodge rolls.
+    virtualInput.setMove(0, 0);
+    expect(virtualInput.getMove()).toEqual({ x: 0, y: 0 });
+    expect(virtualInput.getLastMove()).toEqual({ x: 0.8, y: -0.2 });
   });
 
   it('queues edge actions up to the buffer cap, drains them in order and resets', () => {
@@ -49,8 +54,10 @@ describe('D-21 — virtual joystick input state', () => {
     virtualInput.setAim(1, 0);
     virtualInput.setRmbHeld(true);
     virtualInput.pressAction('skill3');
+    virtualInput.setMove(1, 0);
     virtualInput.reset();
     expect(virtualInput.getMove()).toEqual({ x: 0, y: 0 });
+    expect(virtualInput.getLastMove()).toEqual({ x: 0, y: 0 });
     expect(virtualInput.isAimActive()).toBe(false);
     expect(virtualInput.isRmbHeld()).toBe(false);
     expect(virtualInput.drainActions()).toEqual([]);

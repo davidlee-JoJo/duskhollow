@@ -6610,6 +6610,7 @@ button.gloam-ascend__item.is-active {
 .touch-controls {
   --joy: clamp(90px, 17vh, 124px);
   --act: clamp(48px, 11.5vh, 54px);
+  --arc-r: clamp(140px, 24vh, 162px);
   position: absolute;
   inset: 0;
   z-index: 12;
@@ -6708,14 +6709,24 @@ button.gloam-ascend__item.is-active {
     inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
+/* D-21 update: buttons are anchored to the right joystick centre and fanned out in an arc
+   around its left/top side (per-button --dx/--dy unit vectors set inline). */
 .touch-actions {
   position: absolute;
   right: calc(14px + env(safe-area-inset-right, 0px));
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px) + var(--joy) + 30px);
-  display: grid;
-  grid-template-columns: repeat(3, var(--act));
-  gap: 8px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  width: var(--joy);
+  height: var(--joy);
   pointer-events: none;
+}
+
+.touch-actions .touch-btn {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin-left: calc(var(--act) / -2);
+  margin-top: calc(var(--act) / -2);
+  transform: translate(calc(var(--dx, 0) * var(--arc-r)), calc(var(--dy, 0) * var(--arc-r)));
 }
 
 .touch-btn {
@@ -6742,9 +6753,9 @@ button.gloam-ascend__item.is-active {
   transition: transform 0.08s ease, filter 0.12s ease, border-color 0.12s ease;
 }
 
-.touch-btn:active,
-.touch-btn.is-down {
-  transform: scale(0.94);
+.touch-actions .touch-btn:active,
+.touch-actions .touch-btn.is-down {
+  transform: translate(calc(var(--dx, 0) * var(--arc-r)), calc(var(--dy, 0) * var(--arc-r))) scale(0.94);
   filter: brightness(1.16);
 }
 
@@ -6949,10 +6960,6 @@ button.gloam-ascend__item.is-active {
   .touch-joystick__caption {
     top: -15px;
     font-size: 9px;
-  }
-
-  .touch-actions {
-    gap: 6px;
   }
 
   .touch-btn__tag {

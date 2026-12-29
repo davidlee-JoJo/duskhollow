@@ -30,6 +30,8 @@ export function normalizeStickVector(x: number, y: number, deadzone = VIRTUAL_ST
 class VirtualInput {
   private moveX = 0;
   private moveY = 0;
+  private lastMoveX = 0;
+  private lastMoveY = 0;
   private aimX = 0;
   private aimY = 0;
   private rmbHeld = false;
@@ -40,6 +42,16 @@ class VirtualInput {
     const v = normalizeStickVector(x, y);
     this.moveX = v.x;
     this.moveY = v.y;
+    // Remember the last non-zero left-stick direction for stationary dodge rolls.
+    if (v.x !== 0 || v.y !== 0) {
+      this.lastMoveX = v.x;
+      this.lastMoveY = v.y;
+    }
+  }
+
+  /** Last non-zero left-stick direction (screen-space axes), or zero if never pushed. */
+  getLastMove(): { x: number; y: number } {
+    return { x: this.lastMoveX, y: this.lastMoveY };
   }
 
   /** Right stick, screen-space axes; zero vector means "not aiming". */
@@ -93,6 +105,8 @@ class VirtualInput {
   reset(): void {
     this.moveX = 0;
     this.moveY = 0;
+    this.lastMoveX = 0;
+    this.lastMoveY = 0;
     this.aimX = 0;
     this.aimY = 0;
     this.rmbHeld = false;

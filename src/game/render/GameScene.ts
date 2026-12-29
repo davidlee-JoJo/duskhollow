@@ -906,9 +906,6 @@ export class GameScene extends Phaser.Scene {
         const dir = screenDirToGround(aimStick.x, aimStick.y);
         aim = { x: player.pos.x + dir.x * 7, y: player.pos.y + dir.y * 7 };
         primaryHeld = true;
-      } else if (virtualInput.hasPendingAction('dodge')) {
-        // Stationary dodge rolls forward along facing, not toward the auto-aimed enemy.
-        aim = { x: player.pos.x + player.facing.x * 6, y: player.pos.y + player.facing.y * 6 };
       } else {
         // Mobile QoL: when the right stick is idle, aim skills at the nearest living enemy (or forward).
         let nearest: EnemyState | null = null;
@@ -926,11 +923,24 @@ export class GameScene extends Phaser.Scene {
           : { x: player.pos.x + player.facing.x * 6, y: player.pos.y + player.facing.y * 6 };
       }
 
+      // D-21: dodge always extends the LEFT movement stick direction (current, else last held, else facing);
+      // the right aim stick never steers a dodge.
+      let dodgeDir: Vec2 | undefined;
+      if (virtualInput.hasPendingAction('dodge')) {
+        const currentAxes = Math.hypot(axes.x, axes.y) > 0 ? axes : virtualInput.getLastMove();
+        if (Math.hypot(currentAxes.x, currentAxes.y) > 0) {
+          dodgeDir = screenDirToGround(currentAxes.x, currentAxes.y);
+        } else {
+          dodgeDir = { x: player.facing.x, y: player.facing.y };
+        }
+      }
+
       return {
         move,
         aim,
         primaryHeld,
         secondaryHeld: virtualInput.isRmbHeld(),
+        dodgeDir,
         actions: [],
       };
     }

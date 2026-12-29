@@ -1120,7 +1120,8 @@ export class GameSim {
     const p = this.player;
     if (p.dodgeCharges <= 0) return { ok: false, reason: 'dodgeNotReady' };
     const def = PLAYER.dodge;
-    const dir = length(input.move) > 0.1 ? normalize(input.move) : this.aimDir(input.aim);
+    const override = input.dodgeDir && length(input.dodgeDir) > 0.05 ? normalize(input.dodgeDir) : null;
+    const dir = override ?? (length(input.move) > 0.1 ? normalize(input.move) : this.aimDir(input.aim));
     p.dodgeCharges -= 1;
     if (p.dodgeRecharge <= 0) p.dodgeRecharge = this.getDodgeRechargeTotal();
     p.iframes = Math.max(p.iframes, def.iframes);

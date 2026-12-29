@@ -10,6 +10,16 @@ import { virtualInput } from '../game/input/VirtualInput';
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 const SKILL_ACTIONS: Partial<Record<LoadoutSlot, BufferedAction>> = { Q: 'skill2', E: 'skill3', R: 'skill4' };
+/**
+ * D-21 update: the six touch buttons fan out in an arc around the right (aim) joystick,
+ * from lower-left to upper-right. Angles are degrees in screen space (0° right, 90° down).
+ */
+const ARC_ANGLES = [172, 192.8, 213.6, 234.4, 255.2, 276] as const;
+
+function arcStyle(index: number): CSSProperties {
+  const rad = (ARC_ANGLES[index]! * Math.PI) / 180;
+  return { '--dx': Math.cos(rad).toFixed(4), '--dy': Math.sin(rad).toFixed(4) } as CSSProperties;
+}
 
 /**
  * D-21 — Mobile mode overlay: twin virtual joysticks (left = move, right = aim + hold basic attack)
@@ -136,7 +146,7 @@ export function TouchControls() {
   const nextXp = xpToNext(level);
   const xpRatio = level >= MAX_LEVEL ? 1 : clamp01(xp / Math.max(1, nextXp));
 
-  const skillButton = (slot: LoadoutSlot) => {
+  const skillButton = (slot: LoadoutSlot, index: number) => {
     const skillId = loadout[slot];
     const def = kit.skills[skillId];
     const state = hud.skills[skillId] ?? { id: skillId, cooldown: 0, cooldownTotal: 1, cost: 0, affordable: true };
@@ -153,6 +163,7 @@ export function TouchControls() {
         <button
           key={slot}
           type="button"
+          style={arcStyle(index)}
           className={`touch-btn touch-btn--skill${onCd ? ' is-cooling' : ''}${poor ? ' is-poor' : ''}`}
           aria-label={aria}
           onPointerDown={(event) => {
@@ -187,6 +198,7 @@ export function TouchControls() {
       <button
         key={slot}
         type="button"
+        style={arcStyle(index)}
         className={`touch-btn touch-btn--skill${onCd ? ' is-cooling' : ''}${poor ? ' is-poor' : ''}`}
         aria-label={aria}
         onPointerDown={(event) => {
@@ -273,9 +285,10 @@ export function TouchControls() {
       <Joystick kind="aim" label={t('touch.aim')} onChange={(x, y) => virtualInput.setAim(x, y)} />
 
       <div className="touch-actions" role="group" aria-label={t('touch.actions')}>
-        {LOADOUT_SLOTS.map((slot) => skillButton(slot))}
+        {LOADOUT_SLOTS.map((slot, index) => skillButton(slot, index))}
         <button
           type="button"
+          style={arcStyle(4)}
           className={`touch-btn touch-btn--dodge${hud.dodgeCharges === 0 ? ' is-empty' : ''}`}
           aria-label={`${t('skill.dodge.name')} (${hud.dodgeCharges}/${hud.dodgeMaxCharges})`}
           onPointerDown={(event) => {
@@ -295,6 +308,7 @@ export function TouchControls() {
         </button>
         <button
           type="button"
+          style={arcStyle(5)}
           className={`touch-btn touch-btn--potion${hud.potions === 0 ? ' is-empty' : ''}`}
           aria-label={`${t('skill.potion.name')} (${hud.potions}/4)`}
           onPointerDown={(event) => {

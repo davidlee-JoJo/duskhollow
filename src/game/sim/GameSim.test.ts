@@ -194,6 +194,25 @@ describe('GameSim — core actions', () => {
     expect(sim.player.dodgeCharges).toBe(2);
   });
 
+  it('D-21: dodgeDir overrides move and aim (mobile left-stick dodge direction)', () => {
+    const sim = makeSim();
+    sim.step(
+      DT,
+      input({
+        actions: ['dodge'],
+        dodgeDir: { x: 0, y: 1 },
+        move: { x: 0, y: -1 },
+        aim: { x: 0, y: 10 },
+      }),
+    );
+    expect(sim.player.action.kind).toBe('dodge');
+    if (sim.player.action.kind === 'dodge') {
+      expect(sim.player.action.dir.x).toBeCloseTo(0, 5);
+      expect(sim.player.action.dir.y).toBeCloseTo(1, 5);
+    }
+    expect(sim.player.dodgeCharges).toBe(1);
+  });
+
   it('potion heals, consumes a charge, and respects cooldown', () => {
     const sim = makeSim();
     sim.player.hp = 50;

@@ -149,6 +149,11 @@ export interface FrameInput {
   /** D-13: modern-only controls — held LMB attacks toward the cursor, RMB casts the slotted skill. */
   primaryHeld: boolean;
   secondaryHeld: boolean;
+  /**
+   * D-21: mobile dodge override derived from the left movement stick (ground-space direction).
+   * When present, dodge rolls this way instead of using `move` / `aim`.
+   */
+  dodgeDir?: Vec2;
   actions: BufferedAction[];
 }
 
