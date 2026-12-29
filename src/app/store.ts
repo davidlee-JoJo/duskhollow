@@ -186,6 +186,17 @@ export interface HudState {
   provingTrials: { id: ProvingTrialId; stacks: number }[];
   /** D-19: next wave that grants a proving-ground milestone cache (null outside the proving ground). */
   provingMilestone: number | null;
+  /** D-22 (A3): Ember Streak chain count and remaining chain window (seconds). */
+  emberStreak: number;
+  emberStreakTimer: number;
+}
+
+/** D-22 (A2): transient boss intro / phase / defeat cinematic card. */
+export interface BossCardState {
+  id: number;
+  kind: 'intro' | 'phase' | 'death';
+  boss: BossId;
+  phase?: BossPhase;
 }
 
 export interface ToastState {
@@ -219,6 +230,8 @@ export interface UiState {
   hub: HubState;
   /** D-5 / D-7: campaign chapter progress (persisted additively in SaveData v4). */
   chapter: ChapterState;
+  /** D-22 (A2): boss intro / phase / defeat cinematic card (transient). */
+  bossCard: BossCardState | null;
   /** D-5 / D-7: open settlement summary after defeating a chapter boss (transient). */
   chapterClear: ChapterClearSummary | null;
   /** D-9: three-ending choice dialog open after the Chapter 4 settlement (transient). */
@@ -489,6 +502,8 @@ export function makeInitialHud(
     boss: null,
     provingTrials: [],
     provingMilestone: null,
+    emberStreak: 0,
+    emberStreakTimer: 0,
   };
 }
 
@@ -523,6 +538,7 @@ function createInitialState(): UiState {
     endingChosen: null,
     riftRun: null,
     riftClear: null,
+    bossCard: null,
     subtitle: null,
     save: { hydrated: false, lastSavedAt: null, backend: saveBackend.kind },
     toast: null,
@@ -656,13 +672,25 @@ export function resetUiForNewRun(): void {
     banner: null,
     chapterClear: null,
     riftClear: null,
+    bossCard: null,
     subtitle: null,
     hud: makeInitialHud(state.hud.bestWave, state.build, state.profile),
   });
 }
 
 let subtitleCounter = 0;
+let bossCardCounter = 0;
 let chapterClearCounter = 0;
+
+/** D-22 (A2): show the boss intro / phase / defeat card (call on SimEvent only). */
+export function pushBossCardAction(kind: BossCardState['kind'], boss: BossId, phase?: BossPhase): void {
+  bossCardCounter += 1;
+  setState({ ...state, bossCard: { id: bossCardCounter, kind, boss, phase } });
+}
+
+export function clearBossCardAction(id: number): void {
+  if (state.bossCard?.id === id) setState({ ...state, bossCard: null });
+}
 
 /** D-5: show a boss telegraph subtitle (call on SimEvent only, never per frame). */
 export function pushSubtitleAction(key: LocaleKey, vars?: Record<string, string | number>): void {
@@ -767,6 +795,7 @@ export function startRiftAction(tier: number): boolean {
     inventoryOpen: false,
     toast: null,
     banner: null,
+    bossCard: null,
     subtitle: null,
     chapterClear: null,
     endingOpen: false,
@@ -831,6 +860,7 @@ export function reoathAction(): boolean {
     chapterClear: null,
     endingOpen: false,
     endingChosen: null,
+    bossCard: null,
     subtitle: null,
   });
   pushBanner('banner.reoath', { cycle: next.cycle });
@@ -1041,6 +1071,7 @@ export function setZoneAction(zone: ZoneId): void {
     inventoryOpen: false,
     toast: null,
     banner: null,
+    bossCard: null,
     subtitle: null,
     chapterClear: null,
     endingOpen: false,
@@ -1273,6 +1304,7 @@ function applySaveData(save: SaveData): void {
     endingChosen: null,
     riftRun: null,
     riftClear: null,
+    bossCard: null,
     subtitle: null,
     dead: false,
     pauseOpen: false,
@@ -1443,6 +1475,7 @@ export async function clearCurrentSaveAction(): Promise<void> {
     endingChosen: null,
     riftRun: null,
     riftClear: null,
+    bossCard: null,
     subtitle: null,
     dead: false,
     pauseOpen: false,
@@ -1528,6 +1561,7 @@ export async function createCharacterAction(slot: SaveSlotId, opts: NewCharacter
     endingChosen: null,
     riftRun: null,
     riftClear: null,
+    bossCard: null,
     subtitle: null,
     dead: false,
     pauseOpen: false,

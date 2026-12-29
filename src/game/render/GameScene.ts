@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { PLAYER } from '../../content/combat';
+import { ELITE_AFFIXES, ELITE_TUNING } from '../../content/elites';
+import { weatherForZone, type WeatherDef } from '../../content/weather';
 import { SKILL_DEFS } from '../../content/skills';
 import type { BuildState } from '../../content/build';
 import { makeT, type LocaleKey } from '../../content/locales';
@@ -19,6 +21,7 @@ import {
   getUiState,
   pickupItemAction,
   pushBanner,
+  pushBossCardAction,
   pushSubtitleAction,
   pushToast,
   pulseHurt,
@@ -300,6 +303,21 @@ export class GameScene extends Phaser.Scene {
   private lastSyncedEquipment: Record<EquipSlot, ItemInstance | null> | null = null;
 
   private fx: Fx[] = [];
+  /** D-22 (A2): presentation-only slow motion (boss phase shifts / defeats); does not alter sim rules. */
+  private slowMoTimer = 0;
+  /** D-22 (A1): per-elite name/affix labels above the health bar. */
+  private eliteLabels = new Map<number, Phaser.GameObjects.Text>();
+  /** D-22 (A4): chapter weather layer (screen-space particles + tint, no collisions). */
+  private weatherGfx!: Phaser.GameObjects.Graphics;
+  private weatherDef: WeatherDef | null = null;
+  private weatherParticles: {
+    x: number;
+    y: number;
+    depth: number;
+    phase: number;
+    color: number;
+    primary: boolean;
+  }[] = [];
   private particles: Particle[] = [];
   private floaters: Floater[] = [];
   /** D-19: additive VFX atlas sprites (enemy bursts, impacts, level-up, loot sparkles, heal rings). */
@@ -453,6 +471,7 @@ export class GameScene extends Phaser.Scene {
     alpha: number,
     tint: number | null,
     tintFill: number | null,
+    scaleMul = 1,
   ): void {
     let img = this.actorSprites.get(id);
     if (!img) {
@@ -464,7 +483,7 @@ export class GameScene extends Phaser.Scene {
       img.setFrame(frame);
     }
     img.setOrigin(def.anchorX, def.anchorY);
-    img.setScale(def.display / def.cell);
+    img.setScale((def.display / def.cell) * scaleMul);
     img.setPosition(x, y);
     img.setDepth(depth);
     img.setAlpha(alpha);
@@ -614,6 +633,8 @@ export class GameScene extends Phaser.Scene {
     this.destroyFloaters();
     this.accumulator = 0;
     this.hitStop = 0;
+    this.slowMoTimer = 0;
+    this.clearEliteLabels();
     this.hudTimer = 0;
     this.burnEmberTimer = 0;
     this.lastFootstepStep = -999;
@@ -622,6 +643,152 @@ export class GameScene extends Phaser.Scene {
     this.lastBossStrikeAt = -10;
     this.keys.clearActions();
     this.keys.setEnabled(false);
+  }
+
+  private clearEliteLabels(): void {
+    for (const label of this.eliteLabels.values()) label.destroy();
+    this.eliteLabels.clear();
+  }
+
+  /** D-22 (A4): build deterministic weather particle fields for the active chapter zone. */
+  private setupWeather(zoneId: ZoneId): void {
+    const def = weatherForZone(zoneId);
+    this.weatherDef = def;
+    this.weatherParticles = [];
+    if (!def) {
+      this.weatherGfx?.setVisible(false);
+      return;
+    }
+    this.weatherGfx?.setVisible(true);
+    const frac = (n: number) => n - Math.floor(n);
+    const total = def.primaryCount + def.secondaryCount;
+    for (let i = 0; i < total; i += 1) {
+      const h1 = frac(Math.sin((i + 1) * 12.9898) * 43758.5453);
+      const h2 = frac(Math.sin((i + 7) * 78.233) * 12345.6789);
+      const h3 = frac(Math.sin((i + 19) * 37.719) * 9876.5432);
+      const h4 = frac(Math.sin((i + 43) * 51.137) * 4321.8765);
+      this.weatherParticles.push({
+        x: h1,
+        y: h2,
+        depth: 0.55 + h3 * 0.9,
+        phase: h4 * Math.PI * 2,
+        color: def.colors[i % def.colors.length] as number,
+        primary: i < def.primaryCount,
+      });
+    }
+  }
+
+  private updateWeather(dt: number): void {
+    const def = this.weatherDef;
+    if (!def) return;
+    const w = Math.max(1, this.scale.width);
+    const h = Math.max(1, this.scale.height);
+    for (const p of this.weatherParticles) {
+      p.x += (def.driftX * p.depth * dt) / w;
+      p.y += (def.driftY * p.depth * dt) / h;
+      if (p.x < 0) p.x += 1;
+      else if (p.x > 1) p.x -= 1;
+      if (p.y < 0) p.y += 1;
+      else if (p.y > 1) p.y -= 1;
+    }
+  }
+
+  /** D-22 (A4): draw chapter weather in screen space above the world but below the DOM HUD. */
+  private drawWeather(time: number, ui: UiState): void {
+    const g = this.weatherGfx;
+    if (!g) return;
+    g.clear();
+    const def = this.weatherDef;
+    if (!def || ui.phase !== 'playing' || ui.zoneId === 'hub' || ui.dead) {
+      g.setVisible(false);
+      return;
+    }
+    g.setVisible(true);
+    const w = this.scale.width;
+    const h = this.scale.height;
+    if (w <= 0 || h <= 0) return;
+
+    // Light chapter tint wash.
+    g.fillStyle(def.tint, def.tintAlpha);
+    g.fillRect(0, 0, w, h);
+
+    if (def.id === 'ashEclipse') {
+      // Pale eclipse beam cutting diagonally across the cathedral.
+      const pulse = 0.75 + 0.25 * Math.sin(time * 0.5);
+      const beamShift = Math.sin(time * 0.18) * w * 0.02;
+      const drawBeam = (x0: number, x1: number, x2: number, x3: number, color: number, alpha: number) => {
+        g.fillStyle(color, alpha);
+        g.beginPath();
+        g.moveTo(x0, 0);
+        g.lineTo(x1, 0);
+        g.lineTo(x2, h);
+        g.lineTo(x3, h);
+        g.closePath();
+        g.fillPath();
+      };
+      drawBeam(w * 0.72 + beamShift, w * 0.86 + beamShift, w * 0.46, w * 0.22, 0xd9d0ff, 0.055 * pulse);
+      drawBeam(
+        w * 0.76 + beamShift,
+        w * 0.84 + beamShift,
+        w * 0.43,
+        w * 0.25,
+        0xfff4de,
+        0.035 * pulse,
+      );
+    }
+
+    for (const p of this.weatherParticles) {
+      const x = p.x * w;
+      const y = p.y * h;
+      const sway = Math.sin(time * 1.3 + p.phase) * 10;
+      if (def.id === 'pineMist') {
+        if (p.primary) {
+          const a = 0.045 + 0.025 * Math.sin(time * 0.5 + p.phase);
+          g.fillStyle(p.color, a);
+          g.fillEllipse(x + sway, y, 190 * p.depth, 46 * p.depth);
+        } else {
+          g.lineStyle(1.2, p.color, 0.3);
+          g.lineBetween(x + sway, y, x + sway - 5 * p.depth, y + 9 * p.depth);
+        }
+      } else if (def.id === 'rain') {
+        if (p.primary) {
+          const len = 18 * p.depth;
+          g.lineStyle(1.15 * p.depth, p.color, 0.26);
+          g.lineBetween(x, y, x - len * 0.28, y + len);
+        } else {
+          const pulse = 0.5 + 0.5 * Math.sin(time * 2.4 + p.phase);
+          g.fillStyle(p.color, 0.14 + pulse * 0.12);
+          g.fillEllipse(x, y, 14 * p.depth + pulse * 4, 4 * p.depth);
+        }
+      } else if (def.id === 'emberHaze') {
+        if (p.primary) {
+          const flicker = 0.55 + 0.35 * Math.sin(time * 5 + p.phase);
+          g.fillStyle(p.color, 0.55 * flicker);
+          g.fillCircle(x + sway * 0.4, y, 1.3 + p.depth * 1.3);
+          if (p.depth > 1.1) {
+            g.fillStyle(p.color, 0.18 * flicker);
+            g.fillCircle(x + sway * 0.4, y + 4, 3.2 * p.depth);
+          }
+        } else {
+          g.fillStyle(p.color, 0.035);
+          g.fillEllipse(x + sway, y, 260 * p.depth, 90 * p.depth);
+        }
+      } else {
+        // ashEclipse
+        if (p.primary) {
+          const r = 1 + p.depth * 1.4;
+          g.fillStyle(p.color, 0.42 + 0.16 * Math.sin(time * 1.8 + p.phase));
+          g.fillCircle(x + sway * 0.7, y, r);
+          if (p.depth > 1.15) {
+            g.fillStyle(p.color, 0.16);
+            g.fillCircle(x + sway * 0.7, y, r * 2.4);
+          }
+        } else {
+          g.lineStyle(1, p.color, 0.22);
+          g.lineBetween(x + sway, y, x + sway + 4 * p.depth, y - 3 * p.depth);
+        }
+      }
+    }
   }
 
   /**
@@ -637,6 +804,7 @@ export class GameScene extends Phaser.Scene {
     this.lastSyncedEquipment = ui.profile.equipment;
     this.resetRunState();
     this.applyZoneVisuals(target);
+    this.setupWeather(target);
     this.snapCamera();
     this.cameras.main.fadeIn(320, 7, 8, 12);
     if (isChapterZoneId(target)) questEventAction('enterZone', target);
@@ -669,6 +837,8 @@ export class GameScene extends Phaser.Scene {
     this.groundGfx = this.add.graphics().setDepth(-500);
     this.worldFxGfx = this.add.graphics().setDepth(2000);
     this.topGfx = this.add.graphics().setDepth(3000);
+    this.weatherGfx = this.add.graphics().setScrollFactor(0).setDepth(8500);
+    this.setupWeather(this.simZone);
 
     const cam = this.cameras.main;
     cam.setBackgroundColor('#07080c');
@@ -742,6 +912,7 @@ export class GameScene extends Phaser.Scene {
     this.keys.dispose();
     virtualInput.reset();
     this.clearVfxSprites();
+    this.clearEliteLabels();
     this.destroyFloaters();
     this.lootSprites.clear();
     registerGameBridge(null);
@@ -839,11 +1010,13 @@ export class GameScene extends Phaser.Scene {
     if (!active) virtualInput.reset();
 
     if (!frozen) {
+      this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
       if (active) {
         this.tickSimulation(dt);
       }
       this.updateFx(dt);
       this.updateFloaters(dt);
+      this.updateWeather(dt);
       this.publishHud(false, dt);
     }
 
@@ -868,7 +1041,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     const base = this.buildInput();
-    this.accumulator += dt;
+    // D-22 (A2): boss phase / defeat presentation slow motion (fixed 35% sim speed).
+    this.accumulator += dt * (this.slowMoTimer > 0 ? 0.35 : 1);
 
     let steps = 0;
     let first = true;
@@ -1028,6 +1202,8 @@ export class GameScene extends Phaser.Scene {
       boss: this.currentBossHud(),
       provingTrials: sim.getProvingTrialStacks(),
       provingMilestone: sim.getNextProvingMilestone(),
+      emberStreak: sim.emberStreak,
+      emberStreakTimer: sim.emberStreakTimer,
     };
     setHud(hud);
   }
@@ -2004,7 +2180,9 @@ export class GameScene extends Phaser.Scene {
         }
         case 'boss-spawn': {
           // D-20: boss intro subtitle + localized TTS one-liner (when the boss first appears).
+          // D-22 (A2): 2 s letterboxed intro card with portrait, title and quote.
           pushSubtitleAction(`boss.${ev.boss}.intro` as LocaleKey);
+          pushBossCardAction('intro', ev.boss);
           voiceOver.play(bossVoiceFile(ev.boss, settings.locale));
           forceHud = true;
           break;
@@ -2042,6 +2220,9 @@ export class GameScene extends Phaser.Scene {
           const def = BOSSES[ev.boss];
           const palette = this.bossFxPalette(def.id);
           sfx.play('bossPhase');
+          // D-22 (A2): 0.38 s slow motion + phase card alongside the shockwave / subtitle.
+          this.slowMoTimer = Math.max(this.slowMoTimer, 0.38);
+          pushBossCardAction('phase', ev.boss, ev.phase);
           pushSubtitleAction(ev.phase === 2 ? def.subtitleKeys.phase2 : def.subtitleKeys.phase3);
           this.fx.push({
             kind: 'ring',
@@ -2130,6 +2311,9 @@ export class GameScene extends Phaser.Scene {
         case 'boss-defeated': {
           const def = BOSSES[ev.boss];
           const palette = this.bossFxPalette(def.id);
+          // D-22 (A2): boss defeat slow motion (0.55 s) + defeat card + wider shockwave.
+          this.slowMoTimer = Math.max(this.slowMoTimer, 0.55);
+          pushBossCardAction('death', ev.boss);
           if (def.id === 'bellwarden') sfx.play('bellToll');
           else sfx.play('bossSlam', { gain: 1 });
           questEventAction('bossKill', ev.boss);
@@ -2148,6 +2332,7 @@ export class GameScene extends Phaser.Scene {
           this.spawnVfxFrame('goldFlare', ev.pos, { display: 280, duration: 0.9, yOffset: -24 });
           this.spawnVfxFrame('arcaneRing', ev.pos, { display: 320, duration: 0.9, yOffset: 4 });
           this.spawnVfxFrame('holyBurst', ev.pos, { display: 300, duration: 0.85, yOffset: -12, alpha: 0.85 });
+          this.spawnVfxFrame('goldShockwave', ev.pos, { display: 420, duration: 0.95, yOffset: 4 });
           this.shake(420, 0.02);
           forceHud = true;
           break;
@@ -2156,6 +2341,8 @@ export class GameScene extends Phaser.Scene {
           // D-10: the echo boss fell — settle the rift run (rewards + summary dialog) instead of a chapter clear.
           const def = BOSSES[ev.boss];
           const palette = this.bossFxPalette(def.id);
+          this.slowMoTimer = Math.max(this.slowMoTimer, 0.55);
+          pushBossCardAction('death', ev.boss);
           if (def.id === 'bellwarden') sfx.play('bellToll');
           else sfx.play('bossSlam', { gain: 1 });
           completeRiftAction();
@@ -2172,8 +2359,104 @@ export class GameScene extends Phaser.Scene {
           });
           this.spawnVfxFrame('goldFlare', ev.pos, { display: 280, duration: 0.9, yOffset: -24 });
           this.spawnVfxFrame('arcaneRing', ev.pos, { display: 320, duration: 0.9, yOffset: 4 });
+          this.spawnVfxFrame('goldShockwave', ev.pos, { display: 420, duration: 0.95, yOffset: 4 });
           this.shake(420, 0.02);
           forceHud = true;
+          break;
+        }
+        // ---- D-22 (A1): elite monsters & affix casts ----
+        case 'elite-spawn': {
+          const tt = makeT(getUiState().settings.locale);
+          const affixName = tt(ELITE_AFFIXES[ev.affix].nameKey);
+          pushToast('banner.eliteSpawn', { name: `${tt('elite.prefix')} · ${affixName}` }, 'warn');
+          sfx.play('eliteSpawn');
+          this.spawnVfxFrame('eliteAura', ev.pos, { display: 210, duration: 1.1, yOffset: 2, alpha: 0.9 });
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: 1.5,
+            age: 0,
+            duration: 0.52,
+            color: ELITE_AFFIXES[ev.affix].color,
+            width: 3.2,
+            fill: true,
+          });
+          forceHud = true;
+          break;
+        }
+        case 'elite-cast': {
+          const color = ELITE_AFFIXES[ev.affix].color;
+          sfx.play('eliteSurge', { gain: 0.8 });
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.affix === 'summon' ? 1.35 : 1.05,
+            age: 0,
+            duration: 0.42,
+            color,
+            width: 2.4,
+            fill: true,
+          });
+          if (ev.affix === 'frenzy') {
+            this.spawnVfxFrame('fireRing', ev.pos, { display: 150, duration: 0.5, yOffset: -18, alpha: 0.9 });
+          } else if (ev.affix === 'summon') {
+            this.spawnVfxFrame('violetBurst', ev.pos, { display: 150, duration: 0.52, yOffset: -10, alpha: 0.9 });
+          } else if (ev.affix === 'thorns') {
+            this.spawnVfxFrame('violetBurst', ev.pos, { display: 96, duration: 0.35, yOffset: -12, alpha: 0.75 });
+          } else if (ev.affix === 'wardOrbit') {
+            this.spawnVfxFrame('frostRing', ev.pos, { display: 110, duration: 0.4, yOffset: -6, alpha: 0.8 });
+          }
+          break;
+        }
+        case 'elite-burst': {
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: ev.radius,
+            age: 0,
+            duration: 0.5,
+            color: 0xffb347,
+            width: 5,
+            fill: true,
+          });
+          this.spawnImpactDebris(ev.pos, ev.radius * 0.7, [C.amberBright, C.amberDeep, 0xffe08a, C.stoneLight]);
+          this.spawnVfxFrame('fireRing', ev.pos, { display: Math.max(190, ev.radius * 120), duration: 0.55, yOffset: 2 });
+          this.spawnVfxFrame('fireSmoke', ev.pos, { display: 200, duration: 0.6, yOffset: -12, alpha: 0.9 });
+          this.shake(250, 0.016);
+          sfx.play('enemySlam');
+          break;
+        }
+        case 'elite-pool': {
+          this.spawnVfxFrame('violetBurst', ev.pos, { display: Math.max(130, ev.radius * 100), duration: 0.55, yOffset: 2, alpha: 0.85 });
+          sfx.play('eliteSurge', { gain: 0.6 });
+          break;
+        }
+        // ---- D-22 (A3): Ember Streak milestones ----
+        case 'ember-streak': {
+          forceHud = true;
+          if (ev.reward === 'heal') {
+            pushBanner('banner.emberStreak', { n: ev.streak });
+            pushToast('toast.emberStreakHeal', { n: ev.streak, amount: ev.amount ?? 0 }, 'loot');
+            sfx.play('guard', { gain: 0.9 });
+            this.spawnVfxFrame('healRing', this.sim.player.pos, { display: 150, duration: 0.6, yOffset: 2, alpha: 0.9 });
+          } else if (ev.reward === 'resource') {
+            pushBanner('banner.emberStreak', { n: ev.streak });
+            pushToast('toast.emberStreakResource', { n: ev.streak, amount: ev.amount ?? 0 }, 'loot');
+            sfx.play('pickup', { gain: 0.9 });
+          } else if (ev.reward === 'gold') {
+            pushBanner('banner.emberStreak', { n: ev.streak });
+            pushToast('toast.emberStreakGold', { n: ev.streak, amount: ev.amount ?? 0 }, 'loot');
+            sfx.play('coin');
+          } else if (ev.streak >= 2) {
+            const iso = isoProject(this.sim.player.pos.x, this.sim.player.pos.y);
+            this.addFloater(
+              iso.x + this.fxRng.range(-6, 6),
+              iso.y - 104,
+              `×${ev.streak}`,
+              ev.streak >= 10 ? '#ffb347' : '#ffd58a',
+              16 + Math.min(8, ev.streak),
+            );
+          }
           break;
         }
         default:
@@ -2814,6 +3097,8 @@ export class GameScene extends Phaser.Scene {
     this.drawGround(this.groundGfx, time, ui);
     this.drawWorld(time);
     this.drawOverlay(this.topGfx);
+    this.syncEliteLabels();
+    this.drawWeather(time, ui);
   }
 
   private drawGround(g: G, time: number, ui: UiState): void {
@@ -2853,6 +3138,43 @@ export class GameScene extends Phaser.Scene {
       const iso = isoProject(ob.pos.x, ob.pos.y);
       drawShadow(g, iso.x, iso.y, ob.footRadius * 0.95, 0.46);
     }
+    // D-22 (A1): elite ground auras (gold/violet rings + affix-coloured outer ring).
+    for (const e of sim.enemies) {
+      if (!e.elite || !e.affix || e.state === 'spawn') continue;
+      const iso = isoProject(e.pos.x, e.pos.y);
+      const pulse = 0.5 + 0.5 * Math.sin(time * 4 + e.id);
+      const rr = isoEllipseRadii(e.radius * 2.2);
+      g.fillStyle(0x7a4cff, 0.09 + 0.05 * pulse);
+      g.fillEllipse(iso.x, iso.y + 3, rr.rx * 2, rr.ry * 2);
+      g.lineStyle(2.6, ELITE_AFFIXES[e.affix].color, 0.55 + 0.25 * pulse);
+      g.strokeEllipse(iso.x, iso.y + 2, rr.rx * 2.15, rr.ry * 2.15);
+      g.lineStyle(1.4, 0xffd27a, 0.48 + 0.2 * pulse);
+      g.strokeEllipse(iso.x, iso.y + 2, rr.rx * 1.72, rr.ry * 1.72);
+    }
+
+    // D-22 (A1): 暮蝕池 telegraphs (inward fill) and active pools.
+    for (const h of sim.eliteHazards) {
+      const iso = isoProject(h.pos.x, h.pos.y);
+      const rr = isoEllipseRadii(h.radius);
+      if (h.warnTimer > 0) {
+        const prog = clamp(1 - h.warnTimer / Math.max(0.01, h.warnDuration), 0, 1);
+        g.fillStyle(0x7a4cff, 0.06 + prog * 0.14);
+        g.fillEllipse(iso.x, iso.y + 3, rr.rx * 2 * (0.35 + 0.65 * prog), rr.ry * 2 * (0.35 + 0.65 * prog));
+        const pulse = 0.65 + 0.3 * Math.sin(time * 14);
+        g.lineStyle(2.6, 0xc9a6ff, pulse);
+        g.strokeEllipse(iso.x, iso.y + 3, rr.rx * 2, rr.ry * 2);
+      } else {
+        const fade = clamp(h.remaining / Math.max(0.01, h.duration), 0, 1);
+        const pulse = 0.55 + 0.25 * Math.sin(time * 6 + h.id);
+        g.fillStyle(0x6b3cff, 0.16 + 0.14 * fade);
+        g.fillEllipse(iso.x, iso.y + 3, rr.rx * 2, rr.ry * 2);
+        g.fillStyle(0x2a135c, 0.22 * fade);
+        g.fillEllipse(iso.x, iso.y + 4, rr.rx * 1.35, rr.ry * 1.35);
+        g.lineStyle(2.4, 0xb891ff, pulse * (0.4 + 0.5 * fade));
+        g.strokeEllipse(iso.x, iso.y + 3, rr.rx * 2, rr.ry * 2);
+      }
+    }
+
     for (const e of sim.enemies) {
       if (e.state === 'spawn') continue;
       const iso = isoProject(e.pos.x, e.pos.y);
@@ -2869,7 +3191,7 @@ export class GameScene extends Phaser.Scene {
             : e.kind === 'shrike'
               ? 0.85
               : 1.05;
-      drawShadow(g, iso.x, iso.y, e.radius * shadowScale, 0.45);
+      drawShadow(g, iso.x, iso.y, e.radius * shadowScale * (e.elite ? 1.12 : 1), 0.45);
     }
     if (!p.dead) {
       const iso = isoProject(p.pos.x, p.pos.y);
@@ -2890,6 +3212,19 @@ export class GameScene extends Phaser.Scene {
       const ga = 0.22 + 0.16 * Math.sin(time * 9);
       fillPath(g, guardPts, C.amberBright, 0.045);
       strokeClosed(g, guardPts, C.amberBright, 2.2, ga + 0.22);
+    }
+
+    // D-22 (A3): Ember Streak fire aura under the hero (stronger with a longer chain).
+    if (!p.dead && sim.emberStreak >= 2) {
+      const tierBoost = Math.min(0.35, (sim.emberStreak - 2) * 0.02);
+      const streakPts = groundCircle(p.pos, 0.84 + tierBoost, 28);
+      const pulse = 0.55 + 0.25 * Math.sin(time * 7);
+      fillPath(g, streakPts, C.amberDeep, 0.06 + tierBoost * 0.12);
+      strokeClosed(g, streakPts, sim.emberStreak >= 10 ? C.amberBright : C.amberDeep, 2.6, pulse);
+      if (sim.emberStreak >= 5) {
+        const inner = groundCircle(p.pos, 0.62 + tierBoost * 0.6, 24);
+        strokeClosed(g, inner, C.amberBright, 1.6, pulse * 0.8);
+      }
     }
 
     // Unbroken aura: double ember ward ring.
@@ -3129,7 +3464,8 @@ export class GameScene extends Phaser.Scene {
           y: iso.y,
           sprite: (depth) => {
             usedSprites.add(key);
-            this.placeActorSprite(key, def, frame, iso.x, iso.y + hover + bob, depth, 1, tint, flash);
+            const eliteScale = e.elite ? ELITE_TUNING.scaleMult : 1;
+            this.placeActorSprite(key, def, frame, iso.x, iso.y + hover + bob, depth, 1, tint, flash, eliteScale);
           },
         });
       } else {
@@ -3496,48 +3832,93 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private enemyBarWidth(kind: EnemyKind): number {
+    return kind === 'knight' || kind === 'hollowSentinel'
+      ? 62
+      : kind === 'furnaceKnight'
+        ? 64
+        : kind === 'archivist' || kind === 'eclipseAcolyte'
+          ? 62
+          : isBossEnemyKind(kind)
+            ? 84
+            : kind === 'briarhound'
+              ? 48
+              : kind === 'shrike'
+                ? 40
+                : kind === 'drowned'
+                  ? 46
+                  : kind === 'slaghusk'
+                    ? 48
+                    : 42;
+  }
+
+  private enemyBarHeight(kind: EnemyKind): number {
+    return kind === 'knight' || kind === 'hollowSentinel'
+      ? 132
+      : kind === 'furnaceKnight'
+        ? 150
+        : kind === 'archivist' || kind === 'eclipseAcolyte'
+          ? 146
+          : isBossEnemyKind(kind)
+            ? 200
+            : kind === 'briarhound'
+              ? 82
+              : kind === 'shrike'
+                ? 92
+                : kind === 'drowned'
+                  ? 92
+                  : kind === 'slaghusk'
+                    ? 104
+                    : 86;
+  }
+
+  /** D-22 (A1): localized "Elite · Affix" name prefix above each living elite's HP bar. */
+  private syncEliteLabels(): void {
+    const t = makeT(getUiState().settings.locale);
+    const seen = new Set<number>();
+    for (const e of this.sim.enemies) {
+      if (!e.elite || !e.affix || e.state === 'spawn') continue;
+      seen.add(e.id);
+      let label = this.eliteLabels.get(e.id);
+      if (!label) {
+        label = this.add
+          .text(0, 0, '', {
+            fontFamily: '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif',
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: '#ffe0a3',
+            stroke: '#07080c',
+            strokeThickness: 3,
+          })
+          .setOrigin(0.5, 1)
+          .setDepth(7000);
+        this.eliteLabels.set(e.id, label);
+      }
+      const affix = ELITE_AFFIXES[e.affix];
+      label.setText(`★ ${t('elite.prefix')} · ${t(affix.nameKey)}`);
+      label.setColor(`#${affix.color.toString(16).padStart(6, '0')}`);
+      const iso = isoProject(e.pos.x, e.pos.y);
+      const h = this.enemyBarHeight(e.kind) * ELITE_TUNING.scaleMult;
+      label.setPosition(Math.round(iso.x), Math.round(iso.y - h - 15));
+      label.setVisible(true);
+    }
+    for (const [id, label] of this.eliteLabels) {
+      if (!seen.has(id)) {
+        label.destroy();
+        this.eliteLabels.delete(id);
+      }
+    }
+  }
+
   private drawOverlay(g: G): void {
     for (const e of this.sim.enemies) {
       if (e.state === 'spawn') continue;
       const iso = isoProject(e.pos.x, e.pos.y);
       // D-8 / CH4 art packs: dedicated enemy sprites are taller than the old thrall/knight placeholders
       // (drowned ~92px, slaghusk ~104px, archivist/eclipseAcolyte ~146px, furnaceKnight ~150px; hollowSentinel ~132px above the feet).
-      const w =
-        e.kind === 'knight' || e.kind === 'hollowSentinel'
-          ? 62
-          : e.kind === 'furnaceKnight'
-            ? 64
-            : e.kind === 'archivist' || e.kind === 'eclipseAcolyte'
-              ? 62
-              : isBossEnemyKind(e.kind)
-                ? 84
-                : e.kind === 'briarhound'
-                  ? 48
-                  : e.kind === 'shrike'
-                    ? 40
-                    : e.kind === 'drowned'
-                      ? 46
-                      : e.kind === 'slaghusk'
-                        ? 48
-                        : 42;
-      const h =
-        e.kind === 'knight' || e.kind === 'hollowSentinel'
-          ? 132
-          : e.kind === 'furnaceKnight'
-            ? 150
-            : e.kind === 'archivist' || e.kind === 'eclipseAcolyte'
-              ? 146
-              : isBossEnemyKind(e.kind)
-                ? 200
-                : e.kind === 'briarhound'
-                  ? 82
-                  : e.kind === 'shrike'
-                    ? 92
-                    : e.kind === 'drowned'
-                      ? 92
-                      : e.kind === 'slaghusk'
-                        ? 104
-                        : 86;
+      const eliteScale = e.elite ? ELITE_TUNING.scaleMult : 1;
+      const w = this.enemyBarWidth(e.kind) * eliteScale;
+      const h = this.enemyBarHeight(e.kind) * eliteScale;
 
       // Boss HP lives in the DOM boss bar; other enemies keep the canvas bar.
       if (!isBossEnemyKind(e.kind) && e.hp < e.maxHp) {

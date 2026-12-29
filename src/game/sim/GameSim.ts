@@ -26,6 +26,13 @@ import { classKit, type ClassKit } from '../../content/classes';
 import { CINDER_KINDLE_STACKS, CINDER_SKILL_DEFS, type CinderSkillId } from '../../content/classes/cinderweaver';
 import { GLOAM_SKILL_DEFS, type GloamSkillId } from '../../content/classes/gloamhunter';
 import { enemyXp } from '../../content/progression';
+import {
+  ELITE_TUNING,
+  EMBER_STREAK,
+  emberStreakReward,
+  rollEliteAffix,
+  type EliteAffixId,
+} from '../../content/elites';
 import { cycleDef, difficultyDef, type CycleDef, type DifficultyDef } from '../../content/difficulty';
 import {
   PROVING_MILESTONE_EVERY,
@@ -74,6 +81,7 @@ import type {
   EnemyAttackKind,
   EnemyKind,
   EnemyState,
+  EliteHazardState,
   FrameInput,
   GroundLoot,
   HitKind,
@@ -225,8 +233,14 @@ export class GameSim {
   rifts: RiftState[] = [];
   meteorBlasts: MeteorBlastState[] = [];
   volleys: VolleyState[] = [];
+  /** D-22 (A1): elite gloam-pool hazards. */
+  eliteHazards: EliteHazardState[] = [];
   loot: GroundLoot[] = [];
   chest: ChestState;
+  /** D-22 (A3): Ember Streak chain counter / timer / best chain this run. */
+  emberStreak = 0;
+  emberStreakTimer = 0;
+  emberStreakBest = 0;
   /** D-5: Bellwarden runtime (null outside the boss fight / after victory). */
   boss: BossRuntime | null = null;
   /** D-5: true once the final wave of a chapter zone has been cleared. */
@@ -259,12 +273,16 @@ export class GameSim {
   private nextLootId = 1;
   private nextProjectileId = 1;
   private nextVolleyId = 1;
+  private nextHazardId = 1;
   private volleyHits = new Map<number, Map<number, number>>();
   private pickupCheck: (item: ItemInstance) => boolean;
+  /** D-22 (A1): dedicated RNG stream for elite rolls so normal wave pacing stays deterministic. */
+  private readonly eliteRng: Rng;
 
   constructor(options: SimOptions = {}) {
     const seed = options.seed ?? ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
     this.rng = new Rng(seed);
+    this.eliteRng = new Rng((seed ^ 0x9e3779b9) >>> 0);
     this.zoneId = options.zoneId ?? 'proving';
     this.cycleDef = cycleDef(options.cycle ?? 1);
     this.rift = this.zoneId === 'rift' ? (options.rift ?? null) : null;
@@ -569,18 +587,23 @@ export class GameSim {
     wave = this.wave,
     spawnDelay = 0,
     emitEvent = true,
+    opts: { elite?: boolean; affix?: EliteAffixId } = {},
   ): EnemyState {
     const def = ENEMIES[kind];
-    const hp = Math.round(def.hp * waveHpScale(wave, kind) * this.enemyHpMult);
+    const elite = Boolean(opts.elite);
+    const affix: EliteAffixId | null = elite ? (opts.affix ?? rollEliteAffix(this.eliteRng)) : null;
+    const hp = Math.round(
+      def.hp * waveHpScale(wave, kind) * this.enemyHpMult * (elite ? ELITE_TUNING.hpMult : 1),
+    );
     const enemy: EnemyState = {
       id: this.nextEnemyId,
       kind,
       pos: { x: pos.x, y: pos.y },
       facing: normalize(sub(this.player.pos, pos)),
-      radius: def.radius,
+      radius: def.radius * (elite ? ELITE_TUNING.radiusMult : 1),
       hp,
       maxHp: hp,
-      speed: def.speed,
+      speed: def.speed * (elite ? ELITE_TUNING.speedMult : 1),
       state: spawnDelay > 0 ? 'spawn' : 'chase',
       stateTimer: 0,
       spawnTimer: spawnDelay,
@@ -607,14 +630,27 @@ export class GameSim {
       chillTimer: 0,
       chillSlowMult: 1,
       frozenTimer: 0,
+      elite,
+      affix,
+      affixTimer: elite && (affix === 'gloamPool' || affix === 'summon') ? 2.4 : 0,
+      affixCooldown: 0,
+      affixTriggered: false,
       dead: false,
     };
     this.nextEnemyId += 1;
     this.enemies.push(enemy);
     if (emitEvent) {
       this.events.push({ type: 'spawn', enemyId: enemy.id, kind, pos: { ...pos }, delay: spawnDelay });
+      if (elite && affix) {
+        this.events.push({ type: 'elite-spawn', enemyId: enemy.id, kind, affix, pos: { ...pos } });
+      }
     }
     return enemy;
+  }
+
+  /** D-22: preferred elite target in a wave — the last regular enemy (usually the heaviest). */
+  private pickEliteIndex(kinds: EnemyKind[]): number {
+    return kinds.length > 0 ? kinds.length - 1 : -1;
   }
 
   getEnemyById(id: number): EnemyState | undefined {
@@ -662,6 +698,7 @@ export class GameSim {
       this.updateEnemies(dt);
       this.resolveBodyOverlaps();
     }
+    this.updateEliteHazards(dt);
     this.updateBurnPatches(dt);
     this.updateProjectiles(dt);
     this.updateVolleys(dt);
@@ -689,6 +726,14 @@ export class GameSim {
 
   private tickPlayerTimers(dt: number): void {
     const p = this.player;
+    // D-22 (A3): Ember Streak expires after a short kill-less window.
+    if (this.emberStreak > 0) {
+      this.emberStreakTimer -= dt;
+      if (this.emberStreakTimer <= 0) {
+        this.emberStreak = 0;
+        this.emberStreakTimer = 0;
+      }
+    }
     // Ghost Form capstone: cooldowns tick faster while stealthed.
     const ghost = this.kit.id === 'gloamhunter' && this.tn('ghostForm') > 0 && p.stealthTimer > 0;
     const cdRate = this.mods.cooldownRate * (ghost ? 1.4 : 1);
@@ -1639,6 +1684,8 @@ export class GameSim {
     const isDot = kind === 'burn' || kind === 'poison';
 
     let dmg = baseDamage;
+    // D-22 (A1): 護咒旋盾 — orbiting wards dampen incoming damage while the elite lives.
+    if (enemy.affix === 'wardOrbit') dmg *= 1 - ELITE_TUNING.wardDamageReduction;
     if (this.riftMods.playerDmgMult !== 1) dmg *= this.riftMods.playerDmgMult;
     if (enemy.tauntTimer > 0 && fx.unbrokenTauntVulnerability > 0) dmg *= 1 + fx.unbrokenTauntVulnerability;
     if (this.mods.executePct > 0 && !isDot && enemy.hp / enemy.maxHp < 0.35) dmg *= 1 + this.mods.executePct;
@@ -1725,8 +1772,26 @@ export class GameSim {
       crit,
     });
 
+    // D-22 (A1): 荊棘反傷 — direct hits provoke a small retaliatory pulse (DoT ticks do not).
+    if (
+      enemy.affix === 'thorns' &&
+      !isDot &&
+      enemy.affixCooldown <= 0 &&
+      !this.player.dead
+    ) {
+      enemy.affixCooldown = ELITE_TUNING.thornsCooldown;
+      this.emit({ type: 'elite-cast', enemyId: enemy.id, affix: 'thorns', pos: { ...enemy.pos } });
+      this.hitPlayer(ELITE_TUNING.thornsDamage, enemy.pos, 0, false);
+    }
+
     if (killed) {
-      this.emit({ type: 'enemy-died', enemyId: enemy.id, kind: enemy.kind, pos: { ...enemy.pos } });
+      this.emit({
+        type: 'enemy-died',
+        enemyId: enemy.id,
+        kind: enemy.kind,
+        pos: { ...enemy.pos },
+        ...(enemy.elite ? { elite: true, affix: enemy.affix } : {}),
+      });
       if (isBossEnemyKind(enemy.kind)) {
         // D-5 / D-7: boss defeat ends the encounter; rewards are granted by the store through the
         // `boss-defeated` event (no ground loot that could be left behind).
@@ -1745,7 +1810,17 @@ export class GameSim {
       } else {
         if (this.mods.burnSpread && !isDot) this.tryBurnSpread(enemy);
         if (kitId === 'gloamhunter') this.onGloamKill(enemy);
+        // D-22 (A1): 不穩 — volatile elites explode on death.
+        if (enemy.affix === 'volatile') {
+          const radius = ELITE_TUNING.volatileRadius;
+          this.emit({ type: 'elite-burst', enemyId: enemy.id, affix: 'volatile', pos: { ...enemy.pos }, radius });
+          if (!this.player.dead && dist(this.player.pos, enemy.pos) <= radius + this.player.radius * 0.35) {
+            this.hitPlayer(ELITE_TUNING.volatileDamage, enemy.pos, 0.6, true);
+          }
+        }
         this.dropLootFor(enemy);
+        // D-22 (A3): Ember Streak chain counter (2.5 s window).
+        this.registerEmberStreak(enemy);
         // D-10 affix 無血之軀: every kill restores a fraction of max HP.
         if (this.riftMods.killHealPct > 0 && !this.player.dead) {
           this.player.hp = Math.min(
@@ -1762,6 +1837,42 @@ export class GameSim {
       this.detonateBrand(enemy);
     }
     return killed;
+  }
+
+  /** D-22 (A3): increment the Ember Streak and grant milestone rewards at 5 / 10 / 15+. */
+  private registerEmberStreak(enemy: EnemyState): void {
+    this.emberStreak += 1;
+    this.emberStreakTimer = EMBER_STREAK.window;
+    if (this.emberStreak > this.emberStreakBest) this.emberStreakBest = this.emberStreak;
+    const reward = emberStreakReward(this.emberStreak);
+    if (!reward) {
+      this.emit({ type: 'ember-streak', streak: this.emberStreak, pos: { ...enemy.pos } });
+      return;
+    }
+    const p = this.player;
+    if (reward === 'heal') {
+      if (p.dead) {
+        this.emit({ type: 'ember-streak', streak: this.emberStreak, pos: { ...enemy.pos } });
+        return;
+      }
+      const amount = Math.round(p.maxHp * EMBER_STREAK.healPct);
+      p.hp = Math.min(p.maxHp, p.hp + amount);
+      this.emit({ type: 'ember-streak', streak: this.emberStreak, pos: { ...enemy.pos }, reward, amount });
+    } else if (reward === 'resource') {
+      const before = p.resource;
+      this.gainResource(EMBER_STREAK.resourceGain);
+      const amount = Math.max(0, Math.round(p.resource - before));
+      this.emit({ type: 'ember-streak', streak: this.emberStreak, pos: { ...enemy.pos }, reward, amount });
+    } else {
+      this.spawnLootGold(p.pos, EMBER_STREAK.goldAmount);
+      this.emit({
+        type: 'ember-streak',
+        streak: this.emberStreak,
+        pos: { ...enemy.pos },
+        reward,
+        amount: EMBER_STREAK.goldAmount,
+      });
+    }
   }
 
   private tryBurnSpread(enemy: EnemyState): void {
@@ -1875,7 +1986,7 @@ export class GameSim {
         for (const group of entry.enemies) {
           for (let i = 0; i < group.count; i += 1) kinds.push(group.kind);
         }
-        this.spawnWaveKinds(kinds, wave);
+        this.spawnWaveKinds(kinds, wave, { forceElite: true });
       } else if (!this.boss) {
         const def = BOSSES[run.bossId];
         this.spawnBoss({ ...def.spawnPos }, def);
@@ -1892,10 +2003,18 @@ export class GameSim {
   }
 
   /** Shared spawn placement for proving-ground and chapter waves. */
-  private spawnWaveKinds(kinds: EnemyKind[], wave: number): void {
+  private spawnWaveKinds(kinds: EnemyKind[], wave: number, opts: { forceElite?: boolean } = {}): void {
     const capped = kinds.slice(0, WAVES.enemyCap);
     const far = this.arena.spawnPoints.filter((pt) => dist(pt, this.player.pos) >= 6.5);
     const pool = this.rng.shuffle([...(far.length >= 2 ? far : this.arena.spawnPoints)]);
+
+    // D-22 (A1): normal waves have a 22% chance for one elite; rift elite waves force one.
+    // The roll uses the dedicated elite RNG stream so existing wave/jitter determinism is unchanged.
+    const eliteIndex =
+      capped.length > 0 && (opts.forceElite || this.eliteRng.next() < ELITE_TUNING.spawnChance)
+        ? this.pickEliteIndex(capped)
+        : -1;
+    const eliteAffix = eliteIndex >= 0 ? rollEliteAffix(this.eliteRng) : undefined;
 
     capped.forEach((kind, index) => {
       const base = pool[index % pool.length] as Vec2;
@@ -1904,7 +2023,8 @@ export class GameSim {
       const candidate = { x: base.x + jitter.x, y: base.y + jitter.y };
       if (!collides(this.arena, candidate.x, candidate.y, 0.46)) pos = candidate;
       const def = ENEMIES[kind];
-      this.spawnEnemy(kind, pos, wave, def.spawnDelay + index * 0.1, true);
+      const eliteOpts = index === eliteIndex ? { elite: true, affix: eliteAffix } : {};
+      this.spawnEnemy(kind, pos, wave, def.spawnDelay + index * 0.1, true, eliteOpts);
     });
   }
 
@@ -2049,6 +2169,9 @@ export class GameSim {
       return;
     }
 
+    // D-22 (A1): elite affixes (gloam pools, summons, orbiting wards, frenzy trigger).
+    if (e.elite) this.updateEliteAffix(e, dt);
+
     // Poison DoT ticks even while stunned / recovering.
     if (e.poisonStacks > 0) {
       e.poisonTickTimer -= dt;
@@ -2095,7 +2218,9 @@ export class GameSim {
           const spec = enemyAttackSpec(attackKind);
           e.state = 'recover';
           e.stateTimer = spec.recover;
-          e.attackCooldown = spec.cooldown;
+          const frenzyCooldown =
+            e.elite && e.affix === 'frenzy' && e.affixTriggered ? ELITE_TUNING.frenzyCooldownMult : 1;
+          e.attackCooldown = spec.cooldown * frenzyCooldown;
         } else {
           e.state = 'chase';
         }
@@ -2257,6 +2382,7 @@ export class GameSim {
       smokeMult *
       paralyzeMult *
       stealthMult *
+      (e.elite && e.affix === 'frenzy' && e.affixTriggered ? ELITE_TUNING.frenzySpeedMult : 1) *
       this.riftMods.enemySpeedMult *
       this.provingMods.enemySpeedMult;
     const step = e.speed * speedMult * dt;
@@ -2318,12 +2444,17 @@ export class GameSim {
   private resolveEnemyAttack(e: EnemyState, attackKind: EnemyAttackKind): void {
     const p = this.player;
     const spec = enemyAttackSpec(attackKind);
+    const eliteDamageMult = e.elite
+      ? ELITE_TUNING.dmgMult *
+        (e.affix === 'frenzy' && e.affixTriggered ? ELITE_TUNING.frenzyDamageMult : 1)
+      : 1;
+    const damage = spec.damage * eliteDamageMult;
 
     if (isCircleAttack(attackKind)) {
       const center = e.slamCenter ?? e.pos;
       const radius = spec.radius ?? 2;
       const inRange = dist(p.pos, center) <= radius + p.radius * 0.5;
-      const hit = inRange ? this.hitPlayer(spec.damage, center, spec.knockback, true) : false;
+      const hit = inRange ? this.hitPlayer(damage, center, spec.knockback, true) : false;
       this.emit({
         type: 'enemy-strike',
         kind: attackKind,
@@ -2339,7 +2470,7 @@ export class GameSim {
     const arcRad = (spec.arcDeg ?? 90) * DEG;
     const range = spec.range ?? 2;
     const inRange = inCone(e.pos, e.facing, p.pos, range + p.radius * 0.4, arcRad);
-    const hit = inRange ? this.hitPlayer(spec.damage, e.pos, spec.knockback, false) : false;
+    const hit = inRange ? this.hitPlayer(damage, e.pos, spec.knockback, false) : false;
     this.emit({
       type: 'enemy-strike',
       kind: attackKind,
@@ -3735,6 +3866,109 @@ export class GameSim {
   // Hazards & cleanup
   // -------------------------------------------------------------------------
 
+  /** D-22 (A1): periodic/triggered behavior of the elite's single affix. */
+  private updateEliteAffix(e: EnemyState, dt: number): void {
+    const affix = e.affix;
+    if (!affix) return;
+
+    if (affix === 'gloamPool') {
+      e.affixTimer -= dt;
+      if (e.affixTimer <= 0) {
+        e.affixTimer = ELITE_TUNING.poolInterval;
+        const pos = { ...this.player.pos };
+        this.eliteHazards.push({
+          id: this.nextHazardId++,
+          kind: 'gloamPool',
+          pos,
+          radius: ELITE_TUNING.poolRadius,
+          warnTimer: ELITE_TUNING.poolWarn,
+          warnDuration: ELITE_TUNING.poolWarn,
+          remaining: ELITE_TUNING.poolDuration,
+          duration: ELITE_TUNING.poolDuration,
+          tickTimer: ELITE_TUNING.poolTickInterval,
+          tickInterval: ELITE_TUNING.poolTickInterval,
+          damage: ELITE_TUNING.poolTickDamage,
+        });
+        this.emit({
+          type: 'elite-pool',
+          pos: { ...pos },
+          radius: ELITE_TUNING.poolRadius,
+          warn: ELITE_TUNING.poolWarn,
+          duration: ELITE_TUNING.poolDuration,
+        });
+        this.emit({ type: 'elite-cast', enemyId: e.id, affix, pos: { ...e.pos } });
+      }
+      return;
+    }
+
+    if (affix === 'summon') {
+      e.affixTimer -= dt;
+      if (e.affixTimer <= 0) {
+        e.affixTimer = ELITE_TUNING.summonInterval;
+        let summoned = 0;
+        for (let i = 0; i < ELITE_TUNING.summonCount; i += 1) {
+          if (this.enemies.length >= ELITE_TUNING.summonMaxAlive) break;
+          const angle = (this.time * 1.7 + i * Math.PI + e.id) % (Math.PI * 2);
+          const candidate = {
+            x: e.pos.x + Math.cos(angle) * 1.25,
+            y: e.pos.y + Math.sin(angle) * 1.25,
+          };
+          const pos = collides(this.arena, candidate.x, candidate.y, 0.32) ? { ...e.pos } : candidate;
+          this.spawnEnemy('thrall', pos, Math.max(1, this.wave - 1), 0.55 + i * 0.15, true);
+          summoned += 1;
+        }
+        if (summoned > 0) {
+          this.emit({ type: 'elite-cast', enemyId: e.id, affix, pos: { ...e.pos } });
+        }
+      }
+      return;
+    }
+
+    if (affix === 'wardOrbit') {
+      if (e.affixCooldown > 0 || this.player.dead) return;
+      for (let i = 0; i < ELITE_TUNING.wardOrbitCount; i += 1) {
+        const angle =
+          this.time * ELITE_TUNING.wardOrbitSpeed + (i * Math.PI * 2) / ELITE_TUNING.wardOrbitCount;
+        const orb = {
+          x: e.pos.x + Math.cos(angle) * ELITE_TUNING.wardOrbitRadius,
+          y: e.pos.y + Math.sin(angle) * ELITE_TUNING.wardOrbitRadius,
+        };
+        if (dist(orb, this.player.pos) <= ELITE_TUNING.wardOrbitHitRadius + this.player.radius) {
+          e.affixCooldown = ELITE_TUNING.wardOrbitHitCooldown;
+          this.emit({ type: 'elite-cast', enemyId: e.id, affix, pos: orb });
+          this.hitPlayer(ELITE_TUNING.wardOrbitDamage, orb, 0.25, false);
+          break;
+        }
+      }
+      return;
+    }
+
+    if (affix === 'frenzy' && !e.affixTriggered && e.hp / Math.max(1, e.maxHp) <= ELITE_TUNING.frenzyThreshold) {
+      e.affixTriggered = true;
+      this.emit({ type: 'elite-cast', enemyId: e.id, affix, pos: { ...e.pos } });
+    }
+  }
+
+  private updateEliteHazards(dt: number): void {
+    const p = this.player;
+    for (let i = this.eliteHazards.length - 1; i >= 0; i -= 1) {
+      const h = this.eliteHazards[i] as EliteHazardState;
+      if (h.warnTimer > 0) {
+        h.warnTimer = Math.max(0, h.warnTimer - dt);
+        continue;
+      }
+      h.remaining -= dt;
+      h.tickTimer -= dt;
+      if (h.tickTimer <= 0) {
+        h.tickTimer += h.tickInterval;
+        if (!p.dead && dist(p.pos, h.pos) <= h.radius + p.radius * 0.35) {
+          this.hitPlayer(h.damage, h.pos, 0, false);
+        }
+      }
+      if (h.remaining <= 0) this.eliteHazards.splice(i, 1);
+    }
+  }
+
   private updateBurnPatches(dt: number): void {
     for (let i = this.burnPatches.length - 1; i >= 0; i -= 1) {
       const patch = this.burnPatches[i] as BurnPatch;
@@ -3841,14 +4075,32 @@ export class GameSim {
       enemy.kind === 'archivist' ||
       enemy.kind === 'furnaceKnight' ||
       enemy.kind === 'eclipseAcolyte';
+    const elite = enemy.elite;
     const rewardMult = this.rewardMult;
     const proving = this.provingMods;
-    this.emit({ type: 'xp-gain', amount: Math.round(enemyXp(enemy.kind, this.wave) * rewardMult), pos: { ...enemy.pos } });
+    const xpMult = elite ? ELITE_TUNING.xpMult : 1;
+    this.emit({
+      type: 'xp-gain',
+      amount: Math.round(enemyXp(enemy.kind, this.wave) * rewardMult * xpMult),
+      pos: { ...enemy.pos },
+    });
     const waveScale = 1 + 0.06 * Math.max(0, this.wave - 1);
+    const goldMult = elite ? ELITE_TUNING.goldMult : 1;
     const gold = Math.round(
-      this.rng.range(isKnight ? 14 : 5, isKnight ? 24 : 10) * waveScale * rewardMult * proving.goldMult,
+      this.rng.range(isKnight ? 14 : 5, isKnight ? 24 : 10) * waveScale * rewardMult * proving.goldMult * goldMult,
     );
     this.spawnLootGold(enemy.pos, gold);
+
+    if (elite) {
+      // D-22 (A1): elites always drop extra crafting materials and one guaranteed rare-or-better item.
+      this.spawnLootMaterial(enemy.pos, 'emberDust', this.rng.int(2, 4));
+      this.spawnLootMaterial(enemy.pos, 'shard', this.rng.int(1, 2));
+      const baseIlvl = this.rift ? this.rift.itemIlvl : 1 + Math.floor(this.wave * 0.9);
+      const ilvl = Math.max(1, Math.min(30, baseIlvl + this.lootIlvlBonus + 1));
+      const rarity = this.rng.next() < ELITE_TUNING.legendaryChance ? 'legendary' : 'rare';
+      this.spawnLootItem(enemy.pos, generateItem(this.rng, ilvl, { rarity }));
+      return;
+    }
 
     const materialChance = isKnight ? 0.6 : 0.25;
     if (this.rng.next() < materialChance) {

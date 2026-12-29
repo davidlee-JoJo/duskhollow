@@ -1,5 +1,6 @@
 import type { Vec2 } from '../shared/iso';
 import type { MaterialId, Rarity } from '../../content/items';
+import type { EliteAffixId } from '../../content/elites';
 import type { ProvingTrialId } from '../../content/proving';
 import type { ItemInstance } from './items';
 
@@ -322,7 +323,30 @@ export interface EnemyState {
   chillTimer: number;
   chillSlowMult: number;
   frozenTimer: number;
+  /** D-22 (A1): elite monsters — one affix, periodic timers, one-shot triggers and retaliation cooldown. */
+  elite: boolean;
+  affix: EliteAffixId | null;
+  affixTimer: number;
+  affixCooldown: number;
+  affixTriggered: boolean;
   dead: boolean;
+}
+
+/** D-22 (A1): telegraphed ground hazard left by the 暮蝕池 (gloamPool) elite affix. */
+export interface EliteHazardState {
+  id: number;
+  kind: 'gloamPool';
+  pos: Vec2;
+  radius: number;
+  /** Remaining warning before the pool becomes active. */
+  warnTimer: number;
+  warnDuration: number;
+  /** Remaining active lifetime after the warning resolves. */
+  remaining: number;
+  duration: number;
+  tickTimer: number;
+  tickInterval: number;
+  damage: number;
 }
 
 export interface BurnPatch {
@@ -481,7 +505,7 @@ export type SimEvent =
       crit: boolean;
     }
   | { type: 'hit-player'; amount: number; pos: Vec2; heavy: boolean; guarded: boolean; warded?: boolean }
-  | { type: 'enemy-died'; enemyId: number; kind: EnemyKind; pos: Vec2 }
+  | { type: 'enemy-died'; enemyId: number; kind: EnemyKind; pos: Vec2; elite?: boolean; affix?: EliteAffixId | null }
   | { type: 'player-died'; pos: Vec2 }
   | { type: 'cast'; skill: CastSkill; pos: Vec2; facing: Vec2 }
   | { type: 'impact'; pos: Vec2; radius: number }
@@ -555,7 +579,13 @@ export type SimEvent =
   | { type: 'rift-cleared'; boss: BossId; tier: number; pos: Vec2 }
   // ---- D-19 proving-ground trials & milestones ----
   | { type: 'proving-trial'; wave: number; trial: ProvingTrialId }
-  | { type: 'proving-milestone'; wave: number; legendary: boolean };
+  | { type: 'proving-milestone'; wave: number; legendary: boolean }
+  // ---- D-22 (A1 / A3) elites, affix casts and Ember Streak ----
+  | { type: 'elite-spawn'; enemyId: number; kind: EnemyKind; affix: EliteAffixId; pos: Vec2 }
+  | { type: 'elite-cast'; enemyId: number; affix: EliteAffixId; pos: Vec2 }
+  | { type: 'elite-burst'; enemyId: number; affix: 'volatile'; pos: Vec2; radius: number }
+  | { type: 'elite-pool'; pos: Vec2; radius: number; warn: number; duration: number }
+  | { type: 'ember-streak'; streak: number; pos: Vec2; reward?: 'heal' | 'resource' | 'gold'; amount?: number };
 
 export type ActionNotice = NoticeReason;
 

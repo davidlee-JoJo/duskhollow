@@ -4,8 +4,16 @@ import { BOSSES, CHAPTER_ZONES, isChapterZoneId } from '../content/chapter';
 import { PROVING_TRIALS } from '../content/proving';
 import { MAX_LEVEL, xpToNext } from '../content/progression';
 import { QUESTS, isChapterQuest, questChapterId } from '../content/quests';
-import type { TranslateFn } from '../content/locales';
-import { clearBanner, clearSubtitleAction, clearToast, useUi, type HudState } from '../app/store';
+import type { LocaleKey, TranslateFn } from '../content/locales';
+import { EMBER_STREAK } from '../content/elites';
+import {
+  clearBanner,
+  clearBossCardAction,
+  clearSubtitleAction,
+  clearToast,
+  useUi,
+  type HudState,
+} from '../app/store';
 import { useT } from '../app/i18n';
 import { BOSS_ART_IDS, actionIconUrl, bossArtSrc, classCrestUrl, skillArtUrl } from '../app/assets';
 import { activeQuestsForContext, questProgress } from '../game/sim/quests';
@@ -176,6 +184,7 @@ export function Hud({
   const toast = useUi((s) => s.toast);
   const banner = useUi((s) => s.banner);
   const subtitle = useUi((s) => s.subtitle);
+  const bossCard = useUi((s) => s.bossCard);
   const loadout = useUi((s) => s.build.loadout);
   const classId = useUi((s) => s.build.classId);
   const characterName = useUi((s) => s.character.name);
@@ -234,6 +243,15 @@ export function Hud({
     const timer = window.setTimeout(() => clearSubtitleAction(id), 2600);
     return () => window.clearTimeout(timer);
   }, [subtitle]);
+
+  // D-22 (A2): boss intro / phase / defeat cinematic card auto-dismiss.
+  useEffect(() => {
+    if (!bossCard) return;
+    const id = bossCard.id;
+    const ms = bossCard.kind === 'intro' ? 2300 : bossCard.kind === 'phase' ? 950 : 1600;
+    const timer = window.setTimeout(() => clearBossCardAction(id), ms);
+    return () => window.clearTimeout(timer);
+  }, [bossCard]);
 
   const countdown = Math.max(0, Math.ceil(hud.waveTimer));
 
@@ -417,6 +435,73 @@ export function Hud({
       {subtitle ? (
         <div key={`subtitle-${subtitle.id}`} className="boss-subtitle" role="status" aria-live="polite">
           {t(subtitle.key, subtitle.vars)}
+        </div>
+      ) : null}
+
+      {bossCard
+        ? (() => {
+            const def = BOSSES[bossCard.boss];
+            const art = BOSS_ART_IDS.has(bossCard.boss) ? bossArtSrc(bossCard.boss, 1) : null;
+            const tagKey: LocaleKey =
+              bossCard.kind === 'intro'
+                ? 'boss.introTag'
+                : bossCard.kind === 'phase'
+                  ? 'boss.phaseTag'
+                  : 'boss.defeatedTag';
+            const quoteKey = `boss.${bossCard.boss}.intro` as LocaleKey;
+            return (
+              <div
+                key={`boss-card-${bossCard.id}`}
+                className={`boss-card boss-card--${bossCard.kind}`}
+                role="status"
+                aria-live="polite"
+              >
+                <div className="boss-card__bar boss-card__bar--top" aria-hidden="true" />
+                <div className="boss-card__bar boss-card__bar--bottom" aria-hidden="true" />
+                <div className="boss-card__panel">
+                  {art ? (
+                    <img
+                      className="boss-card__art"
+                      src={art}
+                      alt=""
+                      draggable={false}
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                    />
+                  ) : null}
+                  <div className="boss-card__text">
+                    <span className="boss-card__eyebrow">{t(tagKey)}</span>
+                    <span className="boss-card__name">{t(def.nameKey)}</span>
+                    <span className="boss-card__title">
+                      {t(def.titleKey)}
+                      {bossCard.phase ? ` · ${t('boss.phaseLabel', { phase: bossCard.phase })}` : ''}
+                    </span>
+                    {bossCard.kind !== 'phase' ? (
+                      <span className="boss-card__quote">{t(quoteKey)}</span>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            );
+          })()
+        : null}
+
+      {hud.emberStreak >= 2 ? (
+        <div
+          className="ember-streak"
+          role="status"
+          aria-live="polite"
+          style={{ '--streak': clamp01(hud.emberStreakTimer / EMBER_STREAK.window) } as CSSProperties}
+        >
+          <span className="ember-streak__flame" aria-hidden="true">
+            ✦
+          </span>
+          <span className="ember-streak__label">{t('hud.emberStreak')}</span>
+          <span className="ember-streak__count">×{hud.emberStreak}</span>
+          <span className="ember-streak__track" aria-hidden="true">
+            <span className="ember-streak__fill" />
+          </span>
         </div>
       ) : null}
 

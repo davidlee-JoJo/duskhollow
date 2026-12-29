@@ -7549,3 +7549,255 @@ button.gloam-ascend__item.is-active {
     background: ButtonText;
   }
 }
+
+/* ==========================================================================
+   D-22 (A2 / A3) — Boss cinematic card & Ember Streak HUD
+   ========================================================================== */
+
+.boss-card {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.boss-card__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: clamp(46px, 9vh, 84px);
+  background: linear-gradient(180deg, #05060a 0%, #05060a 78%, rgba(5, 6, 10, 0) 100%);
+  animation: boss-bar-in 0.32s ease-out both;
+}
+
+.boss-card__bar--top {
+  top: 0;
+  transform-origin: top;
+}
+
+.boss-card__bar--bottom {
+  bottom: 0;
+  background: linear-gradient(0deg, #05060a 0%, #05060a 78%, rgba(5, 6, 10, 0) 100%);
+  transform-origin: bottom;
+}
+
+.boss-card--phase .boss-card__bar {
+  height: clamp(22px, 4.6vh, 42px);
+}
+
+.boss-card--death .boss-card__bar {
+  height: clamp(26px, 5vh, 48px);
+}
+
+@keyframes boss-bar-in {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.boss-card__panel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  max-width: min(760px, 88vw);
+  padding: 14px 26px;
+  border-top: 1px solid rgba(208, 168, 92, 0.52);
+  border-bottom: 1px solid rgba(208, 168, 92, 0.52);
+  background: linear-gradient(90deg, rgba(8, 9, 14, 0.93), rgba(24, 21, 31, 0.88) 50%, rgba(8, 9, 14, 0.93));
+  box-shadow: 0 14px 46px rgba(0, 0, 0, 0.68), inset 0 0 40px rgba(224, 138, 46, 0.08);
+  animation: boss-card-in 0.34s ease-out both;
+}
+
+.boss-card--phase .boss-card__panel {
+  max-width: min(620px, 86vw);
+  padding: 8px 20px;
+  border-color: rgba(208, 168, 92, 0.36);
+}
+
+.boss-card--death .boss-card__panel {
+  border-color: rgba(255, 190, 120, 0.62);
+  background: linear-gradient(90deg, rgba(14, 9, 7, 0.94), rgba(34, 22, 13, 0.9) 50%, rgba(14, 9, 7, 0.94));
+}
+
+@keyframes boss-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.boss-card__art {
+  flex: none;
+  width: clamp(84px, 12vw, 132px);
+  height: clamp(84px, 12vw, 132px);
+  object-fit: cover;
+  object-position: 50% 12%;
+  border: 1px solid rgba(208, 168, 92, 0.48);
+  border-radius: 4px;
+  background: #0c0d13;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+.boss-card--phase .boss-card__art {
+  width: 58px;
+  height: 58px;
+}
+
+.boss-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
+}
+
+.boss-card__eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  color: var(--brass-light);
+  text-transform: uppercase;
+}
+
+.boss-card--death .boss-card__eyebrow {
+  color: #ffd58a;
+}
+
+.boss-card__name {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 3.4vw, 42px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  color: #fff1d6;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6), 0 0 26px rgba(224, 138, 46, 0.3);
+}
+
+.boss-card--phase .boss-card__name,
+.boss-card--death .boss-card__name {
+  font-size: clamp(20px, 2.6vw, 32px);
+}
+
+.boss-card__title {
+  font-family: var(--font-display);
+  font-size: clamp(10.5px, 1.1vw, 13px);
+  letter-spacing: 0.2em;
+  color: var(--brass-light);
+  text-transform: uppercase;
+}
+
+.boss-card__quote {
+  margin-top: 4px;
+  font-size: clamp(12px, 1.15vw, 14px);
+  line-height: 1.5;
+  color: #d8cdb8;
+}
+
+@media (max-width: 640px) {
+  .boss-card__panel {
+    gap: 10px;
+    padding: 10px 14px;
+  }
+
+  .boss-card__art {
+    width: 68px;
+    height: 68px;
+  }
+
+  .boss-card__quote {
+    display: none;
+  }
+}
+
+.ember-streak {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(160px, 24vh, 230px);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 170, 80, 0.5);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(42, 21, 8, 0.88), rgba(12, 9, 8, 0.9));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.42), 0 0 18px rgba(224, 138, 46, 0.24);
+  color: #ffe3b3;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ember-streak__flame {
+  color: #ffb347;
+  font-size: 13px;
+  text-shadow: 0 0 10px rgba(255, 138, 42, 0.9);
+}
+
+.ember-streak__label {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #ffd58a;
+}
+
+.ember-streak__count {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff1d6;
+}
+
+.ember-streak__track {
+  width: 54px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.ember-streak__fill {
+  display: block;
+  width: calc(var(--streak, 1) * 100%);
+  height: 100%;
+  background: linear-gradient(90deg, #ff7a2a, #ffd27a);
+}
+
+.hud--touch .ember-streak {
+  top: calc(var(--safe-t) + 80px);
+  bottom: auto;
+}
+
+@media (orientation: portrait) and (max-width: 600px) {
+  .hud--touch .ember-streak {
+    top: calc(var(--safe-t) + 172px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-card__bar,
+  .boss-card__panel {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .boss-card__panel,
+  .ember-streak {
+    border: 1px solid ButtonText;
+  }
+}

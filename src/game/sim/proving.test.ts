@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMIES, waveHpScale } from '../../content/combat';
+import { ELITE_TUNING } from '../../content/elites';
 import {
   PROVING_MILESTONE_EVERY,
   PROVING_TRIAL_EVERY,
@@ -114,7 +115,8 @@ describe('D-19 — proving-ground trials & milestones in the simulation', () => 
     const mods = provingTrialMods(sim.provingTrials);
     for (const enemy of sim.enemies) {
       const def = ENEMIES[enemy.kind as keyof typeof ENEMIES];
-      const expected = Math.round(def.hp * waveHpScale(6, enemy.kind) * mods.enemyHpMult);
+      const eliteMult = enemy.elite ? ELITE_TUNING.hpMult : 1;
+      const expected = Math.round(def.hp * waveHpScale(6, enemy.kind) * mods.enemyHpMult * eliteMult);
       expect(enemy.maxHp).toBe(expected);
       expect(enemy.hp).toBe(expected);
     }
