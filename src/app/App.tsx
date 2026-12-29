@@ -79,6 +79,8 @@ export function App() {
   const masterVolume = useUi((s) => s.settings.masterVolume);
   const sfxVolume = useUi((s) => s.settings.sfxVolume);
   const musicVolume = useUi((s) => s.settings.musicVolume);
+  const ambientVolume = useUi((s) => s.settings.ambientVolume);
+  const voiceVolume = useUi((s) => s.settings.voiceVolume);
   const wave = useUi((s) => s.hud.wave);
   const kills = useUi((s) => s.hud.kills);
   const bestWave = useUi((s) => s.hud.bestWave);
@@ -120,9 +122,16 @@ export function App() {
 
   useEffect(() => {
     sfx.setVolumes({ master: masterVolume, sfx: sfxVolume, music: musicVolume });
-    audioDirector.setVolumes({ master: masterVolume, music: musicVolume });
-    voiceOver.setVolume(masterVolume);
-  }, [masterVolume, sfxVolume, musicVolume]);
+    audioDirector.setVolumes({ master: masterVolume, music: musicVolume, ambient: ambientVolume });
+    // D-26: voice follows master × voice volume (master is 0–100, voice 0–100).
+    voiceOver.setVolume(masterVolume * (voiceVolume / 100));
+  }, [masterVolume, sfxVolume, musicVolume, ambientVolume, voiceVolume]);
+
+  // D-26: duck music / ambience while a voice-over line is playing.
+  useEffect(() => {
+    voiceOver.setActiveListener((active) => audioDirector.setVoiceDucking(active));
+    return () => voiceOver.setActiveListener(null);
+  }, []);
 
   // D-15: stop any narration when the app unmounts.
   useEffect(() => () => voiceOver.stop(), []);

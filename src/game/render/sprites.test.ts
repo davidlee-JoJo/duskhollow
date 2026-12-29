@@ -309,7 +309,7 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(publicUiRarityIcons.size).toBe(5);
   });
 
-  it('D-19/D-20: addresses the two additive VFX atlases plus four single additive sprites and clean frames only', () => {
+  it('D-19/D-20/D-26: addresses the two additive VFX atlases plus eight single additive sprites and clean frames only', () => {
     expect(VFX_SHEET_IDS).toEqual(['01', '02']);
     expect(VFX_CELL).toBe(256);
     expect(VFX_FRAME_COUNT).toBe(16);
@@ -317,19 +317,40 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
     expect(vfxFrameName(0)).toBe('0');
     expect(vfxFrameName(15)).toBe('15');
     expect(vfxCellIndex(3, 1)).toBe(13);
-    expect(VFX_SINGLE_IDS).toEqual(['meteor', 'lightning', 'holy', 'elite-aura']);
+    expect(VFX_SINGLE_IDS).toEqual([
+      'meteor',
+      'lightning',
+      'holy',
+      'elite-aura',
+      'crit',
+      'dodge',
+      'gloam-vortex',
+      'guard-aegis',
+    ]);
     expect(VFX_SINGLE_PX).toBe(512);
     expect(vfxSingleTextureKey('meteor')).toBe('vfx-meteor');
+    expect(vfxSingleTextureKey('crit')).toBe('vfx-crit');
     const loadList = vfxAtlasLoadList();
-    expect(loadList).toHaveLength(6);
+    expect(loadList).toHaveLength(10);
     for (const def of loadList) {
       expect(def.key).toBe(`vfx-${def.sheet ?? def.single}`);
       expect(def.url).toContain(`assets/art/vfx/vfx-${def.sheet ?? def.single}.png`);
     }
-    for (const id of ['vfx-01.png', 'vfx-02.png', 'vfx-meteor.png', 'vfx-lightning.png', 'vfx-holy.png', 'vfx-elite-aura.png']) {
+    for (const id of [
+      'vfx-01.png',
+      'vfx-02.png',
+      'vfx-meteor.png',
+      'vfx-lightning.png',
+      'vfx-holy.png',
+      'vfx-elite-aura.png',
+      'vfx-crit.png',
+      'vfx-dodge.png',
+      'vfx-gloam-vortex.png',
+      'vfx-guard-aegis.png',
+    ]) {
       expect(publicVfxArt.has(id), `public assets/art/vfx/${id}`).toBe(true);
     }
-    expect(publicVfxArt.size).toBe(6);
+    expect(publicVfxArt.size).toBe(10);
     expect(vfxArtUrl('01')).toContain('assets/art/vfx/vfx-01.png');
     expect(vfxArtUrl('meteor')).toContain('assets/art/vfx/vfx-meteor.png');
 
@@ -353,6 +374,10 @@ describe('actor sprite atlases (Missing Art Pack)', () => {
       lightningStrike: 'lightning',
       holyBurst: 'holy',
       eliteAura: 'elite-aura',
+      critStar: 'crit',
+      dodgeTrail: 'dodge',
+      gloamVortex: 'gloam-vortex',
+      guardAegis: 'guard-aegis',
     };
     expect(Object.keys(VFX_FRAMES).sort()).toEqual([...Object.keys(expected), ...Object.keys(singles)].sort());
     for (const id of Object.keys(expected) as VfxFrameId[]) {

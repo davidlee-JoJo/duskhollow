@@ -1299,7 +1299,7 @@ export const zhTW = {
   'settings.volume': '音量',
   'settings.masterVolume': '主音量',
   'settings.sfxVolume': '音效音量',
-  'settings.musicVolume': '音樂與環境音量',
+  'settings.musicVolume': '音樂音量',
 
   // D-10：暮蝕裂隙、重宣誓約
   'cycle.1.name': '初誓',
@@ -1605,6 +1605,23 @@ export const zhTW = {
   'weekly.rifts.desc': '擊敗 1 次暮蝕裂隙首領回聲。',
   'weekly.springs.name': '泉畔滌罪',
   'weekly.springs.desc': '使用 2 次治療泉。',
+
+
+  // ---- D-26 audio-visual polish: voice narration, subtitles, weather / VFX cues ----
+  'settings.subtitles': '字幕',
+  'settings.ambientVolume': '環境音量',
+  'settings.voiceVolume': '語音音量',
+  'chapter.intro.ch1': '第一章，泣松林。霧鎖舊路，沉鐘低鳴。越過松林，讓鳴鐘守聽見你的誓約。',
+  'chapter.intro.ch2': '第二章，霧潮沼澤。潮水漫過沉沒書庫，館長在頁間低語。別讓你的名字，成為他的館藏。',
+  'chapter.intro.ch3': '第三章，爐脈礦坑。鐵砧轟鳴，熔流翻湧。潛入心爐王座，在熔鐵攝政面前，證明誓約比鋼更堅。',
+  'chapter.intro.ch4': '第四章，無光王座。灰燼如雪，空殼君王在日蝕下等待。在初火之前，做出你的抉擇。',
+  'boss.bellwarden.phase3': '鐘聲……不會為你停下！',
+  'boss.curator.phase3': '書頁已合，你將成為最後一頁館藏。',
+  'boss.regent.phase3': '爐火啊啊啊——熔化吧！',
+  'boss.sovereign.phase3': '日蝕已臨，餘燼也無處可逃。',
+  'ending.voice.rekindle': '你折下自己的誓約碎片，投入將熄的初火。金色火焰自灰燼王座升起，驅散暮蝕——世界得救，而你成為普通人。',
+  'ending.voice.shatter': '你將初火一分為二。日蝕如玻璃般碎裂，所有爐火魔法在同一瞬間熄滅——人類第一次真正自由，也必須學會自己生火。',
+  'ending.voice.bear': '你敞開胸懷，讓初火流入心口。紫焰凝成新的王冠，大地迎來微弱而長久的黎明——而你，成為永遠鎮守王座的活爐心。',
 
 } as const;
 

@@ -185,6 +185,7 @@ export function Hud({
   const toast = useUi((s) => s.toast);
   const banner = useUi((s) => s.banner);
   const subtitle = useUi((s) => s.subtitle);
+  const subtitlesEnabled = useUi((s) => s.settings.subtitles);
   const bossCard = useUi((s) => s.bossCard);
   const achievements = useUi((s) => s.achievements);
   const loadout = useUi((s) => s.build.loadout);
@@ -248,11 +249,11 @@ export function Hud({
     return () => window.clearTimeout(timer);
   }, [banner]);
 
-  // D-5: boss telegraph subtitles are event-driven and clear themselves after ~2.6 s.
+  // D-5 / D-26: narration subtitles are event-driven and clear after their duration (default ~2.6 s).
   useEffect(() => {
     if (!subtitle) return;
     const id = subtitle.id;
-    const timer = window.setTimeout(() => clearSubtitleAction(id), 2600);
+    const timer = window.setTimeout(() => clearSubtitleAction(id), subtitle.durationMs ?? 2600);
     return () => window.clearTimeout(timer);
   }, [subtitle]);
 
@@ -458,7 +459,7 @@ export function Hud({
         </div>
       ) : null}
 
-      {subtitle ? (
+      {subtitle && subtitlesEnabled ? (
         <div key={`subtitle-${subtitle.id}`} className="boss-subtitle" role="status" aria-live="polite">
           {t(subtitle.key, subtitle.vars)}
         </div>

@@ -117,6 +117,12 @@ export function GameSettings({ t }: { t: TranslateFn }) {
         t={t}
       />
       <ToggleRow
+        label={t('settings.subtitles')}
+        checked={settings.subtitles}
+        onChange={() => updateSettings({ subtitles: !settings.subtitles })}
+        t={t}
+      />
+      <ToggleRow
         label={t('settings.sound')}
         checked={settings.sound}
         onChange={() => updateSettings({ sound: !settings.sound })}
@@ -149,6 +155,20 @@ export function GameSettings({ t }: { t: TranslateFn }) {
         value={settings.musicVolume}
         disabled={!settings.sound}
         onChange={(v) => updateSettings({ musicVolume: v })}
+      />
+      <VolumeRow
+        id="vol-ambient"
+        label={t('settings.ambientVolume')}
+        value={settings.ambientVolume}
+        disabled={!settings.sound}
+        onChange={(v) => updateSettings({ ambientVolume: v })}
+      />
+      <VolumeRow
+        id="vol-voice"
+        label={t('settings.voiceVolume')}
+        value={settings.voiceVolume}
+        disabled={!settings.sound}
+        onChange={(v) => updateSettings({ voiceVolume: v })}
       />
     </div>
   );

@@ -78,10 +78,23 @@ export const NEW_SFX_NAMES = [
 ] as const;
 
 /**
- * D-20 in-house generated SFX (ffmpeg synthesis, not in the delivered pack):
- * elite spawn stinger + elite surge pulse (ready for the future elite-affix system).
+ * In-house generated SFX (not in the delivered pack):
+ *  - D-20: elite spawn stinger + elite surge pulse (ffmpeg synthesis)
+ *  - D-26: crit ping, legendary/set loot chimes, low-health heartbeat and four environment
+ *    one-shots (thunder / anvil / distant bell / cave drip; original deterministic DSP WAVs).
  */
-export const GENERATED_SFX_NAMES = ['eliteSpawn', 'eliteSurge'] as const;
+export const GENERATED_SFX_NAMES = [
+  'eliteSpawn',
+  'eliteSurge',
+  'crit',
+  'lootLegendary',
+  'lootSet',
+  'heartbeat',
+  'envThunder',
+  'envAnvil',
+  'envBell',
+  'envDrip',
+] as const;
 
 export type LegacySfxName = (typeof LEGACY_SFX_NAMES)[number];
 export type NewSfxName = (typeof NEW_SFX_NAMES)[number];
@@ -89,7 +102,7 @@ export type GeneratedSfxName = (typeof GENERATED_SFX_NAMES)[number];
 export type SfxName = LegacySfxName | NewSfxName | GeneratedSfxName;
 
 export const SFX_NAMES: readonly SfxName[] = [...LEGACY_SFX_NAMES, ...NEW_SFX_NAMES, ...GENERATED_SFX_NAMES];
-export const SFX_COUNT = SFX_NAMES.length; // 57
+export const SFX_COUNT = SFX_NAMES.length; // 65
 
 const LEGACY_SET: ReadonlySet<string> = new Set(LEGACY_SFX_NAMES);
 
@@ -131,7 +144,61 @@ const SFX_TRIM: Partial<Record<SfxName, number>> = {
   levelUp: 0.95,
   eliteSpawn: 1.0,
   eliteSurge: 0.95,
+  // D-26 generated SFX trims.
+  crit: 0.9,
+  lootLegendary: 0.95,
+  lootSet: 0.9,
+  heartbeat: 0.7,
+  envThunder: 0.62,
+  envAnvil: 0.5,
+  envBell: 0.52,
+  envDrip: 0.45,
 };
+
+/** D-26: minimum gap (ms) between two plays of the same event (prevents stacking when many hit at once). */
+export const SFX_DEDUPE_DEFAULT_MS = 16;
+export const SFX_DEDUPE_MS: Partial<Record<SfxName, number>> = {
+  hit: 24,
+  hitHeavy: 32,
+  crit: 40,
+  pickup: 28,
+  coin: 24,
+  uiClick: 40,
+  burnHit: 60,
+  heartbeat: 300,
+  lootLegendary: 180,
+  lootSet: 180,
+  envThunder: 400,
+  envAnvil: 400,
+  envBell: 400,
+  envDrip: 300,
+};
+
+/** D-26: ± random playback-rate variation for repeated combat / pickup sounds (0 = none). */
+export const SFX_PITCH_VARIATION: Partial<Record<SfxName, number>> = {
+  hit: 0.05,
+  hitHeavy: 0.04,
+  burnHit: 0.06,
+  slash: 0.04,
+  swing: 0.04,
+  arrowHit: 0.05,
+  arrowFire: 0.04,
+  enemyDie: 0.06,
+  enemySwing: 0.05,
+  pickup: 0.05,
+  coin: 0.05,
+  hurt: 0.03,
+  crit: 0.03,
+};
+
+/** Pure playback-rate helper for tests (random in [0, 1)). */
+export function sfxPitchRate(name: SfxName, random = Math.random(), override?: number): number {
+  if (override) return override;
+  if (name.startsWith('footstep')) return 0.95 + random * 0.1;
+  const variation = SFX_PITCH_VARIATION[name];
+  if (!variation) return 1;
+  return 1 + (random * 2 - 1) * variation;
+}
 
 export interface SfxVolumes {
   /** 0–100 (character-creation settings: master / sfx / music). */
@@ -147,6 +214,8 @@ class Sfx {
   private ctx: AudioContext | null = null;
   /** SFX bus: 0.55 × master × sfx (0 when muted / sound off). */
   private bus: GainNode | null = null;
+  /** D-26: master compressor/limiter placed between the SFX bus and the output. */
+  private compressor: DynamicsCompressorNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private enabled = true;
   private unlocked = false;
@@ -154,6 +223,7 @@ class Sfx {
 
   private readonly buffers = new Map<SfxName, AudioBuffer>();
   private readonly failed = new Set<SfxName>();
+  private readonly lastPlayed = new Map<SfxName, number>();
   private preloadStarted = false;
   private preloadPromise: Promise<void> | null = null;
 
@@ -198,7 +268,21 @@ class Sfx {
       this.bus = this.ctx.createGain();
       const factor = this.enabled ? 0.55 * (this.volumes.master / 100) * (this.volumes.sfx / 100) : 0;
       this.bus.gain.value = factor;
-      this.bus.connect(this.ctx.destination);
+      // D-26: soft-knee compressor keeps stacked hits / waves from clipping.
+      try {
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.knee.value = 14;
+        comp.ratio.value = 6;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.18;
+        this.bus.connect(comp);
+        comp.connect(this.ctx.destination);
+        this.compressor = comp;
+      } catch {
+        this.bus.connect(this.ctx.destination);
+        this.compressor = null;
+      }
 
       const length = Math.floor(this.ctx.sampleRate * 1);
       this.noiseBuffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
@@ -211,6 +295,7 @@ class Sfx {
     } catch {
       this.ctx = null;
       this.bus = null;
+      this.compressor = null;
     }
   }
 
@@ -269,19 +354,31 @@ class Sfx {
     return this.buffers.has(name);
   }
 
+  /** D-26: true once the output compressor/limiter node has been created. */
+  hasCompressor(): boolean {
+    return this.compressor !== null;
+  }
+
   play(name: SfxName, opts?: { rate?: number; gain?: number }): void {
     if (!this.enabled) return;
     if (this.volumes.master <= 0 || this.volumes.sfx <= 0) return;
     if (!this.ctx || !this.bus) return;
     if (this.ctx.state === 'suspended') void this.ctx.resume();
 
+    // D-26: per-event de-duplication (same sample within its gap is dropped).
+    const nowMs = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+    const minGap = SFX_DEDUPE_MS[name] ?? SFX_DEDUPE_DEFAULT_MS;
+    const last = this.lastPlayed.get(name);
+    if (last !== undefined && nowMs - last < minGap) return;
+    this.lastPlayed.set(name, nowMs);
+
     const buffer = this.buffers.get(name);
     if (buffer) {
       try {
         const src = this.ctx.createBufferSource();
         src.buffer = buffer;
-        if (opts?.rate) src.playbackRate.value = opts.rate;
-        else if (name.startsWith('footstep')) src.playbackRate.value = 0.95 + Math.random() * 0.1;
+        const rate = sfxPitchRate(name, Math.random(), opts?.rate);
+        if (rate !== 1) src.playbackRate.value = rate;
         const gain = this.ctx.createGain();
         gain.gain.value = (SFX_TRIM[name] ?? 0.9) * (opts?.gain ?? 1);
         src.connect(gain);

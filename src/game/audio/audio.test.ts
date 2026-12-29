@@ -1,16 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AMBIENT_TRACKS, MUSIC_TRACKS } from '../../app/assets';
 import { migrateSettings } from '../../app/store';
-import { AudioDirector } from './AudioDirector';
-import { bossVoiceFile, titleVoiceFile, voiceOver } from './voice';
+import { AudioDirector, VOICE_DUCK_FACTOR } from './AudioDirector';
+import {
+  bossPhase3VoiceFile,
+  bossVoiceFile,
+  chapterIntroVoiceFile,
+  endingVoiceFile,
+  titleVoiceFile,
+  voiceOver,
+} from './voice';
 import {
   GENERATED_SFX_NAMES,
   LEGACY_SFX_NAMES,
   NEW_SFX_NAMES,
   SFX_COUNT,
+  SFX_DEDUPE_MS,
   SFX_NAMES,
   sfx,
   sfxFileName,
+  sfxPitchRate,
   type SfxName,
 } from './Sfx';
 import {
@@ -30,12 +39,23 @@ const existsPublic = (file: string): boolean => publicAudioFiles.has(file);
 const existsIncoming = (file: string): boolean => incomingAudioFiles.has(file);
 
 describe('D-6 — SFX names, file mapping and delivered files', () => {
-  it('defines 57 unique events: 25 legacy + 30 delivered new + 2 D-20 generated', () => {
+  it('defines 65 unique events: 25 legacy + 30 delivered new + 10 in-house generated (2 D-20 + 8 D-26)', () => {
     expect(LEGACY_SFX_NAMES).toHaveLength(25);
     expect(NEW_SFX_NAMES).toHaveLength(30);
-    expect(GENERATED_SFX_NAMES).toEqual(['eliteSpawn', 'eliteSurge']);
-    expect(SFX_COUNT).toBe(57);
-    expect(new Set(SFX_NAMES).size).toBe(57);
+    expect(GENERATED_SFX_NAMES).toEqual([
+      'eliteSpawn',
+      'eliteSurge',
+      'crit',
+      'lootLegendary',
+      'lootSet',
+      'heartbeat',
+      'envThunder',
+      'envAnvil',
+      'envBell',
+      'envDrip',
+    ]);
+    expect(SFX_COUNT).toBe(65);
+    expect(new Set(SFX_NAMES).size).toBe(65);
     expect(new Set([...LEGACY_SFX_NAMES, ...NEW_SFX_NAMES]).size).toBe(55);
   });
 
@@ -57,24 +77,28 @@ describe('D-6 — SFX names, file mapping and delivered files', () => {
     expect(sfxFileName('footstep4')).toBe('sfx_footstep_4.wav');
     expect(sfxFileName('eliteSpawn')).toBe('sfx_elite_spawn.wav');
     expect(sfxFileName('eliteSurge')).toBe('sfx_elite_surge.wav');
+    expect(sfxFileName('crit')).toBe('sfx_crit.wav');
+    expect(sfxFileName('lootLegendary')).toBe('sfx_loot_legendary.wav');
+    expect(sfxFileName('heartbeat')).toBe('sfx_heartbeat.wav');
+    expect(sfxFileName('envThunder')).toBe('sfx_env_thunder.wav');
   });
 
   it('resolves every event to a unique WAV in public audio (delivered ones also in art/incoming/audio)', () => {
     const names = SFX_NAMES.map((name) => sfxFileName(name));
-    expect(new Set(names).size).toBe(57);
+    expect(new Set(names).size).toBe(65);
     const delivered = new Set([...LEGACY_SFX_NAMES, ...NEW_SFX_NAMES].map((name) => sfxFileName(name)));
     for (const file of names) {
       expect(existsPublic(file), `public ${file}`).toBe(true);
       if (delivered.has(file)) expect(existsIncoming(file), `incoming ${file}`).toBe(true);
       else expect(existsIncoming(file), `incoming ${file}`).toBe(false);
     }
-    // D-20: 57 SFX + 15 music + 6 ambience + 10 voice files (2 title + 8 boss intro) = 88 files.
+    // D-26: 65 SFX + 15 music + 6 ambience + 32 voice files (2 title + 8 boss intro + 22 D-26 narration) = 118 files.
     const out = [...publicAudioFiles];
-    expect(out).toHaveLength(88);
-    expect(out.filter((f) => /^sfx_.*\.wav$/.test(f))).toHaveLength(57);
+    expect(out).toHaveLength(118);
+    expect(out.filter((f) => /^sfx_.*\.wav$/.test(f))).toHaveLength(65);
     expect(out.filter((f) => /^music_.*\.ogg$/.test(f))).toHaveLength(15);
     expect(out.filter((f) => /^amb_.*\.ogg$/.test(f))).toHaveLength(6);
-    expect(out.filter((f) => /^vo_.*\.mp3$/.test(f))).toHaveLength(10);
+    expect(out.filter((f) => /^vo_.*\.mp3$/.test(f))).toHaveLength(32);
     // Vendor README / MANIFEST stay in art/incoming/audio only.
     expect(existsPublic('README.md')).toBe(false);
     expect(existsPublic('MANIFEST.json')).toBe(false);
@@ -450,6 +474,150 @@ describe('D-6 / D-13 — settings migration for volume tracks and modern-only co
     expect(empty.sfxVolume).toBe(100);
     expect(empty.musicVolume).toBe(100);
     expect(empty.sound).toBe(true);
+  });
+});
+
+describe('D-26 — narration voices, voice ducking, SFX limiter/pitch and audio settings', () => {
+  it('maps chapter / ending / boss phase-III voice files and ships all 22 new clips', () => {
+    for (const chapter of ['ch1', 'ch2', 'ch3', 'ch4'] as const) {
+      expect(chapterIntroVoiceFile(chapter, 'zh-TW')).toBe(`vo_${chapter}_intro_zh.mp3`);
+      expect(chapterIntroVoiceFile(chapter, 'en')).toBe(`vo_${chapter}_intro_en.mp3`);
+      expect(chapterIntroVoiceFile(chapter, 'fr')).toBe(`vo_${chapter}_intro_zh.mp3`);
+      expect(existsPublic(`vo_${chapter}_intro_zh.mp3`)).toBe(true);
+      expect(existsPublic(`vo_${chapter}_intro_en.mp3`)).toBe(true);
+      expect(existsIncoming(`vo_${chapter}_intro_zh.mp3`)).toBe(false);
+    }
+    for (const ending of ['rekindle', 'shatter', 'bear'] as const) {
+      expect(endingVoiceFile(ending, 'zh-TW')).toBe(`vo_ending_${ending}_zh.mp3`);
+      expect(endingVoiceFile(ending, 'en')).toBe(`vo_ending_${ending}_en.mp3`);
+      expect(existsPublic(`vo_ending_${ending}_zh.mp3`)).toBe(true);
+      expect(existsPublic(`vo_ending_${ending}_en.mp3`)).toBe(true);
+      expect(existsIncoming(`vo_ending_${ending}_zh.mp3`)).toBe(false);
+    }
+    for (const boss of ['bellwarden', 'curator', 'regent', 'sovereign'] as const) {
+      expect(bossPhase3VoiceFile(boss, 'zh-TW')).toBe(`vo_boss3_${boss}_zh.mp3`);
+      expect(bossPhase3VoiceFile(boss, 'en')).toBe(`vo_boss3_${boss}_en.mp3`);
+      expect(existsPublic(`vo_boss3_${boss}_zh.mp3`)).toBe(true);
+      expect(existsPublic(`vo_boss3_${boss}_en.mp3`)).toBe(true);
+      expect(existsIncoming(`vo_boss3_${boss}_zh.mp3`)).toBe(false);
+    }
+    const voiceFiles = [...publicAudioFiles].filter((f) => /^vo_.*\.mp3$/.test(f));
+    expect(voiceFiles).toHaveLength(32);
+  });
+
+  it('notifies the active listener when voice playback starts / stops and plays safely in Node', () => {
+    const g = globalThis as unknown as { Audio?: unknown };
+    const original = g.Audio;
+    class FakeAudio {
+      src = '';
+      volume = 1;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      play(): Promise<void> {
+        return Promise.resolve();
+      }
+      pause(): void {
+        // no-op
+      }
+    }
+    const active: boolean[] = [];
+    try {
+      g.Audio = FakeAudio;
+      voiceOver.setEnabled(true);
+      voiceOver.setActiveListener((on) => active.push(on));
+      voiceOver.play('vo_ch1_intro_zh.mp3');
+      expect(voiceOver.isPlaying()).toBe(true);
+      expect(voiceOver.isVoiceActive()).toBe(true);
+      voiceOver.stop();
+      expect(voiceOver.isPlaying()).toBe(false);
+      expect(voiceOver.isVoiceActive()).toBe(false);
+      expect(active).toEqual([true, false]);
+    } finally {
+      voiceOver.stop();
+      voiceOver.setActiveListener(null);
+      if (original === undefined) delete g.Audio;
+      else g.Audio = original;
+    }
+    // Node without Audio: safe no-op, listener never fires true.
+    const fallbackStates: boolean[] = [];
+    voiceOver.setActiveListener((on) => fallbackStates.push(on));
+    expect(() => voiceOver.play('vo_ending_bear_en.mp3')).not.toThrow();
+    expect(voiceOver.isVoiceActive()).toBe(false);
+    voiceOver.setActiveListener(null);
+  });
+
+  it('clamps music / ambient volumes and toggles voice ducking on AudioDirector', () => {
+    const director = new AudioDirector();
+    expect(director.getVolumes()).toEqual({ master: 100, music: 100, ambient: 100 });
+    director.setVolumes({ master: 150, music: -5, ambient: 42 });
+    expect(director.getVolumes()).toEqual({ master: 100, music: 0, ambient: 42 });
+    director.setVolumes({ master: 80, music: 70, ambient: 150 });
+    expect(director.getVolumes()).toEqual({ master: 80, music: 70, ambient: 100 });
+    expect(VOICE_DUCK_FACTOR).toBeGreaterThan(0.2);
+    expect(VOICE_DUCK_FACTOR).toBeLessThan(0.5);
+    expect(director.isVoiceDucked()).toBe(false);
+    expect(() => director.setVoiceDucking(true)).not.toThrow();
+    expect(director.isVoiceDucked()).toBe(true);
+    director.setVoiceDucking(false);
+    expect(director.isVoiceDucked()).toBe(false);
+  });
+
+  it('varies combat SFX pitch deterministically and exposes de-dupe gaps', () => {
+    expect(sfxPitchRate('hit', 0)).toBeCloseTo(0.95, 5);
+    expect(sfxPitchRate('hit', 1)).toBeCloseTo(1.05, 5);
+    expect(sfxPitchRate('hit', 0.5)).toBeCloseTo(1, 5);
+    expect(sfxPitchRate('enemyDie', 1)).toBeCloseTo(1.06, 5);
+    expect(sfxPitchRate('hit', 0.5, 1.3)).toBe(1.3);
+    expect(sfxPitchRate('questComplete', 0)).toBe(1);
+    expect(sfxPitchRate('footstep1', 0)).toBeCloseTo(0.95, 5);
+    expect(sfxPitchRate('footstep1', 1)).toBeCloseTo(1.05, 5);
+    expect(SFX_DEDUPE_MS.crit).toBeGreaterThan(0);
+    expect(SFX_DEDUPE_MS.heartbeat).toBeGreaterThanOrEqual(300);
+    expect(SFX_DEDUPE_MS.envThunder).toBeGreaterThanOrEqual(300);
+    expect(() => sfx.play('crit')).not.toThrow();
+    expect(() => sfx.play('heartbeat')).not.toThrow();
+    expect(() => sfx.play('envThunder')).not.toThrow();
+    expect(sfx.hasCompressor()).toBe(false);
+  });
+
+  it('migrates D-26 settings fields with defaults for old blobs and preserves valid values', () => {
+    const legacy = migrateSettings({
+      locale: 'zh-TW',
+      screenShake: true,
+      damageNumbers: true,
+      sound: true,
+      masterVolume: 70,
+      sfxVolume: 60,
+      musicVolume: 50,
+    });
+    expect(legacy.ambientVolume).toBe(100);
+    expect(legacy.voiceVolume).toBe(100);
+    expect(legacy.subtitles).toBe(true);
+    const tuned = migrateSettings({
+      locale: 'en',
+      screenShake: false,
+      damageNumbers: false,
+      sound: true,
+      masterVolume: 70,
+      sfxVolume: 60,
+      musicVolume: 50,
+      ambientVolume: 35,
+      voiceVolume: 85,
+      subtitles: false,
+    });
+    expect(tuned.ambientVolume).toBe(35);
+    expect(tuned.voiceVolume).toBe(85);
+    expect(tuned.subtitles).toBe(false);
+    const bad = migrateSettings({
+      locale: 'en',
+      screenShake: true,
+      damageNumbers: true,
+      sound: true,
+      ambientVolume: 999,
+      voiceVolume: -3,
+    });
+    expect(bad.ambientVolume).toBe(100);
+    expect(bad.voiceVolume).toBe(100);
   });
 });
 

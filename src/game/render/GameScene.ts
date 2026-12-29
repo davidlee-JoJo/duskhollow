@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { PLAYER } from '../../content/combat';
 import { ELITE_AFFIXES, ELITE_TUNING } from '../../content/elites';
-import { weatherForZone, type WeatherDef } from '../../content/weather';
+import { WEATHER_CUES, weatherForZone, type WeatherDef } from '../../content/weather';
 import { SKILL_DEFS } from '../../content/skills';
 import type { BuildState } from '../../content/build';
 import { makeT, type LocaleKey } from '../../content/locales';
@@ -41,7 +41,13 @@ import {
 import { registerGameBridge } from '../bridge';
 import { sfx, type SfxName } from '../audio/Sfx';
 import { audioDirector } from '../audio/AudioDirector';
-import { bossVoiceFile, voiceOver } from '../audio/voice';
+import {
+  bossPhase3VoiceFile,
+  bossVoiceFile,
+  chapterIntroVoiceFile,
+  voiceOver,
+  type ChapterVoiceId,
+} from '../audio/voice';
 import { KeyboardInput } from '../input/KeyboardInput';
 import { virtualInput } from '../input/VirtualInput';
 import { GameSim } from '../sim/GameSim';
@@ -315,7 +321,15 @@ export class GameScene extends Phaser.Scene {
   private eliteLabels = new Map<number, Phaser.GameObjects.Text>();
   /** D-22 (A4): chapter weather layer (screen-space particles + tint, no collisions). */
   private weatherGfx!: Phaser.GameObjects.Graphics;
+  /** D-26: screen-space overlays (lightning flash, low-health pulse). */
+  private screenFxGfx!: Phaser.GameObjects.Graphics;
   private weatherDef: WeatherDef | null = null;
+  /** D-26: random ambient cue timer, lightning flash timer, low-health heartbeat timer. */
+  private weatherCueTimer = 0;
+  private weatherFlash = 0;
+  private lowHpBeatTimer = 0;
+  private lastCritSfxTime = -1;
+  private readonly chapterIntrosPlayed = new Set<string>();
   private weatherParticles: {
     x: number;
     y: number;
@@ -661,6 +675,8 @@ export class GameScene extends Phaser.Scene {
     const def = weatherForZone(zoneId);
     this.weatherDef = def;
     this.weatherParticles = [];
+    this.weatherFlash = 0;
+    this.weatherCueTimer = def ? 5 + this.fxRng.range(0, 4) : 0;
     if (!def) {
       this.weatherGfx?.setVisible(false);
       return;
@@ -685,6 +701,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateWeather(dt: number): void {
+    if (this.weatherFlash > 0) this.weatherFlash = Math.max(0, this.weatherFlash - dt);
     const def = this.weatherDef;
     if (!def) return;
     const w = Math.max(1, this.scale.width);
@@ -697,6 +714,82 @@ export class GameScene extends Phaser.Scene {
       if (p.y < 0) p.y += 1;
       else if (p.y > 1) p.y -= 1;
     }
+    // D-26: random timed ambient one-shots (thunder / anvil / distant bell / cave drip).
+    const cues = WEATHER_CUES[def.id];
+    if (cues && cues.length > 0) {
+      this.weatherCueTimer -= dt;
+      if (this.weatherCueTimer <= 0) {
+        const cue = cues[Math.floor(this.fxRng.next() * cues.length) % cues.length] as (typeof cues)[number];
+        sfx.play(cue.sfx as SfxName, { gain: cue.gain });
+        if (cue.flash) this.weatherFlash = 0.3;
+        this.weatherCueTimer = this.fxRng.range(cue.minDelay, cue.maxDelay);
+      }
+    }
+  }
+
+  /** D-26: low-health heartbeat SFX timer (visual edge pulse lives in drawScreenFx). */
+  private updateLowHealthFeedback(dt: number, ui: UiState): void {
+    const p = this.sim.player;
+    const danger =
+      ui.phase === 'playing' &&
+      ui.zoneId !== 'hub' &&
+      !ui.dead &&
+      !p.dead &&
+      p.maxHp > 0 &&
+      p.hp / p.maxHp < 0.28;
+    if (!danger) {
+      this.lowHpBeatTimer = 0;
+      return;
+    }
+    this.lowHpBeatTimer -= dt;
+    if (this.lowHpBeatTimer <= 0) {
+      this.lowHpBeatTimer = 1.05;
+      sfx.play('heartbeat', { gain: 0.85 });
+    }
+  }
+
+  /** D-26: screen-space overlays (rain lightning flash, low-health pulsing red edge). */
+  private drawScreenFx(time: number, ui: UiState): void {
+    const g = this.screenFxGfx;
+    if (!g) return;
+    g.clear();
+    const w = this.scale.width;
+    const h = this.scale.height;
+    if (w <= 0 || h <= 0) return;
+    if (ui.phase !== 'playing' || ui.zoneId === 'hub' || ui.dead) return;
+    if (this.weatherFlash > 0) {
+      g.fillStyle(0xcfe6ff, Math.min(0.42, this.weatherFlash * 1.6));
+      g.fillRect(0, 0, w, h);
+    }
+    const p = this.sim.player;
+    if (!p.dead && p.maxHp > 0) {
+      const ratio = p.hp / p.maxHp;
+      if (ratio < 0.28) {
+        const severity = Math.min(1, (0.28 - ratio) / 0.28 + 0.3);
+        const pulse = 0.55 + 0.45 * Math.sin(time * 5.5);
+        const alpha = (0.12 + 0.16 * severity) * pulse;
+        const edge = Math.max(22, Math.min(w, h) * 0.055);
+        g.fillStyle(0x9a1420, alpha);
+        g.fillRect(0, 0, w, edge);
+        g.fillRect(0, h - edge, w, edge);
+        g.fillRect(0, 0, edge, h);
+        g.fillRect(w - edge, 0, edge, h);
+        g.fillStyle(0xd6363f, alpha * 0.55);
+        g.fillRect(0, 0, w, edge * 0.4);
+        g.fillRect(0, h - edge * 0.4, w, edge * 0.4);
+      }
+    }
+  }
+
+  /** D-26: first entry into a chapter's opening zone plays its narration once per scene lifetime. */
+  private maybePlayChapterIntro(zone: ZoneId): void {
+    if (zone !== 'ch1-a' && zone !== 'ch2-a' && zone !== 'ch3-a' && zone !== 'ch4-a') return;
+    if (this.chapterIntrosPlayed.has(zone)) return;
+    this.chapterIntrosPlayed.add(zone);
+    const chapter = zone.slice(0, 3) as ChapterVoiceId;
+    const settings = getUiState().settings;
+    voiceOver.play(chapterIntroVoiceFile(chapter, settings.locale));
+    pushSubtitleAction(`chapter.intro.${chapter}` as LocaleKey, undefined, 8500);
   }
 
   /** D-22 (A4): draw chapter weather in screen space above the world but below the DOM HUD. */
@@ -719,8 +812,9 @@ export class GameScene extends Phaser.Scene {
     g.fillRect(0, 0, w, h);
 
     if (def.id === 'ashEclipse') {
-      // Pale eclipse beam cutting diagonally across the cathedral.
-      const pulse = 0.75 + 0.25 * Math.sin(time * 0.5);
+      // Pale eclipse beam cutting diagonally across the cathedral (D-26: periodic surge).
+      const surge = 0.5 + 0.5 * Math.sin(time * 0.6);
+      const pulse = 0.7 + 0.22 * Math.sin(time * 0.5) + 0.25 * surge;
       const beamShift = Math.sin(time * 0.18) * w * 0.02;
       const drawBeam = (x0: number, x1: number, x2: number, x3: number, color: number, alpha: number) => {
         g.fillStyle(color, alpha);
@@ -795,6 +889,17 @@ export class GameScene extends Phaser.Scene {
         }
       }
     }
+
+    // D-26: ember-haze ground sparks rising from the forge floor.
+    if (def.id === 'emberHaze') {
+      for (let k = 0; k < 10; k += 1) {
+        const life = (time * (0.42 + (k % 3) * 0.1) + k * 0.173) % 1;
+        const sx = ((k * 0.117 + 0.07) % 1) * w + Math.sin(time * 1.7 + k) * 14;
+        const sy = h - life * h * 0.72;
+        g.fillStyle(k % 2 === 0 ? 0xffd27a : 0xff9a4a, (1 - life) * 0.55);
+        g.fillCircle(sx, sy, 1.6 + (k % 3) * 0.6);
+      }
+    }
   }
 
   /**
@@ -811,6 +916,7 @@ export class GameScene extends Phaser.Scene {
     this.resetRunState();
     this.applyZoneVisuals(target);
     this.setupWeather(target);
+    this.maybePlayChapterIntro(target);
     this.snapCamera();
     this.cameras.main.fadeIn(320, 7, 8, 12);
     if (isChapterZoneId(target)) questEventAction('enterZone', target);
@@ -844,7 +950,9 @@ export class GameScene extends Phaser.Scene {
     this.worldFxGfx = this.add.graphics().setDepth(2000);
     this.topGfx = this.add.graphics().setDepth(3000);
     this.weatherGfx = this.add.graphics().setScrollFactor(0).setDepth(8500);
+    this.screenFxGfx = this.add.graphics().setScrollFactor(0).setDepth(8600);
     this.setupWeather(this.simZone);
+    this.maybePlayChapterIntro(this.simZone);
 
     const cam = this.cameras.main;
     cam.setBackgroundColor('#07080c');
@@ -1040,6 +1148,7 @@ export class GameScene extends Phaser.Scene {
       this.updateFx(dt);
       this.updateFloaters(dt);
       this.updateWeather(dt);
+      this.updateLowHealthFeedback(dt, ui);
       this.publishHud(false, dt);
     }
 
@@ -1789,7 +1898,16 @@ export class GameScene extends Phaser.Scene {
               } else {
                 this.spawnVfxFrame('lootDust', ev.pos, { display: 64, duration: 0.32, yOffset: -4, alpha: 0.75 });
               }
-              sfx.play('pickup');
+              // D-26: legendary / set pickups get a dedicated chime + shockwave.
+              if (ev.item.rarity === 'legendary') {
+                sfx.play('lootLegendary');
+                this.spawnVfxFrame('goldShockwave', ev.pos, { display: 150, duration: 0.55, yOffset: 4 });
+              } else if (ev.item.rarity === 'set') {
+                sfx.play('lootSet');
+                this.spawnVfxFrame('goldShockwave', ev.pos, { display: 136, duration: 0.52, yOffset: 4 });
+              } else {
+                sfx.play('pickup');
+              }
             }
           }
           forceHud = true;
@@ -1828,6 +1946,8 @@ export class GameScene extends Phaser.Scene {
             duration: 0.28,
             color: C.amberPale,
           });
+          // D-26: additive wind streak burst under the dash.
+          this.spawnVfxFrame('dodgeTrail', ev.pos, { display: 148, duration: 0.34, yOffset: 0, alpha: 0.85 });
           sfx.play('dodge');
           break;
         }
@@ -1853,6 +1973,8 @@ export class GameScene extends Phaser.Scene {
             width: 2.5,
             fill: false,
           });
+          // D-26: golden aegis rune flash on guard.
+          this.spawnVfxFrame('guardAegis', this.sim.player.pos, { display: 132, duration: 0.42, yOffset: 2, alpha: 0.9 });
           sfx.play('guard');
           break;
         }
@@ -2161,6 +2283,13 @@ export class GameScene extends Phaser.Scene {
             fill: true,
           });
           this.spawnImpactDebris(ev.pos, ev.radius * 0.5, [C.violet, C.violetPale, C.gloam, C.ember]);
+          // D-26: additive gloam vortex swirl scaled to the rift radius.
+          this.spawnVfxFrame('gloamVortex', ev.pos, {
+            display: Math.max(120, Math.round(ev.radius * 96)),
+            duration: 0.6,
+            yOffset: 0,
+            alpha: 0.85,
+          });
           // gloamRift SFX plays on the cast event.
           break;
         }
@@ -2266,7 +2395,13 @@ export class GameScene extends Phaser.Scene {
           // D-22 (A2): 0.38 s slow motion + phase card alongside the shockwave / subtitle.
           this.slowMoTimer = Math.max(this.slowMoTimer, 0.38);
           pushBossCardAction('phase', ev.boss, ev.phase);
-          pushSubtitleAction(ev.phase === 2 ? def.subtitleKeys.phase2 : def.subtitleKeys.phase3);
+          if (ev.phase === 3) {
+            // D-26: phase III spoken line + longer subtitle, ducking music while it plays.
+            pushSubtitleAction(`boss.${ev.boss}.phase3` as LocaleKey, undefined, 4800);
+            voiceOver.play(bossPhase3VoiceFile(ev.boss, settings.locale));
+          } else {
+            pushSubtitleAction(def.subtitleKeys.phase2);
+          }
           this.fx.push({
             kind: 'ring',
             pos: { ...ev.pos },
@@ -2729,6 +2864,13 @@ export class GameScene extends Phaser.Scene {
     if (ev.crit) {
       color = '#fff3c4';
       size += 4;
+      // D-26: crit star burst + dedicated crit ping + tiny extra hit-stop.
+      this.spawnVfxFrame('critStar', ev.pos, { display: 92, duration: 0.34, yOffset: -26, alpha: 0.95 });
+      this.hitStop = Math.max(this.hitStop, 0.03);
+      if (this.visualTime - this.lastCritSfxTime > 0.05) {
+        this.lastCritSfxTime = this.visualTime;
+        sfx.play('crit', { gain: 0.85 });
+      }
     }
     const text = ev.crit ? `${ev.amount}!` : String(ev.amount);
 
@@ -3257,6 +3399,7 @@ export class GameScene extends Phaser.Scene {
     this.drawOverlay(this.topGfx);
     this.syncEliteLabels();
     this.drawWeather(time, ui);
+    this.drawScreenFx(time, ui);
   }
 
   private drawGround(g: G, time: number, ui: UiState): void {
@@ -3289,6 +3432,18 @@ export class GameScene extends Phaser.Scene {
       const c = isoProject(sim.aim.x, sim.aim.y);
       g.fillStyle(C.amberBright, 0.9);
       g.fillCircle(c.x, c.y, 2.4);
+    }
+
+    // D-26: Ember Streak flame aura under the hero at 5+ chain (additional rings at 10 / 15).
+    if (!p.dead && sim.emberStreak >= 5) {
+      const heroIso = isoProject(p.pos.x, p.pos.y);
+      const tier = Math.min(3, Math.floor(sim.emberStreak / 5));
+      const flamePulse = 0.5 + 0.5 * Math.sin(time * 8);
+      for (let k = 0; k < tier; k += 1) {
+        const rr = isoEllipseRadii(0.74 + k * 0.17 + 0.05 * flamePulse);
+        g.lineStyle(2.2 - k * 0.4, k % 2 === 0 ? C.amberBright : C.ember, (0.36 - k * 0.08) * (0.7 + 0.3 * flamePulse));
+        g.strokeEllipse(heroIso.x, heroIso.y + 3, rr.rx * 2, rr.ry * 2);
+      }
     }
 
     // Shadows: obstacles, active enemies, hero.
@@ -3921,10 +4076,14 @@ export class GameScene extends Phaser.Scene {
         const rarity = loot.item.rarity;
         const col = RARITY_COLORS[rarity] ?? C.steel;
         const h = rarity === 'legendary' || rarity === 'set' ? 86 : rarity === 'rare' ? 58 : rarity === 'magic' ? 38 : 22;
-        // Light shaft.
-        g.fillStyle(col, 0.1);
-        g.fillRect(iso.x - 6, iso.y - h, 12, h);
-        g.lineStyle(2.4, col, 0.62);
+        // D-26: pulsing rarity light shaft (wider / brighter for rare+).
+        const beamPulse = 0.75 + 0.25 * Math.sin(time * 4 + loot.id * 0.9);
+        const beamW = rarity === 'legendary' || rarity === 'set' ? 14 : rarity === 'rare' ? 10 : 8;
+        g.fillStyle(col, (rarity === 'legendary' || rarity === 'set' ? 0.18 : 0.12) * beamPulse);
+        g.fillRect(iso.x - beamW, iso.y - h, beamW * 2, h);
+        g.fillStyle(col, 0.13 * beamPulse);
+        g.fillEllipse(iso.x, iso.y, beamW * 2.8, beamW);
+        g.lineStyle(2.4, col, 0.62 * beamPulse);
         g.lineBetween(iso.x, iso.y - 4, iso.x, iso.y - h);
         g.lineStyle(1.2, C.white, 0.35);
         g.lineBetween(iso.x, iso.y - 10, iso.x, iso.y - h * 0.82);

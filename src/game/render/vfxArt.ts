@@ -24,8 +24,20 @@ export const VFX_SHEET_ROWS = 4;
 export const VFX_CELL = 256;
 export const VFX_FRAME_COUNT = VFX_SHEET_COLS * VFX_SHEET_ROWS;
 
-/** D-20: single additive VFX textures (not grid sheets). */
-export const VFX_SINGLE_IDS = ['meteor', 'lightning', 'holy', 'elite-aura'] as const;
+/**
+ * D-20 single additive VFX textures plus D-26 additions (crit star, dodge trail, gloam vortex,
+ * guard aegis) — all generated on pure black, drawn with ADD blend.
+ */
+export const VFX_SINGLE_IDS = [
+  'meteor',
+  'lightning',
+  'holy',
+  'elite-aura',
+  'crit',
+  'dodge',
+  'gloam-vortex',
+  'guard-aegis',
+] as const;
 export type VfxSingleId = (typeof VFX_SINGLE_IDS)[number];
 export const VFX_SINGLE_PX = 512;
 
@@ -55,6 +67,11 @@ const VFX_FRAMES_DATA = {
   lightningStrike: { single: 'lightning' },
   holyBurst: { single: 'holy' },
   eliteAura: { single: 'elite-aura' },
+  // D-26 single additive sprites.
+  critStar: { single: 'crit' },
+  dodgeTrail: { single: 'dodge' },
+  gloamVortex: { single: 'gloam-vortex' },
+  guardAegis: { single: 'guard-aegis' },
 } as const satisfies Record<string, VfxFrameDef>;
 
 export type VfxFrameId = keyof typeof VFX_FRAMES_DATA;

@@ -1301,7 +1301,7 @@ export const en: Record<LocaleKey, string> = {
   'settings.volume': 'Volume',
   'settings.masterVolume': 'Master volume',
   'settings.sfxVolume': 'Effects volume',
-  'settings.musicVolume': 'Music & ambience',
+  'settings.musicVolume': 'Music volume',
 
   // D-10: Gloam Rifts & re-oath cycles
   'cycle.1.name': 'First Oath',
@@ -1607,5 +1607,22 @@ export const en: Record<LocaleKey, string> = {
   'weekly.rifts.desc': 'Defeat 1 Gloam Rift echo boss.',
   'weekly.springs.name': 'Springside Cleanse',
   'weekly.springs.desc': 'Use healing springs twice.',
+
+
+  // ---- D-26 audio-visual polish: voice narration, subtitles, weather / VFX cues ----
+  'settings.subtitles': 'Subtitles',
+  'settings.ambientVolume': 'Ambience volume',
+  'settings.voiceVolume': 'Voice volume',
+  'chapter.intro.ch1': 'Chapter One: the Weeping Pines. Mist veils the road and the sunken bell tolls. Cross the pines and let the Bellwarden hear your oath.',
+  'chapter.intro.ch2': 'Chapter Two: Misttide Marsh. The tide seeps into the sunken archive, and the Curator whispers between the pages. Do not let your name become his collection.',
+  'chapter.intro.ch3': 'Chapter Three: the Cindervein Mines. Anvils thunder and molten rivers churn. Descend to the Heartforge Throne and prove your oath harder than steel before the Molten Regent.',
+  'chapter.intro.ch4': 'Chapter Four: the Sunless Throne. Ash falls like snow beneath the eclipse. Pass the Silent Causeway and the Hollow Cathedral, and choose before the First Flame.',
+  'boss.bellwarden.phase3': 'The bells... will not stop for you!',
+  'boss.curator.phase3': 'The pages close. You will be the final entry in my collection.',
+  'boss.regent.phase3': 'The forge burns! Melt away!',
+  'boss.sovereign.phase3': 'The eclipse is here. No ember can escape it.',
+  'ending.voice.rekindle': 'You break your oath-shard and feed it to the dying flame. Golden fire rises from the Ashen Throne and burns away the Gloam. The world is saved — and you become ordinary.',
+  'ending.voice.shatter': 'You split the First Flame in two. The eclipse shatters like glass and every hearth-spell goes dark at once. Humankind is free for the first time — and must learn to make its own fire.',
+  'ending.voice.bear': 'You open your heart and let the First Flame pour in. Violet fire settles into a crown, and a pale, lasting dawn breaks over the land. You are now the living hearth, bound to the throne forever.',
 
 };

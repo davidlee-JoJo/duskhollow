@@ -19,11 +19,16 @@ import {
  *   dip at the end and a 6 ms ramp at the start of each pass.
  * - `music_victory` plays once; when it ends the director falls back to `music_hub` until
  *   the scene changes.
- * - Volume: bus gain = (enabled ? 1 : 0) × master/100 × music/100; ambient is trimmed ×0.7.
+ * - Volume: music bus = (enabled ? 1 : 0) × master/100 × music/100 × duck;
+ *   ambience bus = (enabled ? 1 : 0) × master/100 × ambient/100 × duck (ambient trimmed ×0.7).
+ * - D-26: voice-over playback ducks the music/ambience buses by VOICE_DUCK_FACTOR.
  * - Everything is a safe no-op without a browser AudioContext (Node tests / SSR).
  */
 
 type Channel = 'music' | 'amb';
+
+/** D-26: music/ambience bus multiplier while a voice line is playing (about −8.4 dB). */
+export const VOICE_DUCK_FACTOR = 0.38;
 
 interface Handle {
   spec: TrackSpec;
@@ -36,10 +41,13 @@ interface Handle {
 
 class AudioDirector {
   private ctx: AudioContext | null = null;
+  /** Music bus (D-6); D-26 splits ambience onto its own bus for independent volume + ducking. */
   private bus: GainNode | null = null;
+  private ambBus: GainNode | null = null;
   private unlocked = false;
   private enabled = true;
-  private volumes = { master: 100, music: 100 };
+  private volumes = { master: 100, music: 100, ambient: 100 };
+  private voiceDucked = false;
   private scene: MusicScene | null = null;
   private pageHidden = false;
 
@@ -55,25 +63,43 @@ class AudioDirector {
     this.applyBusGain();
   }
 
-  /** master / music are 0–100 (music also carries ambience). */
-  setVolumes(volumes: { master?: number; music?: number }): void {
+  /** D-26: master / music / ambient are 0–100. */
+  setVolumes(volumes: { master?: number; music?: number; ambient?: number }): void {
     const clamp = (v: unknown, fallback: number): number =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : fallback;
     this.volumes = {
       master: clamp(volumes.master, this.volumes.master),
       music: clamp(volumes.music, this.volumes.music),
+      ambient: clamp(volumes.ambient, this.volumes.ambient),
     };
     this.applyBusGain();
   }
 
-  getVolumes(): { master: number; music: number } {
+  getVolumes(): { master: number; music: number; ambient: number } {
     return { ...this.volumes };
   }
 
-  private applyBusGain(): void {
-    if (!this.bus || !this.ctx) return;
-    const factor = this.enabled ? (this.volumes.master / 100) * (this.volumes.music / 100) : 0;
-    this.bus.gain.setTargetAtTime(factor, this.ctx.currentTime, 0.03);
+  /** D-26: duck music/ambience while a voice-over line is playing. */
+  setVoiceDucking(ducked: boolean): void {
+    if (this.voiceDucked === ducked) return;
+    this.voiceDucked = ducked;
+    this.applyBusGain(0.12);
+  }
+
+  isVoiceDucked(): boolean {
+    return this.voiceDucked;
+  }
+
+  private applyBusGain(timeConstant = 0.03): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const common = this.enabled ? (this.volumes.master / 100) * (this.voiceDucked ? VOICE_DUCK_FACTOR : 1) : 0;
+    if (this.bus) {
+      this.bus.gain.setTargetAtTime(common * (this.volumes.music / 100), ctx.currentTime, timeConstant);
+    }
+    if (this.ambBus) {
+      this.ambBus.gain.setTargetAtTime(common * (this.volumes.ambient / 100), ctx.currentTime, timeConstant);
+    }
   }
 
   /** Must be called from the first user gesture (App pointerdown / keydown). */
@@ -89,15 +115,20 @@ class AudioDirector {
     if (!Ctor) return;
     try {
       this.ctx = new Ctor();
+      const common = this.enabled ? (this.volumes.master / 100) * (this.voiceDucked ? VOICE_DUCK_FACTOR : 1) : 0;
       this.bus = this.ctx.createGain();
-      this.bus.gain.value = this.enabled ? (this.volumes.master / 100) * (this.volumes.music / 100) : 0;
+      this.bus.gain.value = common * (this.volumes.music / 100);
       this.bus.connect(this.ctx.destination);
+      this.ambBus = this.ctx.createGain();
+      this.ambBus.gain.value = common * (this.volumes.ambient / 100);
+      this.ambBus.connect(this.ctx.destination);
       this.unlocked = true;
       if (!this.pageHidden && this.ctx.state === 'suspended') void this.ctx.resume();
       if (this.scene) this.applyScene(this.scene);
     } catch {
       this.ctx = null;
       this.bus = null;
+      this.ambBus = null;
     }
   }
 
@@ -145,7 +176,7 @@ class AudioDirector {
   }
 
   private setTrack(channel: Channel, id: string | null, fadeOut: number, fadeIn: number, trim: number): void {
-    if (!this.ctx || !this.bus) return;
+    if (!this.ctx || !this.bus || !this.ambBus) return;
     const spec = this.specFor(channel, id);
     const nextFile = spec?.file ?? null;
     if (nextFile === this.file[channel]) return;
@@ -160,7 +191,7 @@ class AudioDirector {
     }
 
     void this.loadBuffer(spec.file).then((buffer) => {
-      if (myToken !== this.token[channel] || !this.ctx || !this.bus) return;
+      if (myToken !== this.token[channel] || !this.ctx || !this.bus || !this.ambBus) return;
       if (!buffer) {
         // Missing / undecodable file: fade the previous track and stay silent.
         if (old) this.fadeOutHandle(old, 0.25);
@@ -178,7 +209,7 @@ class AudioDirector {
               this.current.music = null;
               this.setTrack('music', 'music_hub', 1.0, 1.4, 1);
             };
-      this.current[channel] = this.startHandle(buffer, spec, fadeIn, trim, onEnded);
+      this.current[channel] = this.startHandle(buffer, spec, fadeIn, trim, channel, onEnded);
     });
   }
 
@@ -219,11 +250,12 @@ class AudioDirector {
     spec: TrackSpec,
     fadeIn: number,
     trim: number,
+    channel: Channel,
     onEnded?: () => void,
   ): Handle {
     const ctx = this.ctx as AudioContext;
     const gain = ctx.createGain();
-    gain.connect(this.bus as GainNode);
+    gain.connect((channel === 'music' ? this.bus : this.ambBus) as GainNode);
     const handle: Handle = { spec, gain, sources: [], timers: [], stopped: false, trim };
     const now = ctx.currentTime + 0.03;
     gain.gain.setValueAtTime(0, now);

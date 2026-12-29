@@ -120,10 +120,16 @@ export interface Settings {
   screenShake: boolean;
   damageNumbers: boolean;
   sound: boolean;
-  /** D-6: volume tracks (0–100, persisted in localStorage). */
+  /** D-6 / D-26: volume tracks (0–100, persisted in localStorage). */
   masterVolume: number;
   sfxVolume: number;
   musicVolume: number;
+  /** D-26: ambience loop volume (separate from music). */
+  ambientVolume: number;
+  /** D-26: voice-over volume (multiplied with master). */
+  voiceVolume: number;
+  /** D-26: show voice / boss subtitles above the HUD and in the ending result. */
+  subtitles: boolean;
   /** D-21: mobile mode — show the on-screen twin virtual joysticks + touch skill buttons. */
   touchControls: boolean;
 }
@@ -133,6 +139,8 @@ export interface SubtitleState {
   id: number;
   key: LocaleKey;
   vars?: Record<string, string | number>;
+  /** D-26: optional display duration in ms (default 2600). */
+  durationMs?: number;
 }
 
 /** D-5 / D-7: chapter clear settlement summary shown in the ChapterClearDialog. */
@@ -429,6 +437,10 @@ export const SettingsSchema = z.object({
   masterVolume: volumeSchema,
   sfxVolume: volumeSchema,
   musicVolume: volumeSchema,
+  // D-26: ambience / voice volumes and subtitles migrate to full volume / enabled.
+  ambientVolume: volumeSchema,
+  voiceVolume: volumeSchema,
+  subtitles: z.boolean().default(true),
   // D-21: old blobs without this field follow the device's primary pointer (coarse = touch).
   touchControls: z.boolean().default(prefersCoarsePointer()),
 });
@@ -447,6 +459,9 @@ function defaultSettings(): Settings {
     masterVolume: 100,
     sfxVolume: 100,
     musicVolume: 100,
+    ambientVolume: 100,
+    voiceVolume: 100,
+    subtitles: true,
     touchControls: prefersCoarsePointer(),
   };
 }
@@ -892,9 +907,9 @@ export function checkRiftAchievementAction(tier: number): void {
 }
 
 /** D-5: show a boss telegraph subtitle (call on SimEvent only, never per frame). */
-export function pushSubtitleAction(key: LocaleKey, vars?: Record<string, string | number>): void {
+export function pushSubtitleAction(key: LocaleKey, vars?: Record<string, string | number>, durationMs?: number): void {
   subtitleCounter += 1;
-  setState({ ...state, subtitle: { id: subtitleCounter, key, vars } });
+  setState({ ...state, subtitle: { id: subtitleCounter, key, vars, ...(durationMs ? { durationMs } : {}) } });
 }
 
 export function clearSubtitleAction(id: number): void {

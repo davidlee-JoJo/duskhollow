@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { endingArtUrl } from '../app/assets';
 import { useT } from '../app/i18n';
-import { chooseEndingAction, leaveEndingAction, useUi } from '../app/store';
+import { chooseEndingAction, getUiState, leaveEndingAction, useUi } from '../app/store';
 import { ENDINGS, ENDING_ORDER, type EndingId } from '../content/endings';
 import { sfx } from '../game/audio/Sfx';
+import { endingVoiceFile, voiceOver } from '../game/audio/voice';
 import { Modal } from './Modal';
 
 /**
@@ -23,6 +24,15 @@ export function EndingDialog() {
   useEffect(() => {
     if (open) setSelected(null);
   }, [open]);
+
+  // D-26: play the chosen ending's narration once (voice ducks music via AudioDirector).
+  useEffect(() => {
+    if (!open || !chosen) return;
+    voiceOver.play(endingVoiceFile(chosen, getUiState().settings.locale));
+    return () => {
+      voiceOver.stop();
+    };
+  }, [open, chosen]);
 
   const handlePick = (id: EndingId) => {
     sfx.unlock();
@@ -71,6 +81,7 @@ export function EndingDialog() {
                 }}
               />
             </div>
+            {/* D-26: the epilogue paragraph doubles as the ending narration subtitle. */}
             <p className="ending__body">{t(finalDef.bodyKey)}</p>
             <p className="ending__chosen" role="status">
               {t('ending.chosen', {

@@ -88,3 +88,31 @@ export function weatherForZone(zoneId: string | null | undefined): WeatherDef | 
 }
 
 export const WEATHER_KINDS: readonly WeatherKind[] = ['pineMist', 'rain', 'emberHaze', 'ashEclipse'];
+
+// ---------------------------------------------------------------------------
+// D-26 — Weather ambient one-shots (random timed cues layered over the 40 s loops)
+// ---------------------------------------------------------------------------
+
+/** Generated one-shot SFX names used by the weather layer (see Sfx.ts GENERATED_SFX_NAMES). */
+export type WeatherCueSfx = 'envThunder' | 'envAnvil' | 'envBell' | 'envDrip';
+
+export interface WeatherCueDef {
+  sfx: WeatherCueSfx;
+  /** Extra SFX gain passed to Sfx.play (the SFX trim table already lowers these samples). */
+  gain: number;
+  /** True for cues that also flash the screen (rain lightning). */
+  flash?: boolean;
+  /** Random delay range in seconds before the next cue of this weather. */
+  minDelay: number;
+  maxDelay: number;
+}
+
+export const WEATHER_CUES: Record<WeatherKind, readonly WeatherCueDef[]> = {
+  pineMist: [
+    { sfx: 'envDrip', gain: 0.55, minDelay: 9, maxDelay: 16 },
+    { sfx: 'envBell', gain: 0.5, minDelay: 14, maxDelay: 24 },
+  ],
+  rain: [{ sfx: 'envThunder', gain: 0.75, flash: true, minDelay: 7, maxDelay: 14 }],
+  emberHaze: [{ sfx: 'envAnvil', gain: 0.65, minDelay: 6, maxDelay: 11 }],
+  ashEclipse: [{ sfx: 'envBell', gain: 0.6, minDelay: 9, maxDelay: 16 }],
+};
