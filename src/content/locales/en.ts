@@ -23,6 +23,8 @@ export const en: Record<LocaleKey, string> = {
     'P2D: Cinderhold hub (Mara\'s bounties, Orrin\'s shop and refine, Old Pell\'s stash and codex, Elowen\'s healing and waypoints), three classes (6/5 active skills, two talent trees and oath variants each) and three save slots.',
   'start.setupHeading': 'Setup',
   'start.controlNote': 'Controls: Modern — WASD move, mouse aim, LMB attack, Space dodge.',
+  'start.controlNoteTouch':
+    'Controls: Mobile — left stick moves, right stick aims and attacks, arc skill buttons on the right, potion beside the left stick.',
   'start.backToTitle': 'Back to Title',
 
   'settings.heading': 'Settings',

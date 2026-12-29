@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useT } from '../app/i18n';
+import { useUi } from '../app/store';
 import { assetUrl } from '../app/assets';
 import { FullscreenButton } from './FullscreenButton';
 import { ArrowIcon } from './icons';
@@ -20,6 +21,7 @@ export function StartDialog({
   onBack: () => void;
 }) {
   const t = useT();
+  const touchControls = useUi((s) => s.settings.touchControls);
 
   return (
     <Modal
@@ -46,7 +48,9 @@ export function StartDialog({
           <section className="start__col" aria-label={t('start.setupHeading')}>
             <h2 className="section-title">{t('start.setupHeading')}</h2>
             <LanguageChooser t={t} />
-            <p className="start__mode">{t('start.controlNote')}</p>
+            <p className="start__mode">
+              {t(touchControls ? 'start.controlNoteTouch' : 'start.controlNote')}
+            </p>
           </section>
           <section className="start__col" aria-label={t('controls.heading')}>
             <ControlsList t={t} compact />

@@ -7121,10 +7121,11 @@ button.gloam-ascend__item.is-active {
   .touch-controls {
     --edge-x: clamp(10px, 2.2vw, 24px);
     --edge-y: clamp(14px, 3.6vh, 24px);
+    --aux-r: clamp(88px, 16vh, 96px);
   }
 
   .touch-joystick__caption {
-    top: -15px;
+    top: -20px;
     font-size: 9px;
   }
 
@@ -7182,7 +7183,7 @@ button.gloam-ascend__item.is-active {
   }
 
   .hud--touch .hud__actions {
-    gap: 5px;
+    gap: 8px;
   }
 
   .hud--touch .hud__actions .gold-chip {
@@ -7206,6 +7207,11 @@ button.gloam-ascend__item.is-active {
     font-size: 9.5px;
     padding: 2px 7px;
   }
+
+  .hud--touch .btn__dot {
+    top: -2px;
+    right: -2px;
+  }
 }
 
 /* On phone-landscape heights the quest tracker would collide with the left stick. */
@@ -7219,12 +7225,18 @@ button.gloam-ascend__item.is-active {
    arc buttons rotated upward so the bottom-centre vitals panel stays clear of every skill. */
 @media (orientation: portrait) and (max-width: 600px) {
   .touch-controls {
-    --joy: clamp(84px, 12vh, 104px);
-    --act: clamp(44px, 5.6vh, 50px);
-    --arc-r: clamp(128px, 18.4vh, 156px);
-    --aux-r: clamp(68px, 9.6vh, 88px);
+    --joy: clamp(80px, 10.6vh, 96px);
+    --act: clamp(42px, 5.2vh, 46px);
+    --arc-r: clamp(136px, 19.2vh, 162px);
+    --aux-r: clamp(74px, 10.8vh, 92px);
     --edge-x: 14px;
     --edge-y: clamp(18px, 3vh, 28px);
+  }
+
+  /* Taller, narrower flask angle keeps it clear of both the move stick rim and the 技 tag. */
+  .touch-potion {
+    --dx: 0.5 !important;
+    --dy: -0.866 !important;
   }
 
   /* [198°, 217.5°, 237°, 256.5°, 276°] — lifted upward so the bottom-centre vitals stay clear. */
@@ -7254,7 +7266,7 @@ button.gloam-ascend__item.is-active {
   }
 
   .touch-vitals {
-    width: min(176px, calc(100% - 32px));
+    width: min(168px, calc(100% - 32px));
   }
 
   .hud--touch .quest-tracker {
@@ -7367,7 +7379,7 @@ button.gloam-ascend__item.is-active {
    fits on screen without scrolling through the desktop keyboard-control list. */
 @media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
   .modal--start.modal--art .modal__inner {
-    padding: 16px 14px 14px;
+    padding: 16px 14px 18px;
   }
 
   .start__head {
@@ -7409,8 +7421,14 @@ button.gloam-ascend__item.is-active {
   }
 
   .start__footnote {
-    font-size: 10.5px;
-    line-height: 1.45;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #a99f8d;
+  }
+
+  .start .seg__btn {
+    min-height: 42px;
+    padding: 9px 14px;
   }
 
   .start__actions {
@@ -7418,9 +7436,78 @@ button.gloam-ascend__item.is-active {
   }
 }
 
+/* D-22 follow-up (visual QA): iPhone touch polish. */
+@media (pointer: coarse) {
+  .title-screen__hint {
+    display: none;
+  }
+
+  .title-screen::after {
+    inset:
+      calc(10px + var(--safe-t))
+      calc(10px + var(--safe-r))
+      calc(10px + var(--safe-b))
+      calc(10px + var(--safe-l));
+  }
+
+  .title-screen__fullscreen-btn,
+  .title-screen__actions .fullscreen-control {
+    width: 100%;
+  }
+
+  .title-screen__actions .fullscreen-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Character-select slots: three compact cards + 44px touch buttons must fit 390×844 without
+   slicing the third "create" button (visual QA FAIL fix). */
+@media (pointer: coarse) and (max-width: 600px) {
+  .modal--char .modal__inner {
+    padding: 16px 14px 18px;
+  }
+
+  .modal--char .char {
+    gap: 12px;
+  }
+
+  .modal--char .char__intro {
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  .modal--char .char-slots {
+    gap: 8px;
+  }
+
+  .modal--char .char-slot {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .modal--char .char-slot__empty {
+    min-height: 44px;
+  }
+
+  .modal--char .char-slot__actions .btn,
+  .modal--char .char__footer .btn {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+
+  .modal--char .char__live {
+    min-height: 1em;
+  }
+}
+
 /* D-22: phone landscape is only ~390 CSS px tall — drop secondary intro copy so all three
    action buttons stay visible without scrolling the start menu. */
 @media (pointer: coarse) and (max-height: 500px) {
+  .modal--start.modal--art .modal__inner {
+    padding-bottom: 12px;
+  }
+
   .start__emblem {
     width: 38px;
     height: 38px;

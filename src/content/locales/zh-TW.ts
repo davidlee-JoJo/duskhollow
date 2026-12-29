@@ -21,6 +21,7 @@ export const zhTW = {
     'P2D：灰燼堡樞紐（瑪拉委託、奧林商店與淬煉、老佩爾倉庫與圖鑑、艾洛溫治療與傳送）、三職業（6／5 主動技能＋雙天賦樹＋誓約變體）、三格存檔。',
   'start.setupHeading': '遊戲設定',
   'start.controlNote': '操作模式：現代模式 · WASD 移動、滑鼠瞄準、左鍵攻擊、Space 翻滾。',
+  'start.controlNoteTouch': '操作模式：手遊模式 · 左搖桿移動、右搖桿瞄準並攻擊、右側弧狀技能鈕、左搖桿旁藥水鈕。',
   'start.backToTitle': '返回標題',
 
   'settings.heading': '設定',
