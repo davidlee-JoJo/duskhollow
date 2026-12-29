@@ -6610,7 +6610,8 @@ button.gloam-ascend__item.is-active {
 .touch-controls {
   --joy: clamp(90px, 17vh, 124px);
   --act: clamp(48px, 11.5vh, 54px);
-  --arc-r: clamp(140px, 24vh, 162px);
+  --arc-r: clamp(150px, 26vh, 172px);
+  --aux-r: clamp(80px, 14vh, 90px);
   position: absolute;
   inset: 0;
   z-index: 12;
@@ -6759,6 +6760,21 @@ button.gloam-ascend__item.is-active {
   filter: brightness(1.16);
 }
 
+/* D-21 update: the healing flask sits close around the LEFT movement joystick
+   (upper-right of the stick, ~305°, just outside its rim like a satellite button). */
+.touch-potion {
+  position: absolute;
+  left: calc(14px + env(safe-area-inset-left, 0px) + var(--joy) / 2 - var(--act) / 2);
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--joy) / 2 - var(--act) / 2);
+  transform: translate(calc(var(--dx, 0.5736) * var(--aux-r)), calc(var(--dy, -0.8192) * var(--aux-r)));
+}
+
+.touch-potion:active,
+.touch-potion.is-down {
+  transform: translate(calc(var(--dx, 0.5736) * var(--aux-r)), calc(var(--dy, -0.8192) * var(--aux-r))) scale(0.94);
+  filter: brightness(1.16);
+}
+
 .touch-btn:focus-visible {
   outline: 2px solid var(--amber-bright, #ffc66b);
   outline-offset: 2px;
@@ -6791,14 +6807,17 @@ button.gloam-ascend__item.is-active {
   pointer-events: none;
 }
 
+/* D-21 update: slot labels sit radially OUTSIDE each button (away from the joystick centre),
+   using the same --dx/--dy unit vector as the button's arc placement. */
 .touch-btn__tag {
   position: absolute;
   left: 50%;
-  bottom: -8px;
+  top: 50%;
   z-index: 3;
   min-width: 20px;
   padding: 0 4px;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%)
+    translate(calc(var(--dx, 0) * (var(--act) * 0.5 + 10px)), calc(var(--dy, 0) * (var(--act) * 0.5 + 10px)));
   border: 1px solid rgba(208, 168, 92, 0.5);
   border-radius: 3px;
   background: #171a21;
@@ -6854,9 +6873,10 @@ button.gloam-ascend__item.is-active {
 
 .touch-btn--dodge .touch-btn__art,
 .touch-btn--potion .touch-btn__art {
-  width: 88%;
-  height: 88%;
-  border-radius: 8px;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .touch-vitals {
@@ -6960,10 +6980,6 @@ button.gloam-ascend__item.is-active {
   .touch-joystick__caption {
     top: -15px;
     font-size: 9px;
-  }
-
-  .touch-btn__tag {
-    bottom: -4px;
   }
 
   .touch-vitals {

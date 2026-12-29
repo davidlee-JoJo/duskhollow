@@ -14,7 +14,7 @@ const SKILL_ACTIONS: Partial<Record<LoadoutSlot, BufferedAction>> = { Q: 'skill2
  * D-21 update: the six touch buttons fan out in an arc around the right (aim) joystick,
  * from lower-left to upper-right. Angles are degrees in screen space (0° right, 90° down).
  */
-const ARC_ANGLES = [172, 192.8, 213.6, 234.4, 255.2, 276] as const;
+const ARC_ANGLES = [170, 196.5, 223, 249.5, 276] as const;
 
 function arcStyle(index: number): CSSProperties {
   const rad = (ARC_ANGLES[index]! * Math.PI) / 180;
@@ -306,27 +306,29 @@ export function TouchControls() {
             {hud.dodgeCharges}
           </span>
         </button>
-        <button
-          type="button"
-          style={arcStyle(5)}
-          className={`touch-btn touch-btn--potion${hud.potions === 0 ? ' is-empty' : ''}`}
-          aria-label={`${t('skill.potion.name')} (${hud.potions}/4)`}
-          onPointerDown={(event) => {
-            event.preventDefault();
-            pressAction('potion');
-            event.currentTarget.classList.add('is-down');
-          }}
-          onPointerUp={(event) => event.currentTarget.classList.remove('is-down')}
-          onPointerCancel={(event) => event.currentTarget.classList.remove('is-down')}
-          onPointerLeave={(event) => event.currentTarget.classList.remove('is-down')}
-          onContextMenu={(event) => event.preventDefault()}
-        >
-          <img className="touch-btn__art" src={actionIconUrl('potion')} alt="" draggable={false} />
-          <span className="touch-btn__badge" aria-hidden="true">
-            {hud.potions}
-          </span>
-        </button>
       </div>
+
+      {/* D-21 update: healing flask sits close around the LEFT move joystick (upper-right satellite). */}
+      <button
+        type="button"
+        style={{ '--dx': 0.5736, '--dy': -0.8192 } as CSSProperties}
+        className={`touch-btn touch-btn--potion touch-potion${hud.potions === 0 ? ' is-empty' : ''}`}
+        aria-label={`${t('skill.potion.name')} (${hud.potions}/4)`}
+        onPointerDown={(event) => {
+          event.preventDefault();
+          pressAction('potion');
+          event.currentTarget.classList.add('is-down');
+        }}
+        onPointerUp={(event) => event.currentTarget.classList.remove('is-down')}
+        onPointerCancel={(event) => event.currentTarget.classList.remove('is-down')}
+        onPointerLeave={(event) => event.currentTarget.classList.remove('is-down')}
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        <img className="touch-btn__art" src={actionIconUrl('potion')} alt="" draggable={false} />
+        <span className="touch-btn__badge" aria-hidden="true">
+          {hud.potions}
+        </span>
+      </button>
     </div>
   );
 }
