@@ -180,6 +180,7 @@ export function Hud({
   const classId = useUi((s) => s.build.classId);
   const characterName = useUi((s) => s.character.name);
   const kit = classKit(classId);
+  const touchControls = useUi((s) => s.settings.touchControls);
   const skillPoints = useUi((s) => s.build.skillPoints);
   const talentPoints = useUi((s) => s.build.talentPoints);
   const gold = useUi((s) => s.profile.gold);
@@ -238,7 +239,7 @@ export function Hud({
 
   return (
     <div
-      className={`hud${hud.boss ? ' hud--boss' : ''}`}
+      className={`hud${hud.boss ? ' hud--boss' : ''}${touchControls ? ' hud--touch' : ''}`}
       data-class={kit.id}
       style={{ '--class-accent': kit.color } as CSSProperties}
     >

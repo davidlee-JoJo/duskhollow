@@ -36,6 +36,7 @@ import { sfx, type SfxName } from '../audio/Sfx';
 import { audioDirector } from '../audio/AudioDirector';
 import { bossVoiceFile, voiceOver } from '../audio/voice';
 import { KeyboardInput } from '../input/KeyboardInput';
+import { virtualInput } from '../input/VirtualInput';
 import { GameSim } from '../sim/GameSim';
 import { Rng, clamp, type Vec2 } from '../sim/math';
 import {
@@ -723,6 +724,13 @@ export class GameScene extends Phaser.Scene {
           musicScene: audioDirector.getScene(),
           musicTracksLoaded: audioDirector.loadedTrackCount(),
         }),
+        // D-21: dev-only virtual joystick diagnostics (move / aim / held RMB / queued actions).
+        touch: () => ({
+          move: virtualInput.getMove(),
+          aim: virtualInput.getAim(),
+          aimActive: virtualInput.isAimActive(),
+          rmbHeld: virtualInput.isRmbHeld(),
+        }),
       };
     }
 
@@ -732,6 +740,7 @@ export class GameScene extends Phaser.Scene {
   private onShutdown(): void {
     this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.keys.dispose();
+    virtualInput.reset();
     this.clearVfxSprites();
     this.destroyFloaters();
     this.lootSprites.clear();
@@ -816,6 +825,7 @@ export class GameScene extends Phaser.Scene {
     const frozen = ui.phase !== 'playing' || ui.pauseOpen || ui.buildOpen || ui.inventoryOpen || inHub;
 
     this.keys.setEnabled(active);
+    if (!active) virtualInput.reset();
 
     if (!frozen) {
       if (active) {
@@ -852,7 +862,8 @@ export class GameScene extends Phaser.Scene {
     let steps = 0;
     let first = true;
     while (this.accumulator >= FIXED_DT && steps < 4) {
-      const frame: FrameInput = first ? { ...base, actions: this.keys.drainActions() } : base;
+      const actions = first ? [...this.keys.drainActions(), ...virtualInput.drainActions()] : [];
+      const frame: FrameInput = first ? { ...base, actions } : base;
       this.sim.step(FIXED_DT, frame);
       this.accumulator -= FIXED_DT;
       steps += 1;
@@ -882,6 +893,48 @@ export class GameScene extends Phaser.Scene {
   }
 
   private buildInput(): FrameInput {
+    if (getUiState().settings.touchControls) {
+      const player = this.sim.player;
+      const touchMove = virtualInput.getMove();
+      const axes = Math.hypot(touchMove.x, touchMove.y) > 0 ? touchMove : this.keys.getScreenAxes();
+      const move = screenDirToGround(axes.x, axes.y);
+
+      let aim: Vec2;
+      let primaryHeld = false;
+      if (virtualInput.isAimActive()) {
+        const aimStick = virtualInput.getAim();
+        const dir = screenDirToGround(aimStick.x, aimStick.y);
+        aim = { x: player.pos.x + dir.x * 7, y: player.pos.y + dir.y * 7 };
+        primaryHeld = true;
+      } else if (virtualInput.hasPendingAction('dodge')) {
+        // Stationary dodge rolls forward along facing, not toward the auto-aimed enemy.
+        aim = { x: player.pos.x + player.facing.x * 6, y: player.pos.y + player.facing.y * 6 };
+      } else {
+        // Mobile QoL: when the right stick is idle, aim skills at the nearest living enemy (or forward).
+        let nearest: EnemyState | null = null;
+        let bestDistance = Infinity;
+        for (const enemy of this.sim.enemies) {
+          if (enemy.dead) continue;
+          const distance = Math.hypot(enemy.pos.x - player.pos.x, enemy.pos.y - player.pos.y);
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            nearest = enemy;
+          }
+        }
+        aim = nearest
+          ? { x: nearest.pos.x, y: nearest.pos.y }
+          : { x: player.pos.x + player.facing.x * 6, y: player.pos.y + player.facing.y * 6 };
+      }
+
+      return {
+        move,
+        aim,
+        primaryHeld,
+        secondaryHeld: virtualInput.isRmbHeld(),
+        actions: [],
+      };
+    }
+
     const pointer = this.input.activePointer;
     const wp = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
     const ground = screenToGround(wp.x, wp.y);

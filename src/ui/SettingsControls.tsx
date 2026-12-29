@@ -122,6 +122,12 @@ export function GameSettings({ t }: { t: TranslateFn }) {
         onChange={() => updateSettings({ sound: !settings.sound })}
         t={t}
       />
+      <ToggleRow
+        label={t('settings.touchControls')}
+        checked={settings.touchControls}
+        onChange={() => updateSettings({ touchControls: !settings.touchControls })}
+        t={t}
+      />
       {/* D-6: master / effects / music & ambience volume tracks (persisted in localStorage). */}
       <VolumeRow
         id="vol-master"
@@ -149,7 +155,9 @@ export function GameSettings({ t }: { t: TranslateFn }) {
 }
 
 export function ControlsList({ t, compact = false }: { t: TranslateFn; compact?: boolean }) {
+  const touchControls = useUi((s) => s.settings.touchControls);
   const rows: { label: string; value: string }[] = [
+    ...(touchControls ? [{ label: t('controls.touch'), value: t('controls.touchValue') }] : []),
     { label: t('controls.move'), value: t('controls.moveValue') },
     ...(compact ? [] : [{ label: t('controls.aim'), value: t('controls.aimValue') }]),
     { label: t('controls.basic'), value: t('controls.basicValue') },

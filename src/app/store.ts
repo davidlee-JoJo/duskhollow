@@ -108,6 +108,8 @@ export interface Settings {
   masterVolume: number;
   sfxVolume: number;
   musicVolume: number;
+  /** D-21: mobile mode — show the on-screen twin virtual joysticks + touch skill buttons. */
+  touchControls: boolean;
 }
 
 /** D-5: DOM subtitle shown above the HUD for boss telegraphs (event-driven, never per frame). */
@@ -248,6 +250,16 @@ const PROFILE_KEY = 'duskhollow.p2.profile';
 
 const volumeSchema = z.number().int().min(0).max(100).catch(100).default(100);
 
+/** D-21: touch-first devices (phones / tablets) start with the virtual joystick mode enabled. */
+function prefersCoarsePointer(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  try {
+    return window.matchMedia('(pointer: coarse)').matches;
+  } catch {
+    return false;
+  }
+}
+
 export const SettingsSchema = z.object({
   // D-13: classic click-to-move was removed; legacy blobs with `controlScheme` still parse
   // (Zod strips the unknown key) and always run with modern WASD + mouse-aim controls.
@@ -259,6 +271,8 @@ export const SettingsSchema = z.object({
   masterVolume: volumeSchema,
   sfxVolume: volumeSchema,
   musicVolume: volumeSchema,
+  // D-21: old blobs without this field follow the device's primary pointer (coarse = touch).
+  touchControls: z.boolean().default(prefersCoarsePointer()),
 });
 
 function prefersReducedMotion(): boolean {
@@ -275,6 +289,7 @@ function defaultSettings(): Settings {
     masterVolume: 100,
     sfxVolume: 100,
     musicVolume: 100,
+    touchControls: prefersCoarsePointer(),
   };
 }
 

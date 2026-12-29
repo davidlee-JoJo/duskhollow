@@ -17,6 +17,7 @@ import { PauseDialog } from '../ui/PauseDialog';
 import { RiftClearDialog } from '../ui/RiftClearDialog';
 import { StartDialog } from '../ui/StartDialog';
 import { TitleScreen } from '../ui/TitleScreen';
+import { TouchControls } from '../ui/TouchControls';
 import {
   autosaveNow,
   getUiState,
@@ -73,6 +74,7 @@ export function App() {
   const hurtTick = useUi((s) => s.hurtTick);
   const locale = useUi((s) => s.settings.locale);
   const sound = useUi((s) => s.settings.sound);
+  const touchControls = useUi((s) => s.settings.touchControls);
   const masterVolume = useUi((s) => s.settings.masterVolume);
   const sfxVolume = useUi((s) => s.settings.sfxVolume);
   const musicVolume = useUi((s) => s.settings.musicVolume);
@@ -310,6 +312,17 @@ export function App() {
   const showBuild = buildOpen && phase === 'playing' && !dead && !pauseOpen;
   const showInventory = inventoryOpen && phase === 'playing' && !dead && !pauseOpen && !buildOpen;
   const showDeath = dead && phase === 'playing';
+  const showTouchControls =
+    touchControls &&
+    phase === 'playing' &&
+    zoneId !== 'hub' &&
+    !pauseOpen &&
+    !buildOpen &&
+    !inventoryOpen &&
+    !dead &&
+    !chapterClearOpen &&
+    !endingOpen &&
+    !riftClearOpen;
 
   return (
     <div className="app-shell" data-locale={locale}>
@@ -327,6 +340,7 @@ export function App() {
       {phase === 'playing' && zoneId !== 'hub' ? (
         <Hud onPause={handleOpenPause} onOpenBuild={handleOpenBuild} onOpenInventory={handleOpenInventory} />
       ) : null}
+      {showTouchControls ? <TouchControls /> : null}
 
       <TitleScreen
         open={phase === 'intro' && !titleEntered}

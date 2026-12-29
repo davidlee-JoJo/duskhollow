@@ -24,6 +24,7 @@ export const zhTW = {
   'settings.screenShake': '鏡頭震動',
   'settings.damageNumbers': '傷害數字',
   'settings.sound': '音效',
+  'settings.touchControls': '手遊模式（虛擬搖桿）',
   'settings.on': '開',
   'settings.off': '關',
 
@@ -48,6 +49,12 @@ export const zhTW = {
   'controls.potionValue': '1–4（每次消耗一格）',
   'controls.pause': '暫停／設定',
   'controls.pauseValue': 'Esc',
+  'controls.touch': '手遊模式（虛擬搖桿）',
+  'controls.touchValue': '左搖桿移動；右搖桿瞄準並攻擊；右側按鈕施放技能、翻滾、藥水',
+  'touch.move': '移動',
+  'touch.aim': '瞄準・攻擊',
+  'touch.actions': '戰鬥按鈕',
+  'touch.rmbTag': '技',
 
   'pause.eyebrow': 'THE VOW WAITS',
   'pause.title': '暫停',

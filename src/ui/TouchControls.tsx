@@ -1,0 +1,313 @@
+import { useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { LOADOUT_SLOTS, classKit, type LoadoutSlot } from '../content/classes';
+import { MAX_LEVEL, xpToNext } from '../content/progression';
+import type { BufferedAction } from '../game/sim/types';
+import { useT } from '../app/i18n';
+import { useUi } from '../app/store';
+import { actionIconUrl, skillArtUrl } from '../app/assets';
+import { sfx } from '../game/audio/Sfx';
+import { virtualInput } from '../game/input/VirtualInput';
+
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+const SKILL_ACTIONS: Partial<Record<LoadoutSlot, BufferedAction>> = { Q: 'skill2', E: 'skill3', R: 'skill4' };
+
+/**
+ * D-21 — Mobile mode overlay: twin virtual joysticks (left = move, right = aim + hold basic attack)
+ * and touch buttons for the RMB/Q/E/R skill slots, dodge and healing flask. Rendered only while
+ * the player is actively fighting with the `touchControls` setting enabled. It writes into the
+ * pure `virtualInput` singleton read by `GameScene.buildInput()`.
+ */
+function Joystick({
+  kind,
+  label,
+  onChange,
+}: {
+  kind: 'move' | 'aim';
+  label: string;
+  onChange: (x: number, y: number) => void;
+}) {
+  const baseRef = useRef<HTMLDivElement>(null);
+  const knobRef = useRef<HTMLDivElement>(null);
+  const pointerRef = useRef<number | null>(null);
+  const captionId = `touch-joystick-${kind}`;
+
+  const setKnob = (dx: number, dy: number): void => {
+    const knob = knobRef.current;
+    if (knob) knob.style.transform = `translate(-50%, -50%) translate(${dx}px, ${dy}px)`;
+  };
+
+  const update = (clientX: number, clientY: number): void => {
+    const base = baseRef.current;
+    if (!base) return;
+    const rect = base.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const max = rect.width * 0.3;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const len = Math.hypot(dx, dy);
+    if (len > max) {
+      dx = (dx / len) * max;
+      dy = (dy / len) * max;
+    }
+    setKnob(dx, dy);
+    onChange(dx / max, dy / max);
+  };
+
+  const reset = (): void => {
+    pointerRef.current = null;
+    baseRef.current?.classList.remove('is-active');
+    setKnob(0, 0);
+    onChange(0, 0);
+  };
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (pointerRef.current !== null) return;
+    event.preventDefault();
+    pointerRef.current = event.pointerId;
+    baseRef.current?.classList.add('is-active');
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic / unsupported pointer capture is fine; moves still arrive while over the base.
+    }
+    update(event.clientX, event.clientY);
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (pointerRef.current !== event.pointerId) return;
+    event.preventDefault();
+    update(event.clientX, event.clientY);
+  };
+
+  const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (pointerRef.current !== event.pointerId) return;
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Already released.
+    }
+    reset();
+  };
+
+  return (
+    <div
+      ref={baseRef}
+      className={`touch-joystick touch-joystick--${kind}`}
+      role="group"
+      aria-labelledby={captionId}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
+      onLostPointerCapture={() => {
+        if (pointerRef.current !== null) reset();
+      }}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <span id={captionId} className="touch-joystick__caption">
+        {label}
+      </span>
+      <div ref={knobRef} className="touch-joystick__knob" aria-hidden="true" />
+    </div>
+  );
+}
+
+export function TouchControls() {
+  const t = useT();
+  const hud = useUi((s) => s.hud);
+  const loadout = useUi((s) => s.build.loadout);
+  const classId = useUi((s) => s.build.classId);
+  const level = useUi((s) => s.build.level);
+  const xp = useUi((s) => s.build.xp);
+  const kit = classKit(classId);
+  const resourceLabel = t(kit.resource.nameKey);
+
+  // Reset every held stick / queued action whenever the overlay disappears (pause, dialog, death, hub).
+  useEffect(() => () => virtualInput.reset(), []);
+
+  const pressAction = (action: BufferedAction): void => {
+    sfx.unlock();
+    virtualInput.pressAction(action);
+  };
+
+  const hpRatio = clamp01(hud.hp / Math.max(1, hud.maxHp));
+  const resourceRatio = clamp01(hud.resource / Math.max(1, hud.maxResource));
+  const nextXp = xpToNext(level);
+  const xpRatio = level >= MAX_LEVEL ? 1 : clamp01(xp / Math.max(1, nextXp));
+
+  const skillButton = (slot: LoadoutSlot) => {
+    const skillId = loadout[slot];
+    const def = kit.skills[skillId];
+    const state = hud.skills[skillId] ?? { id: skillId, cooldown: 0, cooldownTotal: 1, cost: 0, affordable: true };
+    const onCd = state.cooldown > 0.04;
+    const cdRatio = onCd ? clamp01(state.cooldown / Math.max(0.01, state.cooldownTotal)) : 0;
+    const poor = !state.affordable && state.cost > 0;
+    const name = def ? t(def.nameKey) : skillId;
+    const cdLabel = state.cooldown >= 1 ? String(Math.ceil(state.cooldown)) : state.cooldown.toFixed(1);
+    const aria = `${name}${onCd ? ` (${cdLabel}s)` : ''}${state.cost > 0 ? ` · ${state.cost} ${resourceLabel}` : ''}`;
+    const action = SKILL_ACTIONS[slot];
+
+    if (slot === 'RMB') {
+      return (
+        <button
+          key={slot}
+          type="button"
+          className={`touch-btn touch-btn--skill${onCd ? ' is-cooling' : ''}${poor ? ' is-poor' : ''}`}
+          aria-label={aria}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            sfx.unlock();
+            virtualInput.setRmbHeld(true);
+            try {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            } catch {
+              // Ignore unsupported capture.
+            }
+          }}
+          onPointerUp={() => virtualInput.setRmbHeld(false)}
+          onPointerCancel={() => virtualInput.setRmbHeld(false)}
+          onLostPointerCapture={() => virtualInput.setRmbHeld(false)}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <img className="touch-btn__art" src={skillArtUrl(skillId)} alt="" draggable={false} />
+          {onCd ? (
+            <span className="touch-btn__cd" style={{ '--cd': cdRatio } as CSSProperties} aria-hidden="true">
+              {cdLabel}
+            </span>
+          ) : null}
+          <span className="touch-btn__tag" aria-hidden="true">
+            {t('touch.rmbTag')}
+          </span>
+        </button>
+      );
+    }
+
+    return (
+      <button
+        key={slot}
+        type="button"
+        className={`touch-btn touch-btn--skill${onCd ? ' is-cooling' : ''}${poor ? ' is-poor' : ''}`}
+        aria-label={aria}
+        onPointerDown={(event) => {
+          event.preventDefault();
+          if (action) pressAction(action);
+          event.currentTarget.classList.add('is-down');
+        }}
+        onPointerUp={(event) => event.currentTarget.classList.remove('is-down')}
+        onPointerCancel={(event) => event.currentTarget.classList.remove('is-down')}
+        onPointerLeave={(event) => event.currentTarget.classList.remove('is-down')}
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        <img className="touch-btn__art" src={skillArtUrl(skillId)} alt="" draggable={false} />
+        {onCd ? (
+          <span className="touch-btn__cd" style={{ '--cd': cdRatio } as CSSProperties} aria-hidden="true">
+            {cdLabel}
+          </span>
+        ) : null}
+        <span className="touch-btn__tag" aria-hidden="true">
+          {slot}
+        </span>
+      </button>
+    );
+  };
+
+  return (
+    <div
+      className="touch-controls"
+      data-class={kit.id}
+      style={{ '--class-accent': kit.color } as CSSProperties}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <div className="touch-vitals" role="group" aria-label={`${t('hud.life')} · ${resourceLabel}`}>
+        <div
+          className="touch-vital"
+          role="progressbar"
+          aria-label={t('hud.life')}
+          aria-valuemin={0}
+          aria-valuemax={Math.round(hud.maxHp)}
+          aria-valuenow={Math.round(hud.hp)}
+        >
+          <span className="touch-vital__label">{t('hud.life')}</span>
+          <span className="touch-vital__track">
+            <span className="touch-vital__fill touch-vital__fill--life" style={{ width: `${hpRatio * 100}%` }} />
+          </span>
+          <span className="touch-vital__value">
+            {Math.round(hud.hp)} / {Math.round(hud.maxHp)}
+          </span>
+        </div>
+        <div
+          className="touch-vital"
+          role="progressbar"
+          aria-label={resourceLabel}
+          aria-valuemin={0}
+          aria-valuemax={Math.round(hud.maxResource)}
+          aria-valuenow={Math.round(hud.resource)}
+        >
+          <span className="touch-vital__label">{resourceLabel}</span>
+          <span className="touch-vital__track">
+            <span className="touch-vital__fill touch-vital__fill--resource" style={{ width: `${resourceRatio * 100}%` }} />
+          </span>
+          <span className="touch-vital__value">
+            {Math.round(hud.resource)} / {Math.round(hud.maxResource)}
+          </span>
+        </div>
+        <div
+          className="touch-xp"
+          role="progressbar"
+          aria-label={t('hud.xp')}
+          aria-valuemin={0}
+          aria-valuemax={nextXp}
+          aria-valuenow={Math.round(xp)}
+        >
+          <span className="touch-xp__fill" style={{ width: `${xpRatio * 100}%` }} />
+        </div>
+      </div>
+
+      <Joystick kind="move" label={t('touch.move')} onChange={(x, y) => virtualInput.setMove(x, y)} />
+      <Joystick kind="aim" label={t('touch.aim')} onChange={(x, y) => virtualInput.setAim(x, y)} />
+
+      <div className="touch-actions" role="group" aria-label={t('touch.actions')}>
+        {LOADOUT_SLOTS.map((slot) => skillButton(slot))}
+        <button
+          type="button"
+          className={`touch-btn touch-btn--dodge${hud.dodgeCharges === 0 ? ' is-empty' : ''}`}
+          aria-label={`${t('skill.dodge.name')} (${hud.dodgeCharges}/${hud.dodgeMaxCharges})`}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            pressAction('dodge');
+            event.currentTarget.classList.add('is-down');
+          }}
+          onPointerUp={(event) => event.currentTarget.classList.remove('is-down')}
+          onPointerCancel={(event) => event.currentTarget.classList.remove('is-down')}
+          onPointerLeave={(event) => event.currentTarget.classList.remove('is-down')}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <img className="touch-btn__art" src={actionIconUrl('dodge')} alt="" draggable={false} />
+          <span className="touch-btn__badge" aria-hidden="true">
+            {hud.dodgeCharges}
+          </span>
+        </button>
+        <button
+          type="button"
+          className={`touch-btn touch-btn--potion${hud.potions === 0 ? ' is-empty' : ''}`}
+          aria-label={`${t('skill.potion.name')} (${hud.potions}/4)`}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            pressAction('potion');
+            event.currentTarget.classList.add('is-down');
+          }}
+          onPointerUp={(event) => event.currentTarget.classList.remove('is-down')}
+          onPointerCancel={(event) => event.currentTarget.classList.remove('is-down')}
+          onPointerLeave={(event) => event.currentTarget.classList.remove('is-down')}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <img className="touch-btn__art" src={actionIconUrl('potion')} alt="" draggable={false} />
+          <span className="touch-btn__badge" aria-hidden="true">
+            {hud.potions}
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+}

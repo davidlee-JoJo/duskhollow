@@ -26,6 +26,7 @@ export const en: Record<LocaleKey, string> = {
   'settings.screenShake': 'Screen shake',
   'settings.damageNumbers': 'Damage numbers',
   'settings.sound': 'Sound effects',
+  'settings.touchControls': 'Mobile mode (virtual joysticks)',
   'settings.on': 'On',
   'settings.off': 'Off',
 
@@ -50,6 +51,12 @@ export const en: Record<LocaleKey, string> = {
   'controls.potionValue': '1–4 (each press spends one charge)',
   'controls.pause': 'Pause / settings',
   'controls.pauseValue': 'Esc',
+  'controls.touch': 'Mobile mode (virtual joysticks)',
+  'controls.touchValue': 'Left stick moves; right stick aims and attacks; right-side buttons cast skills, dodge and potion',
+  'touch.move': 'Move',
+  'touch.aim': 'Aim · Attack',
+  'touch.actions': 'Combat buttons',
+  'touch.rmbTag': 'Sk',
 
   'pause.eyebrow': 'THE VOW WAITS',
   'pause.title': 'Paused',
