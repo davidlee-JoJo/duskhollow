@@ -3,6 +3,7 @@
 > 專案：《暮淵：餘燼之誓》DUSKHOLLOW: Oath of the Last Ember（原創 2.5D 等距暗黑奇幻 ARPG）
 > 建立日期：2026-12-23（D-4 完成後；D-6 尚未開始，目前所有音效仍由 `src/game/audio/Sfx.ts` 的 WebAudio 合成）
 > 狀態：**已收到 `DUSKHOLLOW_Audio_Pack.zip`（2026-12-23，全清單交付）→ 已解壓至 `art/incoming/audio/`、完成獨立驗證，並已於同日 D-6 輸出至 `public/assets/audio/` 接入遊戲（`Sfx.ts` 55 事件、`AudioDirector` 音樂／環境播放器、音量分軌三滑桿、Boss 字幕）；全包仍未經人耳試聽**。本清單 §0–§7 保留為規格與原始需求；實際交付明細見下方「交付狀態」與 `art/incoming/audio/README.md`、`MANIFEST.json`。
+> 更新（D-26，2026-12-29）：`public/assets/audio/` 88→**118 檔**（65 SFX、15 配樂、6 環境、32 語音）；新增 Voice Stack 旁白 22 檔（章節開場 8／結局 6／Boss P3 8）、自製合成 SFX 8 檔（crit／傳奇與套裝拾取／心跳／雷電／鐵砧／遠鐘／水滴）、SFX 限幅器與去重變調、voice ducking；D-15／D-19／D-20／D-26 生成音訊仍未經人耳試聽。詳 [`ART_ASSETS.md`](./ART_ASSETS.md) §5.8。
 > 相關文件：[`ART_MISSING_BRIEF.md`](./ART_MISSING_BRIEF.md) §6（原始需求）、[`ART_ASSETS.md`](./ART_ASSETS.md) §5（音訊收件與驗證）、[`HANDOFF.md`](./HANDOFF.md) §6 D-6（接入工作包）。
 
 ---
