@@ -21,7 +21,15 @@ import {
   type LoadoutSlot,
   type VariantTier,
 } from './classes';
-import { ATTR_DEFS, AttributesSchema, MAX_LEVEL, emptyAttributes, type AttrId } from './progression';
+import {
+  ATTR_DEFS,
+  AttributesSchema,
+  MAX_LEVEL,
+  PARAGON_BONUS,
+  PARAGON_MAX,
+  emptyAttributes,
+  type AttrId,
+} from './progression';
 import { PLAYER } from './combat';
 
 /**
@@ -40,6 +48,9 @@ export interface BuildState {
   classId: ClassId;
   level: number;
   xp: number;
+  /** D-25 (D): post-Lv-30 paragon level (0–99) and its XP progress. */
+  paragon: number;
+  paragonXp: number;
   skillPoints: number;
   talentPoints: number;
   attributePoints: number;
@@ -142,6 +153,8 @@ const buildSchema = z.object({
   classId: z.string().optional(),
   level: z.number().int().min(1).max(MAX_LEVEL).default(1),
   xp: z.number().int().min(0).default(0),
+  paragon: z.number().int().min(0).max(PARAGON_MAX).default(0),
+  paragonXp: z.number().int().min(0).default(0),
   skillPoints: z.number().int().min(0).max(99),
   talentPoints: z.number().int().min(0).max(99),
   attributePoints: z.number().int().min(0).max(999).default(0),
@@ -170,6 +183,8 @@ export function createDefaultBuild(classId: ClassId = 'ironbound'): BuildState {
     classId: kit.id,
     level: kit.budget.level,
     xp: 0,
+    paragon: 0,
+    paragonXp: 0,
     skillPoints: kit.budget.skillPoints,
     talentPoints: kit.budget.talentPoints,
     attributePoints: 0,
@@ -242,6 +257,8 @@ export function normalizeBuild(raw: unknown): BuildState {
     classId: kit.id,
     level: data.level,
     xp: data.xp,
+    paragon: data.paragon,
+    paragonXp: data.paragonXp,
     skillPoints: data.skillPoints,
     talentPoints: data.talentPoints,
     attributePoints: data.attributePoints,
@@ -355,6 +372,8 @@ export function respecBuild(build: BuildState): BuildState {
     ...fresh,
     level: build.level,
     xp: build.xp,
+    paragon: build.paragon ?? 0,
+    paragonXp: build.paragonXp ?? 0,
     // Refund exactly what this build has earned: unspent pool + everything already invested.
     // (Deriving from a fresh Lv 1 build would silently drop level-up points.)
     skillPoints: build.skillPoints + spentSkillPoints(build),
@@ -542,6 +561,14 @@ export function computeBuildMods(build: BuildState, gear: GearStats = EMPTY_GEAR
   if (has('oathbreakersCharm')) {
     mods.maxResourceBonus += 20;
     mods.resourceGainMult *= 1.15;
+  }
+  // D-25 (D): paragon levels grant small, always-on combat bonuses (neutral at paragon 0).
+  const paragon = Math.max(0, Math.min(PARAGON_MAX, Math.floor(build.paragon ?? 0)));
+  if (paragon > 0) {
+    mods.damageMult *= 1 + paragon * PARAGON_BONUS.damagePct;
+    mods.maxHpMult *= 1 + paragon * PARAGON_BONUS.maxHpPct;
+    mods.critChance = Math.min(0.75, mods.critChance + paragon * PARAGON_BONUS.critChance);
+    mods.resourceGainMult *= 1 + paragon * PARAGON_BONUS.resourceGainPct;
   }
   return mods;
 }

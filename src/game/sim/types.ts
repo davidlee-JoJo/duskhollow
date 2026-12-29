@@ -595,9 +595,13 @@ export type SimEvent =
   | { type: 'boss-strike'; boss: BossId; attack: BossZoneKind; pos: Vec2; radius: number; hit: boolean }
   | { type: 'boss-defeated'; boss: BossId; pos: Vec2 }
   | { type: 'rift-cleared'; boss: BossId; tier: number; pos: Vec2 }
+  // ---- D-25 (D) Rift 2.0: stability / deepen choice, oath extraction ----
+  | { type: 'rift-choice'; wave: number; total: number; depth: number }
+  | { type: 'rift-deepen'; depth: number; wave: number }
+  | { type: 'rift-extracted'; tier: number; depth: number; wave: number; pos: Vec2 }
   // ---- D-19 proving-ground trials & milestones ----
-  | { type: 'proving-trial'; wave: number; trial: ProvingTrialId }
-  | { type: 'proving-milestone'; wave: number; legendary: boolean }
+  | { type: 'proving-trial'; wave: number; trial: ProvingTrialId; rare?: boolean }
+  | { type: 'proving-milestone'; wave: number; legendary: boolean; greater?: boolean }
   // ---- D-22 (A1 / A3) elites, affix casts and Ember Streak ----
   | { type: 'elite-spawn'; enemyId: number; kind: EnemyKind; affix: EliteAffixId; pos: Vec2 }
   | { type: 'elite-cast'; enemyId: number; affix: EliteAffixId; pos: Vec2 }

@@ -28,6 +28,7 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
   const classId = useUi((s) => s.build.classId);
   const characterName = useUi((s) => s.character.name);
   const level = useUi((s) => s.build.level);
+  const paragon = useUi((s) => s.build.paragon ?? 0);
   const gold = useUi((s) => s.profile.gold);
   const hub = useUi((s) => s.hub);
   const chapter = useUi((s) => s.chapter);
@@ -183,6 +184,9 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
             <span className="class-sub">{characterName ? `${characterName} · ${t(kit.titleKey)}` : t(kit.titleKey)}</span>
           </div>
           <span className="level-badge">{t('hud.level', { n: level })}</span>
+          {paragon > 0 ? (
+            <span className="level-badge level-badge--paragon">{t('hud.paragonBadge', { n: paragon })}</span>
+          ) : null}
           {chapter.cycle > 1 ? (
             <span className="hub__cycle-badge">
               {t('hub.cycle.badge', { n: chapter.cycle, name: t(cycleDef(chapter.cycle).nameKey) })}

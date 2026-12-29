@@ -152,9 +152,9 @@ describe('D-23 (B) — legendary powers wired into build mods', () => {
 });
 
 describe('D-23 (B) — achievements, titles & base icon aliases', () => {
-  it('defines 8 achievements with titles and elite-kill thresholds', () => {
-    expect(ACHIEVEMENT_IDS).toHaveLength(8);
-    expect(ACHIEVEMENT_LIST).toHaveLength(8);
+  it('defines D-23 achievements with titles and elite-kill thresholds (D-25 adds 2 proving titles)', () => {
+    expect(ACHIEVEMENT_IDS).toHaveLength(10);
+    expect(ACHIEVEMENT_LIST).toHaveLength(10);
     for (const id of ACHIEVEMENT_IDS) {
       expect(ACHIEVEMENTS[id].nameKey).toMatch(/^achievement\./);
       expect(ACHIEVEMENTS[id].descKey).toMatch(/^achievement\./);

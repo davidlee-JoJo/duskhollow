@@ -38,6 +38,9 @@ import { EXPLORATION, explorationForZone } from '../../content/exploration';
 import { cycleDef, difficultyDef, type CycleDef, type DifficultyDef } from '../../content/difficulty';
 import {
   PROVING_MILESTONE_EVERY,
+  PROVING_RARE_TRIAL_CHANCE,
+  PROVING_RARE_TRIAL_EVERY,
+  PROVING_RARE_TRIAL_IDS,
   PROVING_TRIAL_EVERY,
   PROVING_TRIAL_IDS,
   emptyProvingTrialMods,
@@ -46,7 +49,7 @@ import {
   type ProvingTrialId,
   type ProvingTrialMods,
 } from '../../content/proving';
-import type { RiftRun } from '../../content/rift';
+import { riftDepthMods, type RiftDepthMods, type RiftRun } from '../../content/rift';
 import { riftModsFor, riftTotalWaves, type RiftCombatMods } from './rift';
 import type { MaterialId } from '../../content/items';
 import { generateItem, type ItemInstance } from './items';
@@ -106,6 +109,8 @@ import type {
 const DEG = Math.PI / 180;
 /** D-19: shared neutral proving-trial multipliers (never mutated). */
 const EMPTY_PROVING_MODS: ProvingTrialMods = emptyProvingTrialMods();
+/** D-25 (D): shared neutral rift depth modifiers (never mutated). */
+const EMPTY_RIFT_DEPTH: RiftDepthMods = riftDepthMods(0);
 
 type SkillStartResult = { ok: true } | { ok: false; reason: NoticeReason };
 
@@ -266,9 +271,15 @@ export class GameSim {
   readonly rift: RiftRun | null;
   /** D-10: aggregated rift affix/tier modifiers (all 1/0 when not in a rift). */
   readonly riftMods: RiftCombatMods;
+  /** D-25 (D): Rift 2.0 depth stacks chosen via the stability/deepen choice. */
+  riftDepth = 0;
+  /** D-25 (D): true while the sim waits for the hero to bank or deepen after an elite wave. */
+  riftAwaitingChoice = false;
   /** D-19: proving-ground trial mutators gained on every 5th cleared wave (empty outside proving). */
   provingTrials: ProvingTrialId[] = [];
   private provingModsCache: ProvingTrialMods | null = null;
+  /** D-25 (D): dedicated RNG stream for rare proving-trial rolls (keeps the main rng sequence intact). */
+  private readonly provingRng: Rng;
 
   private readonly autoWaves: boolean;
   private events: SimEvent[] = [];
@@ -288,6 +299,7 @@ export class GameSim {
     const seed = options.seed ?? ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
     this.rng = new Rng(seed);
     this.eliteRng = new Rng((seed ^ 0x9e3779b9) >>> 0);
+    this.provingRng = new Rng((seed ^ 0x51ed270b) >>> 0);
     this.zoneId = options.zoneId ?? 'proving';
     this.cycleDef = cycleDef(options.cycle ?? 1);
     this.rift = this.zoneId === 'rift' ? (options.rift ?? null) : null;
@@ -373,13 +385,19 @@ export class GameSim {
     return Math.max(PROVING_MILESTONE_EVERY, Math.ceil(this.wave / PROVING_MILESTONE_EVERY) * PROVING_MILESTONE_EVERY);
   }
 
-  // D-10 — effective scaling getters (difficulty × cycle × rift tier/affixes × D-19 proving trials).
+  /** D-25 (D): active rift depth-stack modifiers (neutral outside rifts or at depth 0). */
+  private get depthMods(): RiftDepthMods {
+    return this.zoneId === 'rift' && this.riftDepth > 0 ? riftDepthMods(this.riftDepth) : EMPTY_RIFT_DEPTH;
+  }
+
+  // D-10 — effective scaling getters (difficulty × cycle × rift tier/affixes × D-19 proving trials × D-25 depth).
   private get enemyHpMult(): number {
     return (
       this.difficulty.enemyHpMult *
       this.cycleDef.enemyHpMult *
       this.riftMods.enemyHpMult *
-      this.provingMods.enemyHpMult
+      this.provingMods.enemyHpMult *
+      this.depthMods.enemyHpMult
     );
   }
 
@@ -388,16 +406,19 @@ export class GameSim {
       this.difficulty.enemyDmgMult *
       this.cycleDef.enemyDmgMult *
       this.riftMods.enemyDmgMult *
-      this.provingMods.enemyDmgMult
+      this.provingMods.enemyDmgMult *
+      this.depthMods.enemyDmgMult
     );
   }
 
   private get rewardMult(): number {
-    return this.difficulty.rewardMult * this.cycleDef.rewardMult * this.riftMods.rewardMult;
+    return (
+      this.difficulty.rewardMult * this.cycleDef.rewardMult * this.riftMods.rewardMult * this.depthMods.rewardMult
+    );
   }
 
   private get lootIlvlBonus(): number {
-    return this.cycleDef.lootIlvlBonus + this.riftMods.lootIlvlBonus;
+    return this.cycleDef.lootIlvlBonus + this.riftMods.lootIlvlBonus + this.depthMods.lootIlvlBonus;
   }
 
   /** D-5: the live Bellwarden enemy, if the boss fight is running. */
@@ -2010,6 +2031,7 @@ export class GameSim {
   private startWave(): void {
     const wave = this.wave;
     this.waveState = 'active';
+    this.riftAwaitingChoice = false;
     this.emit({ type: 'wave-start', wave });
 
     // D-5 / D-7: chapter zones use scripted wave tables; boss arenas spawn their chapter boss.
@@ -2123,7 +2145,10 @@ export class GameSim {
       this.emit({ type: 'wave-clear', wave: cleared, bonusPotion });
       this.wave = cleared + 1;
       this.waveState = 'intermission';
-      this.waveTimer = CHAPTER_INTERMISSION;
+      // D-25 (D) Rift 2.0: pause after each elite wave so the hero chooses to bank or deepen.
+      this.riftAwaitingChoice = true;
+      this.waveTimer = 9999;
+      this.emit({ type: 'rift-choice', wave: cleared, total: run.waves.length, depth: this.riftDepth });
       return;
     }
     if (isChapterZoneId(this.zoneId)) {
@@ -2155,23 +2180,63 @@ export class GameSim {
     p.hp = Math.min(p.maxHp, p.hp + WAVES.clearHeal);
     this.emit({ type: 'wave-clear', wave: cleared, bonusPotion });
 
-    // D-19: every 5th cleared wave adds a stacking trial mutator; every 10th drops a milestone cache.
+    // D-19 / D-25: every 5th cleared wave adds a stacking trial mutator (rare trials can replace the roll at
+    // wave 10+ and are guaranteed every 25th wave); every 10th drops a milestone cache.
     if (cleared % PROVING_TRIAL_EVERY === 0) {
-      const trial = this.rng.pick([...PROVING_TRIAL_IDS]);
+      const rareGuaranteed = cleared % PROVING_RARE_TRIAL_EVERY === 0;
+      const rareChance = cleared >= 10 && !rareGuaranteed && this.provingRng.next() < PROVING_RARE_TRIAL_CHANCE;
+      const rare = rareGuaranteed || rareChance;
+      const trial = rare
+        ? this.provingRng.pick([...PROVING_RARE_TRIAL_IDS])
+        : this.rng.pick([...PROVING_TRIAL_IDS]);
       this.provingTrials.push(trial);
       this.provingModsCache = null;
-      this.emit({ type: 'proving-trial', wave: cleared, trial });
+      this.emit({ type: 'proving-trial', wave: cleared, trial, ...(rare ? { rare: true } : {}) });
     }
-    if (cleared % PROVING_MILESTONE_EVERY === 0) this.grantProvingMilestone(cleared);
+    if (cleared % PROVING_MILESTONE_EVERY === 0 || cleared % PROVING_RARE_TRIAL_EVERY === 0) {
+      this.grantProvingMilestone(cleared);
+    }
 
     this.wave = cleared + 1;
     this.waveState = 'intermission';
     this.waveTimer = WAVES.intermission;
   }
 
-  /** D-19: drop a milestone cache at the player's feet (every 20th wave guarantees a legendary). */
+  /**
+   * D-25 (D): resolve the Rift 2.0 stability/deepen choice shown after each cleared elite wave.
+   * `deepen` adds a depth stack (higher enemy scaling & rewards) and resumes the wave timer;
+   * `bank` extracts with the accumulated depth and ends the run through `rift-extracted`.
+   */
+  resolveRiftChoice(choice: 'deepen' | 'bank'): boolean {
+    if (this.zoneId !== 'rift' || !this.rift || !this.riftAwaitingChoice) return false;
+    this.riftAwaitingChoice = false;
+    if (choice === 'deepen') {
+      this.riftDepth += 1;
+      this.waveState = 'intermission';
+      this.waveTimer = CHAPTER_INTERMISSION;
+      this.emit({ type: 'rift-deepen', depth: this.riftDepth, wave: this.wave });
+      return true;
+    }
+    this.encounterCleared = true;
+    this.waveState = 'intermission';
+    this.waveTimer = 9999;
+    this.emit({
+      type: 'rift-extracted',
+      tier: this.rift.tier,
+      depth: this.riftDepth,
+      wave: Math.max(0, this.wave - 1),
+      pos: { ...this.player.pos },
+    });
+    return true;
+  }
+
+  /**
+   * D-19: drop a milestone cache at the player's feet (every 20th wave guarantees a legendary).
+   * D-25: every 25th wave is a greater cache adding a guaranteed set piece and Gloam Residue.
+   */
   private grantProvingMilestone(wave: number): void {
     const legendary = wave % (PROVING_MILESTONE_EVERY * 2) === 0;
+    const greater = wave % PROVING_RARE_TRIAL_EVERY === 0;
     const pos = { ...this.player.pos };
     this.spawnLootGold(pos, 60 + wave * 4);
     this.spawnLootMaterial(pos, 'emberDust', 4 + Math.floor(wave / 10));
@@ -2179,7 +2244,11 @@ export class GameSim {
     const ilvl = Math.max(3, Math.min(30, 3 + Math.floor(wave * 0.8) + this.lootIlvlBonus));
     const item = generateItem(this.rng, ilvl, { rarity: legendary ? 'legendary' : 'rare' });
     this.spawnLootItem(pos, item);
-    this.emit({ type: 'proving-milestone', wave, legendary });
+    if (greater) {
+      this.spawnLootMaterial(pos, 'gloamResidue', 2);
+      this.spawnLootItem(pos, generateItem(this.rng, ilvl, { rarity: 'set' }));
+    }
+    this.emit({ type: 'proving-milestone', wave, legendary, ...(greater ? { greater: true } : {}) });
   }
 
   // -------------------------------------------------------------------------
@@ -4223,17 +4292,16 @@ export class GameSim {
       this.spawnLootMaterial(enemy.pos, material, amount);
     }
 
+    const depth = this.depthMods;
     const itemChance = Math.min(
       0.95,
-      (isKnight ? 0.55 : 0.22) * this.riftMods.itemChanceMult * proving.itemChanceMult,
+      (isKnight ? 0.55 : 0.22) * this.riftMods.itemChanceMult * depth.itemChanceMult * proving.itemChanceMult,
     );
     if (this.rng.next() < itemChance) {
       const baseIlvl = this.rift ? this.rift.itemIlvl : 1 + Math.floor(this.wave * 0.9);
       const ilvl = Math.max(1, Math.min(30, baseIlvl + this.lootIlvlBonus));
-      const opts =
-        this.riftMods.rareChanceBonus > 0 && this.rng.next() < this.riftMods.rareChanceBonus
-          ? { rarity: 'rare' as const }
-          : {};
+      const rareChance = this.riftMods.rareChanceBonus + depth.rareChanceBonus;
+      const opts = rareChance > 0 && this.rng.next() < rareChance ? { rarity: 'rare' as const } : {};
       this.spawnLootItem(enemy.pos, generateItem(this.rng, ilvl, opts));
     }
   }

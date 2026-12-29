@@ -3,7 +3,7 @@ import { itemName, rarityLabel } from '../app/format';
 import { useT } from '../app/i18n';
 import { leaveRiftClearAction, useUi } from '../app/store';
 import { BOSSES } from '../content/chapter';
-import { RIFT_AFFIXES, riftTierRoman } from '../content/rift';
+import { RIFT_AFFIXES, RIFT_OATH_STONES, riftTierRoman } from '../content/rift';
 import { sfx } from '../game/audio/Sfx';
 import { Modal } from './Modal';
 
@@ -51,12 +51,18 @@ export function RiftClearDialog() {
               )}
             </span>
             <div className="chapter-clear__head-text">
-              <p className="eyebrow">{t('rift.clear.eyebrow')}</p>
+              <p className="eyebrow">{t(clear.extracted ? 'rift.extract.eyebrow' : 'rift.clear.eyebrow')}</p>
               <h2 id="rift-clear-title" className="modal__title">
-                {t('rift.clear.title')}
+                {t(clear.extracted ? 'rift.extract.title' : 'rift.clear.title')}
               </h2>
               <p className="chapter-clear__sub">
-                {t('rift.clear.sub', { tier: riftTierRoman(clear.tier), boss: t(bossDef.nameKey) })}
+                {clear.extracted
+                  ? t('rift.extract.sub', {
+                      tier: riftTierRoman(clear.tier),
+                      boss: t(bossDef.nameKey),
+                      depth: clear.depth,
+                    })
+                  : t('rift.clear.sub', { tier: riftTierRoman(clear.tier), boss: t(bossDef.nameKey) })}
               </p>
             </div>
           </header>
@@ -88,12 +94,25 @@ export function RiftClearDialog() {
               ) : null}
             </ul>
             <p className="chapter-clear__meta">
-              {clear.firstClear ? t('rift.clear.newBest') : t('rift.clear.replay')} ·{' '}
-              {t('rift.clear.record', { best: clear.bestTier, clears: clear.clears })}
+              {clear.extracted
+                ? t('rift.extract.banked')
+                : clear.firstClear
+                  ? t('rift.clear.newBest')
+                  : t('rift.clear.replay')}{' '}
+              · {t('rift.clear.record', { best: clear.bestTier, clears: clear.clears })}
+              {clear.depth > 0 ? <> · {t('rift.clear.depth', { n: clear.depth })}</> : null}
+              {clear.oathStone ? (
+                <> · {t('rift.clear.oath', { name: t(RIFT_OATH_STONES[clear.oathStone].nameKey) })}</>
+              ) : null}
             </p>
             {clear.reward.levelsGained > 0 ? (
               <p className="chapter-clear__levelup" role="status">
                 {t('chapter.clear.levelUp', { level: clear.level })}
+              </p>
+            ) : null}
+            {clear.paragonGained > 0 ? (
+              <p className="chapter-clear__levelup" role="status">
+                {t('rift.clear.paragon', { n: clear.paragonGained, paragon: clear.paragon })}
               </p>
             ) : null}
             {!clear.reward.item && clear.reward.convertedGold > 0 ? (

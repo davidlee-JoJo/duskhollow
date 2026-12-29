@@ -6495,12 +6495,12 @@ button.gloam-ascend__item.is-active {
 }
 
 .modal--rift .modal__inner {
-  padding: 16px 24px;
+  padding: 12px 22px;
 }
 
 .rift-dialog {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .rift-dialog__head {
@@ -6568,8 +6568,8 @@ button.gloam-ascend__item.is-active {
 
 .rift-detail {
   display: grid;
-  gap: 5px;
-  padding: 8px 12px;
+  gap: 4px;
+  padding: 6px 12px;
   border: 1px solid rgba(154, 134, 224, 0.32);
   border-radius: 10px;
   background: rgba(10, 9, 20, 0.55);
@@ -6645,13 +6645,29 @@ button.gloam-ascend__item.is-active {
   gap: 4px;
 }
 
+.rift-dialog__affix-summary {
+  cursor: pointer;
+  color: #e8ddff;
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  padding: 2px 0;
+  user-select: none;
+}
+
+.rift-dialog__affix-summary:hover,
+.rift-dialog__affix-summary:focus-visible {
+  color: #ffd27a;
+}
+
 .rift-affix-list {
   margin: 0;
-  padding-left: 18px;
+  padding-left: 16px;
   display: grid;
-  gap: 1px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px 16px;
   color: #cfc5ba;
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.35;
 }
 
@@ -6710,6 +6726,224 @@ button.gloam-ascend__item.is-active {
 
 .hud__wave--rift .wave-label {
   color: #d9ccff;
+}
+
+/* ---------------------------------------------------------------------------
+   D-25 (D) — Rift 2.0 (oath stones, depth choice), paragon, weekly contracts,
+   Proving Grounds 3.0
+   --------------------------------------------------------------------------- */
+
+.rift-detail__depth {
+  margin: 0;
+  color: #cdbfe6;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.rift-tier {
+  min-height: 28px;
+  font-size: 13.5px;
+}
+
+.rift-dialog__tiers {
+  gap: 5px;
+}
+
+.rift-dialog__oath-block {
+  display: grid;
+  gap: 5px;
+}
+
+.rift-dialog__oath-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rift-dialog__oath-hint {
+  color: #9d92b5;
+  font-size: 11px;
+}
+
+.rift-oath-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rift-oath {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 5px 7px;
+  border: 1px solid rgba(154, 134, 224, 0.32);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(22, 20, 44, 0.9), rgba(10, 9, 18, 0.95));
+  color: var(--bone);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, filter 0.14s ease;
+}
+
+.rift-oath:hover,
+.rift-oath:focus-visible {
+  border-color: var(--brass-light);
+  filter: brightness(1.1);
+}
+
+.rift-oath.is-selected {
+  border-color: #ffd27a;
+  background: linear-gradient(180deg, rgba(84, 62, 34, 0.82), rgba(24, 18, 14, 0.95));
+  box-shadow: 0 0 0 1px rgba(255, 210, 122, 0.36), 0 0 14px rgba(255, 180, 80, 0.18);
+}
+
+.rift-oath__name {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffe6b8;
+  letter-spacing: 0.03em;
+}
+
+.rift-oath__desc {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #bdb2a4;
+}
+
+/* Rift 2.0 stability / deepen choice dialog */
+
+.modal--rift-choice {
+  width: min(720px, calc(100vw - 28px));
+}
+
+.rift-choice {
+  display: grid;
+  gap: 12px;
+}
+
+.rift-choice__head {
+  display: grid;
+  gap: 3px;
+}
+
+.rift-choice__sub {
+  margin: 0;
+  color: var(--parchment);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.rift-choice__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rift-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 14px;
+  border: 1px solid rgba(154, 134, 224, 0.36);
+  border-radius: 10px;
+  background: rgba(10, 9, 20, 0.6);
+}
+
+.rift-option--bank {
+  border-color: rgba(143, 227, 176, 0.4);
+  background: linear-gradient(180deg, rgba(18, 38, 32, 0.55), rgba(9, 12, 16, 0.8));
+}
+
+.rift-option--deepen {
+  border-color: rgba(185, 164, 255, 0.45);
+  background: linear-gradient(180deg, rgba(48, 32, 92, 0.55), rgba(12, 10, 24, 0.85));
+}
+
+.rift-option__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: #f5e8cf;
+  letter-spacing: 0.04em;
+}
+
+.rift-option__desc {
+  margin: 0;
+  color: #cfc5ba;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.rift-option__preview {
+  margin: 0;
+  color: #ffd58a;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.rift-option__warn {
+  margin: 0;
+  color: #ff9c7a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rift-option__btn {
+  margin-top: auto;
+  width: 100%;
+}
+
+.rift-choice__note {
+  margin: 0;
+  color: #9d92b5;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+/* Proving 3.0 rare trial + paragon badges */
+
+.proving-chip--rare {
+  border-color: rgba(255, 196, 92, 0.7) !important;
+  background: linear-gradient(180deg, rgba(96, 62, 20, 0.75), rgba(28, 18, 10, 0.85)) !important;
+  color: #ffe2a6 !important;
+  box-shadow: 0 0 10px rgba(255, 170, 70, 0.25);
+}
+
+.level-badge__paragon {
+  color: #d8c4ff;
+}
+
+.level-badge--paragon {
+  border-color: rgba(184, 158, 255, 0.5);
+  color: #e4d7ff;
+  background: rgba(48, 36, 92, 0.5);
+}
+
+/* Weekly contracts (Mara's dialog) */
+
+.hub-weekly.is-ready {
+  border-color: rgba(255, 198, 107, 0.55);
+}
+
+.hub-weekly .btn {
+  align-self: flex-start;
+}
+
+@media (max-width: 720px) {
+  .rift-oath-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rift-choice__options {
+    grid-template-columns: 1fr;
+  }
+  .rift-affix-list {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 720px) {

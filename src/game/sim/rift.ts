@@ -1,24 +1,30 @@
 import type { BuildState } from '../../content/build';
-import { LEVEL_REWARDS, applyXpGain } from '../../content/progression';
+import { LEVEL_REWARDS, applyXpGainWithParagon } from '../../content/progression';
 import {
   RIFT_AFFIXES,
   RIFT_AFFIX_IDS,
   RIFT_ARENAS,
   RIFT_BOSS_ECHOES,
+  RIFT_DEPTH,
   RIFT_ELITE_POOL,
+  RIFT_OATH_STONES,
   RIFT_SUPPORT_POOL,
   RIFT_TIER_MAX,
   RIFT_TIER_MIN,
   RiftRunSchema,
+  clampRiftDepth,
   clampRiftTier,
+  riftExtractRewardMult,
   riftTierDef,
   type RiftAffixId,
+  type RiftOathStoneId,
   type RiftRun,
   type RiftWave,
 } from '../../content/rift';
+import type { Rarity } from '../../content/items';
 import type { BossId, EnemyKind } from './types';
 import { addItemAuto, type ProfileState } from './inventory';
-import { generateItem, type ItemInstance } from './items';
+import { generateItem, type GenerateItemOptions, type ItemInstance } from './items';
 import { Rng } from './math';
 import type { ChapterState } from './chapter';
 
@@ -61,6 +67,8 @@ export interface RollRiftOptions {
   /** ChapterState.riftClears at generation time. */
   attempt: number;
   tier: number;
+  /** D-25 (D): chosen oath stone (does not consume any RNG draws). */
+  oathStone?: RiftOathStoneId | null;
 }
 
 /** Generate a deterministic rift run: arena module, echo boss, affixes and elite waves. */
@@ -78,7 +86,7 @@ export function rollRiftRun(opts: RollRiftOptions): RiftRun {
   const waves: RiftWave[] = [];
   for (let w = 0; w < def.eliteWaves; w += 1) {
     const eliteCount = 1 + (tier >= 3 ? 1 : 0) + (tier >= 7 ? 1 : 0);
-    const supportCount = 3 + Math.min(2, Math.floor(tier / 4));
+    const supportCount = 3 + Math.min(2, Math.floor(tier / 4)) + (tier >= 13 ? 1 : 0);
     const elitePool = rng.shuffle([...RIFT_ELITE_POOL]);
     const firstElite = elitePool[0] as EnemyKind;
     const secondElite = (elitePool[1] ?? firstElite) as EnemyKind;
@@ -107,6 +115,7 @@ export function rollRiftRun(opts: RollRiftOptions): RiftRun {
     affixes,
     waves,
     itemIlvl: def.itemIlvl,
+    oathStone: opts.oathStone ?? null,
   };
   return RiftRunSchema.parse(run);
 }
@@ -185,6 +194,15 @@ export interface RiftReward {
   item: ItemInstance | null;
   convertedGold: number;
   levelsGained: number;
+  /** D-25 (D): paragon levels gained / current paragon state after the clear. */
+  paragonGained: number;
+  paragon: number;
+  paragonXp: number;
+  /** D-25 (D): depth stacks reached via the stability/deepen choice. */
+  depth: number;
+  /** D-25 (D): true when settled by banking / extracting instead of defeating the echo boss. */
+  extracted: boolean;
+  oathStone: RiftOathStoneId | null;
 }
 
 export interface RiftClearResult {
@@ -204,10 +222,19 @@ export function riftRewardSeed(run: RiftRun, clears: number): number {
   return h >>> 0;
 }
 
+export interface RiftClearOptions {
+  /** D-25 (D): depth stacks reached through the stability/deepen choice (0 = none). */
+  depth?: number;
+  /** D-25 (D): true when the hero banked / extracted instead of defeating the echo boss. */
+  extracted?: boolean;
+}
+
 /**
  * Apply a rift clear: gold, XP, materials (incl. Gloam Residue) and one guaranteed item
  * (rare on a new best tier, otherwise rolled rarity incl. legendary chance).
  * `rewardMult` folds in difficulty and cycle reward multipliers; `lootIlvlBonus` folds in cycle ilvl bonus.
+ * D-25: `opts.depth` scales risk/reward, `opts.extracted` settles a banked run (partial reward,
+ * never setting a new best tier), and the run's oath stone steers materials / item slot / rarity.
  */
 export function grantRiftClear(
   build: BuildState,
@@ -216,28 +243,52 @@ export function grantRiftClear(
   run: RiftRun,
   rewardMult = 1,
   lootIlvlBonus = 0,
+  opts: RiftClearOptions = {},
 ): RiftClearResult {
   const def = riftTierDef(run.tier);
-  const firstClear = run.tier > chapter.riftBestTier;
-  const mult = Math.max(0.1, rewardMult);
-  const gold = Math.round(def.gold * mult);
-  const xp = Math.round(def.xp * mult);
+  const depth = clampRiftDepth(opts.depth ?? 0);
+  const extracted = opts.extracted === true;
+  const stone = run.oathStone ? RIFT_OATH_STONES[run.oathStone] : null;
+  const firstClear = !extracted && run.tier > chapter.riftBestTier;
+  const depthRewardMult = extracted ? riftExtractRewardMult(depth) : 1 + RIFT_DEPTH.rewardPerStack * depth;
+  const mult = Math.max(0.1, rewardMult) * depthRewardMult;
+  const gold = Math.round(def.gold * mult * (stone?.goldMult ?? 1));
+  const xp = Math.round(def.xp * mult * (stone?.xpMult ?? 1));
+  const emberDust = Math.round(def.emberDust * (stone?.emberDustMult ?? 1));
+  const shard = Math.round(def.shard * (stone?.shardMult ?? 1));
+  const gloamResidue = Math.round(def.gloamResidue * (stone?.residueMult ?? 1));
 
-  const gained = applyXpGain(build.level, build.xp, xp);
+  const gained = applyXpGainWithParagon(build.level, build.xp, build.paragon ?? 0, build.paragonXp ?? 0, xp);
   const lv = gained.levelsGained;
   const nextBuild: BuildState = {
     ...build,
     level: gained.level,
     xp: gained.xp,
+    paragon: gained.paragon,
+    paragonXp: gained.paragonXp,
     skillPoints: build.skillPoints + lv * LEVEL_REWARDS.skillPoints,
     talentPoints: build.talentPoints + lv * LEVEL_REWARDS.talentPoints,
     attributePoints: build.attributePoints + lv * LEVEL_REWARDS.attributePoints,
   };
 
   const rng = new Rng(riftRewardSeed(run, chapter.riftClears));
-  const item = generateItem(rng, Math.min(30, run.itemIlvl + Math.max(0, Math.floor(lootIlvlBonus))), {
-    rarity: firstClear ? 'rare' : undefined,
-  });
+  const ilvl = Math.min(
+    30,
+    run.itemIlvl + Math.max(0, Math.floor(lootIlvlBonus)) + Math.floor(depth / RIFT_DEPTH.ilvlPerStacks),
+  );
+  const legendChance = stone?.legendaryChance ?? 0;
+  let rarity: Rarity | undefined;
+  if (legendChance > 0 && rng.next() < legendChance) {
+    rarity = 'legendary';
+  } else if (firstClear) {
+    rarity = 'rare';
+  } else if (extracted && depth > 0 && rng.next() < Math.min(0.5, 0.12 + 0.06 * depth)) {
+    rarity = 'rare';
+  }
+  const itemOpts: GenerateItemOptions = {};
+  if (rarity) itemOpts.rarity = rarity;
+  if (stone?.slot && rarity !== 'legendary') itemOpts.slot = stone.slot;
+  const item = generateItem(rng, ilvl, itemOpts);
   const inventory = addItemAuto(profile.inventory, item);
   const convertedGold = inventory ? 0 : def.convertedGold;
   const nextProfile: ProfileState = {
@@ -245,13 +296,13 @@ export function grantRiftClear(
     gold: profile.gold + gold + convertedGold,
     materials: {
       ...profile.materials,
-      emberDust: profile.materials.emberDust + def.emberDust,
-      shard: profile.materials.shard + def.shard,
-      gloamResidue: profile.materials.gloamResidue + def.gloamResidue,
+      emberDust: profile.materials.emberDust + emberDust,
+      shard: profile.materials.shard + shard,
+      gloamResidue: profile.materials.gloamResidue + gloamResidue,
     },
     inventory: inventory ?? profile.inventory,
   };
-  const bestTier = Math.max(chapter.riftBestTier, run.tier);
+  const bestTier = extracted ? chapter.riftBestTier : Math.max(chapter.riftBestTier, run.tier);
   const nextChapter: ChapterState = {
     ...chapter,
     riftBestTier: bestTier,
@@ -267,12 +318,18 @@ export function grantRiftClear(
     reward: {
       gold: gold + convertedGold,
       xp,
-      emberDust: def.emberDust,
-      shard: def.shard,
-      gloamResidue: def.gloamResidue,
+      emberDust,
+      shard,
+      gloamResidue,
       item: inventory ? item : null,
       convertedGold,
       levelsGained: lv,
+      paragonGained: gained.paragonGained,
+      paragon: gained.paragon,
+      paragonXp: gained.paragonXp,
+      depth,
+      extracted,
+      oathStone: run.oathStone ?? null,
     },
   };
 }

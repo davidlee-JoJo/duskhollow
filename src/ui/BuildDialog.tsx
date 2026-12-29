@@ -197,6 +197,9 @@ export function BuildDialog({ open, onClose }: { open: boolean; onClose: () => v
             </h2>
             <div className="build__points">
               <span className="point-chip">{t('hud.level', { n: build.level })}</span>
+              {(build.paragon ?? 0) > 0 ? (
+                <span className="point-chip">{t('hud.paragonBadge', { n: build.paragon })}</span>
+              ) : null}
               <span className="point-chip">{t('build.pointsSkill', { n: build.skillPoints })}</span>
               <span className="point-chip">{t('build.pointsTalent', { n: build.talentPoints })}</span>
               <span className="point-chip">{t('build.pointsAttr', { n: build.attributePoints })}</span>

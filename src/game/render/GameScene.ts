@@ -11,12 +11,14 @@ import { canAddItem } from '../sim/inventory';
 import { itemName, rarityLabel } from '../../app/format';
 import { BOSS_ART_IDS, BOSS_ART_MAX_PHASE, bossArtUrl, itemArtUrl, ITEM_ART_IDS, mapArtUrl } from '../../app/assets';
 import {
+  ackRiftChoiceDecisionAction,
   addGoldAction,
   addMaterialAction,
   codexDiscoverAction,
   completeChapterAction,
   completeRiftAction,
   gainXpAction,
+  presentRiftChoiceAction,
   getGearStats,
   getUiState,
   pickupItemAction,
@@ -53,7 +55,7 @@ import {
   isChapterZoneId,
 } from '../../content/chapter';
 import { RIFT_ARENA_PLATES } from '../../content/rift';
-import { PROVING_ARENA_PLATE, PROVING_TRIALS } from '../../content/proving';
+import { PROVING_ARENA_PLATE, PROVING_TRIALS, isRareProvingTrial } from '../../content/proving';
 import type { ZoneId } from '../sim/hub';
 import type {
   BossId,
@@ -269,6 +271,8 @@ export class GameScene extends Phaser.Scene {
   private sim!: GameSim;
   /** D-5 / D-7: zone the live simulation was built for ('proving' | chapter zones). */
   private simZone: ZoneId = 'proving';
+  /** D-25 (D): last Rift 2.0 stability/deepen decision forwarded to the sim. */
+  private lastRiftChoiceDecisionId = 0;
   private readonly keys = new KeyboardInput();
   private readonly fxRng = new Rng(0x5eed1234);
 
@@ -1002,11 +1006,28 @@ export class GameScene extends Phaser.Scene {
       ui = getUiState();
     }
     this.syncBuild(ui);
+    // D-25 (D): forward the Rift 2.0 stability/deepen decision from the dialog to the live simulation.
+    if (ui.riftChoiceDecision && ui.riftChoiceDecision.id !== this.lastRiftChoiceDecisionId) {
+      const decision = ui.riftChoiceDecision;
+      this.lastRiftChoiceDecisionId = decision.id;
+      this.sim.resolveRiftChoice(decision.choice);
+      ackRiftChoiceDecisionAction(decision.id);
+      ui = getUiState();
+    }
     // In Cinderhold (zoneId === 'hub') the DOM hub covers the canvas: freeze simulation/FX without rebuilding the sim,
     // so leaving the hub resumes the proving-ground run where it stopped. Elowen's blessing republishes the HUD.
     const inHub = ui.zoneId === 'hub';
-    const active = ui.phase === 'playing' && !ui.pauseOpen && !ui.dead && !ui.buildOpen && !ui.inventoryOpen && !inHub;
-    const frozen = ui.phase !== 'playing' || ui.pauseOpen || ui.buildOpen || ui.inventoryOpen || inHub;
+    const riftChoiceOpen = ui.riftChoice !== null || ui.riftChoiceDecision !== null;
+    const active =
+      ui.phase === 'playing' &&
+      !ui.pauseOpen &&
+      !ui.dead &&
+      !ui.buildOpen &&
+      !ui.inventoryOpen &&
+      !inHub &&
+      !riftChoiceOpen;
+    const frozen =
+      ui.phase !== 'playing' || ui.pauseOpen || ui.buildOpen || ui.inventoryOpen || inHub || riftChoiceOpen;
 
     this.keys.setEnabled(active);
     if (!active) virtualInput.reset();
@@ -1206,6 +1227,7 @@ export class GameScene extends Phaser.Scene {
       provingMilestone: sim.getNextProvingMilestone(),
       emberStreak: sim.emberStreak,
       emberStreakTimer: sim.emberStreakTimer,
+      riftDepth: sim.zoneId === 'rift' ? sim.riftDepth : 0,
     };
     setHud(hud);
   }
@@ -1283,7 +1305,10 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'xp-gain': {
+          const paragonBefore = getUiState().build.paragon ?? 0;
           const levels = gainXpAction(ev.amount);
+          const buildAfter = getUiState().build;
+          const paragonUp = (buildAfter.paragon ?? 0) - paragonBefore;
           if (settings.damageNumbers) {
             const iso = isoProject(ev.pos.x, ev.pos.y);
             const lift = ev.pos.y > 13 ? 58 : 96;
@@ -1305,6 +1330,13 @@ export class GameScene extends Phaser.Scene {
             });
             this.spawnHealMotes(pos, 12, C.amberBright);
             // D-19: level-up arcane ring + gold flare from the VFX atlas.
+            this.spawnVfxFrame('arcaneRing', pos, { display: 168, duration: 0.72, yOffset: 4, alpha: 0.9 });
+            this.spawnVfxFrame('goldFlare', pos, { display: 136, duration: 0.55, yOffset: -28, alpha: 0.95, depth: 2006 });
+          } else if (paragonUp > 0) {
+            // D-25 (D): Lv 30 overflow XP raises paragon levels.
+            pushBanner('banner.paragonUp', { paragon: buildAfter.paragon });
+            sfx.play('levelUp');
+            const pos = { ...this.sim.player.pos };
             this.spawnVfxFrame('arcaneRing', pos, { display: 168, duration: 0.72, yOffset: 4, alpha: 0.9 });
             this.spawnVfxFrame('goldFlare', pos, { display: 136, duration: 0.55, yOffset: -28, alpha: 0.95, depth: 2006 });
           }
@@ -1850,17 +1882,25 @@ export class GameScene extends Phaser.Scene {
           forceHud = true;
           break;
         }
-        // D-19: proving-ground trial mutator gained after every 5th cleared wave.
+        // D-19 / D-25: proving-ground trial mutator gained after every 5th cleared wave (rare trials possible).
         case 'proving-trial': {
           const tt = makeT(getUiState().settings.locale);
-          pushBanner('banner.provingTrial', { trial: tt(PROVING_TRIALS[ev.trial].nameKey) });
+          const rare = ev.rare === true || isRareProvingTrial(ev.trial);
+          pushBanner(rare ? 'banner.provingRareTrial' : 'banner.provingTrial', {
+            trial: tt(PROVING_TRIALS[ev.trial].nameKey),
+          });
+          if (rare) sfx.play('eliteSurge');
           forceHud = true;
           break;
         }
-        // D-19: proving-ground milestone cache after every 10th cleared wave (legendary every 20th).
+        // D-19 / D-25: proving-ground milestone cache after every 10th cleared wave (legendary every 20th, greater every 25th).
         case 'proving-milestone': {
           pushBanner(
-            ev.legendary ? 'banner.provingMilestoneLegendary' : 'banner.provingMilestone',
+            ev.greater
+              ? 'banner.provingMilestoneGreater'
+              : ev.legendary
+                ? 'banner.provingMilestoneLegendary'
+                : 'banner.provingMilestone',
             { wave: ev.wave },
           );
           sfx.play('questComplete');
@@ -2338,6 +2378,50 @@ export class GameScene extends Phaser.Scene {
           this.spawnVfxFrame('holyBurst', ev.pos, { display: 300, duration: 0.85, yOffset: -12, alpha: 0.85 });
           this.spawnVfxFrame('goldShockwave', ev.pos, { display: 420, duration: 0.95, yOffset: 4 });
           this.shake(420, 0.02);
+          forceHud = true;
+          break;
+        }
+        // ---- D-25 (D): Rift 2.0 stability / deepen choice & oath extraction ----
+        case 'rift-choice': {
+          presentRiftChoiceAction({ wave: ev.wave, total: ev.total, depth: ev.depth });
+          sfx.play('uiOpen');
+          forceHud = true;
+          break;
+        }
+        case 'rift-deepen': {
+          pushToast('toast.riftDeepen', { depth: ev.depth }, 'warn');
+          sfx.play('portal');
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...this.sim.player.pos },
+            radius: 1.9,
+            age: 0,
+            duration: 0.6,
+            color: 0xb59cff,
+            width: 4,
+            fill: true,
+          });
+          this.shake(180, 0.008);
+          forceHud = true;
+          break;
+        }
+        case 'rift-extracted': {
+          completeRiftAction({ extracted: true, depth: ev.depth });
+          pushBanner('banner.riftExtract', { depth: ev.depth });
+          sfx.play('portal');
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: 3.2,
+            age: 0,
+            duration: 0.8,
+            color: 0xffd27a,
+            width: 6,
+            fill: true,
+          });
+          this.spawnVfxFrame('goldFlare', ev.pos, { display: 230, duration: 0.8, yOffset: -24 });
+          this.spawnVfxFrame('arcaneRing', ev.pos, { display: 280, duration: 0.8, yOffset: 4 });
+          this.shake(300, 0.014);
           forceHud = true;
           break;
         }

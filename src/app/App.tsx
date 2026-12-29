@@ -14,6 +14,7 @@ import { HubView } from '../ui/HubView';
 import { Hud } from '../ui/Hud';
 import { InventoryDialog } from '../ui/InventoryDialog';
 import { PauseDialog } from '../ui/PauseDialog';
+import { RiftChoiceDialog } from '../ui/RiftChoiceDialog';
 import { RiftClearDialog } from '../ui/RiftClearDialog';
 import { StartDialog } from '../ui/StartDialog';
 import { TitleScreen } from '../ui/TitleScreen';
@@ -85,6 +86,7 @@ export function App() {
   const chapterClearOpen = useUi((s) => s.chapterClear !== null);
   const endingOpen = useUi((s) => s.endingOpen);
   const riftClearOpen = useUi((s) => s.riftClear !== null);
+  const riftChoiceOpen = useUi((s) => s.riftChoice !== null || s.riftChoiceDecision !== null);
   const zoneId = useUi((s) => s.zoneId);
   // Character select / create overlay: opened from the title screen or the pause menu.
   const [charSelectOpen, setCharSelectOpen] = useState(false);
@@ -322,7 +324,8 @@ export function App() {
     !dead &&
     !chapterClearOpen &&
     !endingOpen &&
-    !riftClearOpen;
+    !riftClearOpen &&
+    !riftChoiceOpen;
 
   return (
     <div className="app-shell" data-locale={locale}>
@@ -377,6 +380,7 @@ export function App() {
       <ChapterClearDialog />
       <EndingDialog />
       <RiftClearDialog />
+      <RiftChoiceDialog />
     </div>
   );
 }

@@ -86,6 +86,11 @@ export function ChapterClearDialog() {
                 {t('chapter.clear.levelUp', { level: clear.level })}
               </p>
             ) : null}
+            {clear.paragonGained > 0 ? (
+              <p className="chapter-clear__levelup" role="status">
+                {t('chapter.clear.paragon', { n: clear.paragonGained, paragon: clear.paragon })}
+              </p>
+            ) : null}
             {!clear.reward.item && clear.reward.convertedGold > 0 ? (
               <p className="chapter-clear__note">
                 {t('chapter.clear.itemConverted', { n: clear.reward.convertedGold })}

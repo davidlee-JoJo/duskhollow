@@ -30,6 +30,7 @@ import {
   acceptBountyAction,
   buyShopOfferAction,
   claimBountyAction,
+  claimWeeklyAction,
   depositStashAction,
   getUiState,
   gloamAscendAction,
@@ -50,6 +51,7 @@ import { canReoath, isChapterCleared, isChapterUnlocked } from '../game/sim/chap
 import { isRiftUnlocked, maxUnlockedRiftTier } from '../game/sim/rift';
 import { CYCLE_MAX, cycleDef } from '../content/difficulty';
 import { isQuestActive, questProgress } from '../game/sim/quests';
+import { isWeeklyComplete, rollWeeklyContracts } from '../content/weekly';
 import { canAddItem, type PlacedItem } from '../game/sim/inventory';
 import { sellPrice, type ItemInstance } from '../game/sim/items';
 import {
@@ -87,12 +89,13 @@ const MATERIAL_KEYS: Record<MaterialId, LocaleKey> = {
   legendaryEssence: 'material.legendaryEssence',
 };
 
-function rewardParts(t: TranslateFn, reward: BountyReward): string {
+function rewardParts(t: TranslateFn, reward: BountyReward & { gloamResidue?: number }): string {
   const parts: string[] = [];
   if (reward.gold) parts.push(t('hub.reward.gold', { n: reward.gold }));
   if (reward.xp) parts.push(t('hub.reward.xp', { n: reward.xp }));
   if (reward.emberDust) parts.push(t('hub.reward.emberDust', { n: reward.emberDust }));
   if (reward.shard) parts.push(t('hub.reward.shard', { n: reward.shard }));
+  if (reward.gloamResidue) parts.push(t('hub.reward.gloamResidue', { n: reward.gloamResidue }));
   return parts.join(' · ');
 }
 
@@ -435,6 +438,8 @@ function MaraService({ t, setAnnounce }: ServiceProps) {
         </div>
       </section>
 
+      <WeeklyContracts t={t} setAnnounce={setAnnounce} />
+
       <section className="hub-section" aria-label={t('hub.mara.questLog')}>
         <h3 className="section-title">
           <img className="hub-section__icon" src={tabIconUrl('quests')} alt="" aria-hidden="true" draggable={false} />
@@ -470,6 +475,70 @@ function MaraService({ t, setAnnounce }: ServiceProps) {
         </ul>
       </section>
     </>
+  );
+}
+
+/** D-25 (D): three weekly contracts rolled per ISO week; claim completed ones for rewards. */
+function WeeklyContracts({ t, setAnnounce }: ServiceProps) {
+  const weekly = useUi((s) => s.weekly);
+  const contracts = useMemo(() => rollWeeklyContracts(weekly.week), [weekly.week]);
+
+  const handleClaim = (id: string) => {
+    const res = claimWeeklyAction(id);
+    if (!res.ok) return;
+    const def = contracts.find((c) => c.id === id);
+    const name = def ? t(def.nameKey) : id;
+    const parts = def ? rewardParts(t, def.reward) : '';
+    sfx.play('questComplete');
+    if (res.levelsGained && res.levelsGained > 0) {
+      setAnnounce(t('hub.weekly.msgClaimedLevel', { name, parts, level: getUiState().build.level }));
+      sfx.play('levelUp');
+    } else if (res.paragonGained && res.paragonGained > 0) {
+      setAnnounce(t('hub.weekly.msgClaimedParagon', { name, parts, paragon: getUiState().build.paragon }));
+      sfx.play('levelUp');
+    } else {
+      setAnnounce(t('hub.weekly.msgClaimed', { name, parts }));
+    }
+  };
+
+  return (
+    <section className="hub-section" aria-label={t('hub.weekly.heading')}>
+      <h3 className="section-title">{t('hub.weekly.heading')}</h3>
+      <p className="hub-hint">{t('hub.weekly.sub', { week: weekly.week })}</p>
+      <ul className="hub-quest-list hub-weekly-list">
+        {contracts.map((contract) => {
+          const progress = Math.min(contract.target, weekly.progress[contract.id] ?? 0);
+          const complete = isWeeklyComplete(weekly, contract);
+          const claimed = weekly.claimed.includes(contract.id);
+          const pct = Math.round((progress / Math.max(1, contract.target)) * 100);
+          return (
+            <li
+              key={contract.id}
+              className={`hub-quest hub-weekly${claimed ? ' is-done' : complete ? ' is-ready' : ''}`}
+            >
+              <div className="hub-quest__row">
+                <span className="hub-quest__name">{t(contract.nameKey)}</span>
+                <span className="hub-quest__state">
+                  {claimed
+                    ? `✓ ${t('hub.weekly.claimed')}`
+                    : t('hub.mara.questProgress', { n: progress, target: contract.target })}
+                </span>
+              </div>
+              <div className="hub-bar hub-bar--thin" aria-hidden="true">
+                <span style={{ width: `${claimed ? 100 : pct}%` }} />
+              </div>
+              <p className="hub-quest__desc">{t(contract.descKey)}</p>
+              <p className="hub-reward">{t('hub.bounty.reward', { parts: rewardParts(t, contract.reward) })}</p>
+              {!claimed && complete ? (
+                <button type="button" className="btn btn--small btn--primary" onClick={() => handleClaim(contract.id)}>
+                  {t('hub.weekly.claim')}
+                </button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

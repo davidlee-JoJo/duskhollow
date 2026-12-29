@@ -8,7 +8,7 @@ import {
   type ChapterId,
   type ChapterZoneId,
 } from '../../content/chapter';
-import { LEVEL_REWARDS, applyXpGain } from '../../content/progression';
+import { LEVEL_REWARDS, applyXpGainWithParagon } from '../../content/progression';
 import { ENDING_IDS, isEndingId, type EndingId } from '../../content/endings';
 import { CYCLE_MAX, clampCycle } from '../../content/difficulty';
 import { RIFT_TIER_MAX } from '../../content/rift';
@@ -221,6 +221,8 @@ export interface ChapterReward {
   /** Extra gold granted when the bag could not accept the reward item. */
   convertedGold: number;
   levelsGained: number;
+  /** D-25 (D): paragon levels gained when already at Lv 30. */
+  paragonGained: number;
 }
 
 export interface ChapterClearResult {
@@ -257,12 +259,14 @@ export function grantChapterClear(
   const gold = Math.round(rewardDef.gold * rewardMultSafe);
   const xp = Math.round(rewardDef.xp * rewardMultSafe);
 
-  const gained = applyXpGain(build.level, build.xp, xp);
+  const gained = applyXpGainWithParagon(build.level, build.xp, build.paragon ?? 0, build.paragonXp ?? 0, xp);
   const lv = gained.levelsGained;
   const nextBuild: BuildState = {
     ...build,
     level: gained.level,
     xp: gained.xp,
+    paragon: gained.paragon,
+    paragonXp: gained.paragonXp,
     skillPoints: build.skillPoints + lv * LEVEL_REWARDS.skillPoints,
     talentPoints: build.talentPoints + lv * LEVEL_REWARDS.talentPoints,
     attributePoints: build.attributePoints + lv * LEVEL_REWARDS.attributePoints,
@@ -306,6 +310,7 @@ export function grantChapterClear(
       item: inventory ? item : null,
       convertedGold,
       levelsGained: lv,
+      paragonGained: gained.paragonGained,
     },
   };
 }

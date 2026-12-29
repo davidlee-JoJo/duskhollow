@@ -115,12 +115,13 @@ function mkRun(overrides: Partial<RiftRun> = {}): RiftRun {
 
 describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
   it('defines ten tiers, seven affixes with real effects and validates generated runs', () => {
-    expect(RIFT_TIERS).toHaveLength(10);
+    expect(RIFT_TIERS).toHaveLength(15);
     expect(clampRiftTier(-4)).toBe(1);
-    expect(clampRiftTier(99)).toBe(10);
+    expect(clampRiftTier(99)).toBe(15);
     expect(clampRiftTier('nope')).toBe(1);
     expect(riftTierRoman(1)).toBe('I');
     expect(riftTierRoman(10)).toBe('X');
+    expect(riftTierRoman(15)).toBe('XV');
 
     const t1 = riftTierDef(1);
     expect(t1).toMatchObject({ tier: 1, enemyHpMult: 1, enemyDmgMult: 1, rewardMult: 1, affixCount: 3, eliteWaves: 2, itemIlvl: 24 });
@@ -132,14 +133,17 @@ describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
     expect(t10.affixCount).toBe(5);
     expect(t10.eliteWaves).toBe(3);
     expect(t10.itemIlvl).toBe(30);
+    const t11 = riftTierDef(11);
+    expect(t11.affixCount).toBe(6);
+    expect(t11.eliteWaves).toBe(4);
     for (const n of RIFT_TIERS) {
       const def = riftTierDef(n);
       expect(def.itemIlvl).toBeGreaterThanOrEqual(24);
       expect(def.itemIlvl).toBeLessThanOrEqual(30);
       expect(def.affixCount).toBeGreaterThanOrEqual(3);
-      expect(def.affixCount).toBeLessThanOrEqual(5);
+      expect(def.affixCount).toBeLessThanOrEqual(6);
       expect(def.eliteWaves + 1).toBeGreaterThanOrEqual(3);
-      expect(def.eliteWaves + 1).toBeLessThanOrEqual(4);
+      expect(def.eliteWaves + 1).toBeLessThanOrEqual(5);
       if (n > 1) {
         const prev = riftTierDef(n - 1);
         expect(def.enemyHpMult).toBeGreaterThanOrEqual(prev.enemyHpMult);
@@ -147,7 +151,7 @@ describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
       }
     }
 
-    expect(RIFT_AFFIX_IDS).toHaveLength(7);
+    expect(RIFT_AFFIX_IDS).toHaveLength(12);
     for (const id of RIFT_AFFIX_IDS) {
       const affix = RIFT_AFFIXES[id];
       expect(affix.nameKey).toBeTruthy();
@@ -239,8 +243,8 @@ describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
     const d = rollRiftRun({ characterSeed: 100, attempt: 0, tier: 2 });
     expect(d.seed).not.toBe(a.seed);
     expect(d.tier).toBe(2);
-    // Tiers are clamped to I–X.
-    expect(rollRiftRun({ characterSeed: 1, attempt: 0, tier: 99 }).tier).toBe(10);
+    // Tiers are clamped to I–XV.
+    expect(rollRiftRun({ characterSeed: 1, attempt: 0, tier: 99 }).tier).toBe(15);
     expect(rollRiftRun({ characterSeed: 1, attempt: 0, tier: -3 }).tier).toBe(1);
   });
 
@@ -318,8 +322,8 @@ describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
     expect(isRiftTierCleared(afterTier3, 3)).toBe(true);
     expect(isRiftTierCleared(afterTier3, 4)).toBe(false);
 
-    // Cap at X even with corrupted over-max best tier; re-oath cycles keep rifts unlocked.
-    expect(maxUnlockedRiftTier(chapterWith({ riftBestTier: 99 }))).toBe(10);
+    // Cap at XV even with corrupted over-max best tier; re-oath cycles keep rifts unlocked.
+    expect(maxUnlockedRiftTier(chapterWith({ riftBestTier: 99 }))).toBe(15);
     expect(isRiftUnlocked(chapterWith({ ch4Cleared: false, cycle: 2 }))).toBe(true);
   });
 
@@ -338,7 +342,7 @@ describe('D-10 — Gloam Rift content, run generation & unlock rules', () => {
       riftClears: 4.9,
     });
     expect(clamped.cycle).toBe(CYCLE_MAX);
-    expect(clamped.riftBestTier).toBe(10);
+    expect(clamped.riftBestTier).toBe(15);
     expect(clamped.riftClears).toBe(4);
     expect(clamped.endings).toEqual(['rekindle']);
 

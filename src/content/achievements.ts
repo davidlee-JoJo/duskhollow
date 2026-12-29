@@ -13,6 +13,9 @@ export const ACHIEVEMENT_IDS = [
   'setCollector',
   'legendKeeper',
   'riftVeteran',
+  // D-25 (D): Proving Grounds 3.0 exclusive titles
+  'trialWalker',
+  'trialLegend',
 ] as const;
 export type AchievementId = (typeof ACHIEVEMENT_IDS)[number];
 
@@ -73,6 +76,18 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     descKey: 'achievement.riftVeteran.desc',
     titleKey: 'achievement.riftVeteran.title',
   },
+  trialWalker: {
+    id: 'trialWalker',
+    nameKey: 'achievement.trialWalker.name',
+    descKey: 'achievement.trialWalker.desc',
+    titleKey: 'achievement.trialWalker.title',
+  },
+  trialLegend: {
+    id: 'trialLegend',
+    nameKey: 'achievement.trialLegend.name',
+    descKey: 'achievement.trialLegend.desc',
+    titleKey: 'achievement.trialLegend.title',
+  },
 };
 
 export const ACHIEVEMENT_LIST: readonly AchievementDef[] = ACHIEVEMENT_IDS.map((id) => ACHIEVEMENTS[id]);
@@ -87,5 +102,13 @@ export function eliteKillAchievementsFor(count: number): AchievementId[] {
   const out: AchievementId[] = [];
   if (count >= 1) out.push('eliteHunter');
   if (count >= 10) out.push('eliteSlayer');
+  return out;
+}
+
+/** D-25 (D): Proving Grounds 3.0 exclusive titles at wave 30 / 50. */
+export function provingWaveAchievementsFor(wave: number): AchievementId[] {
+  const out: AchievementId[] = [];
+  if (wave >= 30) out.push('trialWalker');
+  if (wave >= 50) out.push('trialLegend');
   return out;
 }

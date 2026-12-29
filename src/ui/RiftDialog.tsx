@@ -4,9 +4,12 @@ import { startRiftAction, useUi } from '../app/store';
 import {
   RIFT_AFFIXES,
   RIFT_AFFIX_IDS,
+  RIFT_OATH_STONES,
+  RIFT_OATH_STONE_IDS,
   RIFT_TIERS,
   riftTierDef,
   riftTierRoman,
+  type RiftOathStoneId,
 } from '../content/rift';
 import { sfx } from '../game/audio/Sfx';
 import { isRiftTierCleared, isRiftUnlocked, maxUnlockedRiftTier } from '../game/sim/rift';
@@ -29,10 +32,13 @@ export function RiftDialog({ open, onClose }: RiftDialogProps) {
   const unlocked = isRiftUnlocked(chapter);
   const maxTier = maxUnlockedRiftTier(chapter);
   const [selected, setSelected] = useState(1);
+  /** D-25 (D): chosen oath stone (null = no oath); steers materials / item slot / rarity. */
+  const [oathStone, setOathStone] = useState<RiftOathStoneId | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setSelected(maxTier > 0 ? Math.min(maxTier, Math.max(1, chapter.riftBestTier || 1)) : 1);
+    setOathStone(null);
   }, [open, maxTier, chapter.riftBestTier]);
 
   const tier = Math.max(1, Math.min(maxTier > 0 ? maxTier : 1, selected));
@@ -49,7 +55,7 @@ export function RiftDialog({ open, onClose }: RiftDialogProps) {
     if (!selectable) return;
     sfx.unlock();
     sfx.play('portal');
-    const ok = startRiftAction(tier);
+    const ok = startRiftAction(tier, oathStone);
     if (ok) onClose();
   };
 
@@ -137,10 +143,44 @@ export function RiftDialog({ open, onClose }: RiftDialogProps) {
                 })}
               </p>
               {!cleared ? <p className="rift-detail__hint">{t('rift.firstClearHint')}</p> : null}
+              <p className="rift-detail__depth">{t('rift.depthInfo')}</p>
+              <p className="rift-dialog__note">
+                {t('rift.runsNote', { clears: chapter.riftClears, best: chapter.riftBestTier })}
+              </p>
             </section>
 
-            <section className="rift-dialog__affix-block" aria-label={t('rift.affixPoolLabel')}>
-              <h3 className="section-title">{t('rift.affixPoolLabel')}</h3>
+            <section className="rift-dialog__oath-block" aria-label={t('rift.oathLabel')}>
+              <div className="rift-dialog__oath-head">
+                <h3 className="section-title">{t('rift.oathLabel')}</h3>
+                <span className="rift-dialog__oath-hint">{t('rift.oathHint')}</span>
+              </div>
+              <div className="rift-oath-grid" role="group" aria-label={t('rift.oathLabel')}>
+                {RIFT_OATH_STONE_IDS.map((id) => {
+                  const stone = RIFT_OATH_STONES[id];
+                  const active = oathStone === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`rift-oath${active ? ' is-selected' : ''}`}
+                      aria-pressed={active}
+                      onClick={() => {
+                        sfx.play('uiClick');
+                        setOathStone(active ? null : id);
+                      }}
+                    >
+                      <span className="rift-oath__name">{t(stone.nameKey)}</span>
+                      <span className="rift-oath__desc">{t(stone.descKey)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <details className="rift-dialog__affix-block">
+              <summary className="rift-dialog__affix-summary">
+                {t('rift.affixPoolLabel')} · {RIFT_AFFIX_IDS.length}
+              </summary>
               <ul className="rift-affix-list">
                 {RIFT_AFFIX_IDS.map((id) => (
                   <li key={id}>
@@ -148,10 +188,7 @@ export function RiftDialog({ open, onClose }: RiftDialogProps) {
                   </li>
                 ))}
               </ul>
-              <p className="rift-dialog__note">
-                {t('rift.runsNote', { clears: chapter.riftClears, best: chapter.riftBestTier })}
-              </p>
-            </section>
+            </details>
 
             <footer className="rift-dialog__actions">
               <button type="button" className="btn" onClick={handleClose}>

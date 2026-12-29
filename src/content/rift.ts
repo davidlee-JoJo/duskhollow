@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { LocaleKey } from './locales';
 import type { WaveEntry } from './chapter';
+import type { ItemSlotKind } from './items';
 import type { BossId, EnemyKind } from '../game/sim/types';
 
 // ---------------------------------------------------------------------------
@@ -16,7 +17,8 @@ import type { BossId, EnemyKind } from '../game/sim/types';
 // ---------------------------------------------------------------------------
 
 export const RIFT_TIER_MIN = 1;
-export const RIFT_TIER_MAX = 10;
+/** D-25 (D): Rift 2.0 extends the ladder from X to XV. */
+export const RIFT_TIER_MAX = 15;
 
 export interface RiftTierDef {
   tier: number;
@@ -46,7 +48,7 @@ export function clampRiftTier(raw: unknown): number {
   return Math.max(RIFT_TIER_MIN, Math.min(RIFT_TIER_MAX, n));
 }
 
-/** Tier scaling table (pure; clamps out-of-range tiers into I–X). */
+/** Tier scaling table (pure; clamps out-of-range tiers into I–XV). */
 export function riftTierDef(raw: number): RiftTierDef {
   const tier = clampRiftTier(raw);
   const step = tier - 1;
@@ -56,8 +58,8 @@ export function riftTierDef(raw: number): RiftTierDef {
     enemyHpMult: Math.round((1 + 0.2 * step) * 100) / 100,
     enemyDmgMult: Math.round((1 + 0.11 * step) * 100) / 100,
     rewardMult,
-    affixCount: 3 + (tier >= 4 ? 1 : 0) + (tier >= 7 ? 1 : 0),
-    eliteWaves: tier >= 5 ? 3 : 2,
+    affixCount: 3 + (tier >= 4 ? 1 : 0) + (tier >= 7 ? 1 : 0) + (tier >= 11 ? 1 : 0),
+    eliteWaves: tier >= 11 ? 4 : tier >= 5 ? 3 : 2,
     itemIlvl: Math.min(30, 23 + Math.ceil(tier * 0.7)),
     gold: Math.round(320 * rewardMult),
     xp: Math.round(520 * rewardMult),
@@ -73,9 +75,25 @@ export const RIFT_TIERS: readonly number[] = Array.from(
   (_, i) => RIFT_TIER_MIN + i,
 );
 
-const RIFT_ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'] as const;
+const RIFT_ROMAN = [
+  'I',
+  'II',
+  'III',
+  'IV',
+  'V',
+  'VI',
+  'VII',
+  'VIII',
+  'IX',
+  'X',
+  'XI',
+  'XII',
+  'XIII',
+  'XIV',
+  'XV',
+] as const;
 
-/** Roman numeral label for a rift tier (I–X). */
+/** Roman numeral label for a rift tier (I–XV). */
 export function riftTierRoman(raw: number): string {
   return RIFT_ROMAN[clampRiftTier(raw) - 1] ?? 'I';
 }
@@ -92,6 +110,12 @@ export const RIFT_AFFIX_IDS = [
   'eclipseOverload',
   'gildedGloam',
   'gloamVeil',
+  // D-25 (D): Rift 2.0 adds five high-risk / high-reward affixes (pool 7 → 12).
+  'stormSurge',
+  'brittleStone',
+  'gloamFrenzy',
+  'hollowEcho',
+  'ashenWeight',
 ] as const;
 export type RiftAffixId = (typeof RIFT_AFFIX_IDS)[number];
 
@@ -166,9 +190,167 @@ export const RIFT_AFFIXES: Record<RiftAffixId, RiftAffixDef> = {
     playerTakenMult: 0.85,
     enemyHpMult: 1.25,
   },
+  stormSurge: {
+    id: 'stormSurge',
+    nameKey: 'rift.affix.stormSurge.name',
+    descKey: 'rift.affix.stormSurge.desc',
+    enemySpeedMult: 1.18,
+    enemyDmgMult: 1.08,
+    rewardMult: 1.25,
+    itemChanceMult: 1.15,
+  },
+  brittleStone: {
+    id: 'brittleStone',
+    nameKey: 'rift.affix.brittleStone.name',
+    descKey: 'rift.affix.brittleStone.desc',
+    enemyHpMult: 1.3,
+    playerDmgMult: 1.25,
+  },
+  gloamFrenzy: {
+    id: 'gloamFrenzy',
+    nameKey: 'rift.affix.gloamFrenzy.name',
+    descKey: 'rift.affix.gloamFrenzy.desc',
+    enemySpeedMult: 1.12,
+    killHealPct: 0.03,
+    rareChanceBonus: 0.06,
+  },
+  hollowEcho: {
+    id: 'hollowEcho',
+    nameKey: 'rift.affix.hollowEcho.name',
+    descKey: 'rift.affix.hollowEcho.desc',
+    enemyHpMult: 1.2,
+    lootIlvlBonus: 1,
+    itemChanceMult: 1.2,
+    rareChanceBonus: 0.1,
+  },
+  ashenWeight: {
+    id: 'ashenWeight',
+    nameKey: 'rift.affix.ashenWeight.name',
+    descKey: 'rift.affix.ashenWeight.desc',
+    potionHealMult: 0.6,
+    resourceRegenMult: 0.75,
+    rewardMult: 1.35,
+  },
 };
 
 export const RiftAffixIdSchema = z.enum(RIFT_AFFIX_IDS);
+
+// ---------------------------------------------------------------------------
+// D-25 (D) — Rift 2.0: stability / deepen choice (risk-reward depth stacks)
+// ---------------------------------------------------------------------------
+
+export const RIFT_DEPTH = {
+  /** Enemy health / damage added per depth stack. */
+  hpPerStack: 0.12,
+  dmgPerStack: 0.1,
+  /** Boss-clear reward bonus per stack (1 + 0.18 × depth). */
+  rewardPerStack: 0.18,
+  /** +1 guaranteed loot ilvl every 2 stacks. */
+  ilvlPerStacks: 2,
+  itemChancePerStack: 0.1,
+  rareChancePerStack: 0.05,
+  /** Banking (extracting) pays this fraction of the base reward per stack. */
+  extractBase: 0.45,
+  extractPerStack: 0.18,
+  maxDepth: 12,
+} as const;
+
+export interface RiftDepthMods {
+  enemyHpMult: number;
+  enemyDmgMult: number;
+  rewardMult: number;
+  lootIlvlBonus: number;
+  itemChanceMult: number;
+  rareChanceBonus: number;
+}
+
+export function clampRiftDepth(raw: unknown): number {
+  const n = typeof raw === 'number' && Number.isFinite(raw) ? Math.floor(raw) : 0;
+  return Math.max(0, Math.min(RIFT_DEPTH.maxDepth, n));
+}
+
+/** Aggregated depth-stack modifiers (all neutral at depth 0). */
+export function riftDepthMods(raw: number): RiftDepthMods {
+  const depth = clampRiftDepth(raw);
+  return {
+    enemyHpMult: Math.round((1 + RIFT_DEPTH.hpPerStack * depth) * 100) / 100,
+    enemyDmgMult: Math.round((1 + RIFT_DEPTH.dmgPerStack * depth) * 100) / 100,
+    rewardMult: Math.round((1 + RIFT_DEPTH.rewardPerStack * depth) * 100) / 100,
+    lootIlvlBonus: Math.floor(depth / RIFT_DEPTH.ilvlPerStacks),
+    itemChanceMult: Math.round((1 + RIFT_DEPTH.itemChancePerStack * depth) * 100) / 100,
+    rareChanceBonus: Math.round(RIFT_DEPTH.rareChancePerStack * depth * 100) / 100,
+  };
+}
+
+/** Reward multiplier when the hero banks / extracts instead of facing the echo boss. */
+export function riftExtractRewardMult(raw: number): number {
+  const depth = clampRiftDepth(raw);
+  return Math.round((RIFT_DEPTH.extractBase + RIFT_DEPTH.extractPerStack * depth) * 100) / 100;
+}
+
+// ---------------------------------------------------------------------------
+// D-25 (D) — Oath stones (誓約石): choose one before entering to steer rewards
+// ---------------------------------------------------------------------------
+
+export const RIFT_OATH_STONE_IDS = ['ember', 'blade', 'aegis', 'sage', 'gloam'] as const;
+export type RiftOathStoneId = (typeof RIFT_OATH_STONE_IDS)[number];
+
+export interface RiftOathStoneDef {
+  id: RiftOathStoneId;
+  nameKey: LocaleKey;
+  descKey: LocaleKey;
+  goldMult?: number;
+  xpMult?: number;
+  emberDustMult?: number;
+  shardMult?: number;
+  residueMult?: number;
+  /** Forces the guaranteed reward item into this equipment slot kind. */
+  slot?: ItemSlotKind;
+  /** Extra legendary chance for the guaranteed reward item (0–1). */
+  legendaryChance?: number;
+}
+
+export const RIFT_OATH_STONES: Record<RiftOathStoneId, RiftOathStoneDef> = {
+  ember: {
+    id: 'ember',
+    nameKey: 'rift.oath.ember.name',
+    descKey: 'rift.oath.ember.desc',
+    emberDustMult: 1.5,
+    goldMult: 1.15,
+  },
+  blade: {
+    id: 'blade',
+    nameKey: 'rift.oath.blade.name',
+    descKey: 'rift.oath.blade.desc',
+    slot: 'mainHand',
+    legendaryChance: 0.1,
+  },
+  aegis: {
+    id: 'aegis',
+    nameKey: 'rift.oath.aegis.name',
+    descKey: 'rift.oath.aegis.desc',
+    slot: 'chest',
+    legendaryChance: 0.1,
+  },
+  sage: {
+    id: 'sage',
+    nameKey: 'rift.oath.sage.name',
+    descKey: 'rift.oath.sage.desc',
+    xpMult: 1.35,
+    shardMult: 1.5,
+  },
+  gloam: {
+    id: 'gloam',
+    nameKey: 'rift.oath.gloam.name',
+    descKey: 'rift.oath.gloam.desc',
+    residueMult: 2,
+    legendaryChance: 0.18,
+  },
+};
+
+export function isRiftOathStoneId(raw: unknown): raw is RiftOathStoneId {
+  return typeof raw === 'string' && (RIFT_OATH_STONE_IDS as readonly string[]).includes(raw);
+}
 
 // ---------------------------------------------------------------------------
 // Arena modules, boss echoes and enemy pools
@@ -243,6 +425,8 @@ export interface RiftRun {
   /** Elite waves only; the final wave is always the echo boss. */
   waves: RiftWave[];
   itemIlvl: number;
+  /** D-25 (D): chosen oath stone (null / missing = no oath). */
+  oathStone?: RiftOathStoneId | null;
 }
 
 const EnemyKindSchema = z.enum([
@@ -268,7 +452,7 @@ export const RiftRunSchema = z.object({
   attempt: z.number().int().min(0),
   arenaId: z.enum(RIFT_ARENAS),
   bossId: z.enum(RIFT_BOSS_ECHOES),
-  affixes: z.array(RiftAffixIdSchema).min(3).max(5),
+  affixes: z.array(RiftAffixIdSchema).min(3).max(6),
   waves: z
     .array(
       z.object({
@@ -276,6 +460,7 @@ export const RiftRunSchema = z.object({
       }),
     )
     .min(2)
-    .max(3),
+    .max(4),
   itemIlvl: z.number().int().min(24).max(30),
+  oathStone: z.enum(RIFT_OATH_STONE_IDS).nullable().optional(),
 });

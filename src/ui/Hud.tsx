@@ -1,8 +1,8 @@
 import { useEffect, type CSSProperties } from 'react';
 import { LOADOUT_SLOTS, classKit, type ClassKit, type Loadout } from '../content/classes';
 import { BOSSES, CHAPTER_ZONES, isChapterZoneId } from '../content/chapter';
-import { PROVING_TRIALS } from '../content/proving';
-import { MAX_LEVEL, xpToNext } from '../content/progression';
+import { PROVING_TRIALS, PROVING_TRIAL_STACK_CAP, isRareProvingTrial } from '../content/proving';
+import { MAX_LEVEL, PARAGON_MAX, paragonXpToNext, xpToNext } from '../content/progression';
 import { QUESTS, isChapterQuest, questChapterId } from '../content/quests';
 import type { LocaleKey, TranslateFn } from '../content/locales';
 import { EMBER_STREAK } from '../content/elites';
@@ -197,6 +197,8 @@ export function Hud({
   const gold = useUi((s) => s.profile.gold);
   const level = useUi((s) => s.build.level);
   const xp = useUi((s) => s.build.xp);
+  const paragon = useUi((s) => s.build.paragon ?? 0);
+  const paragonXp = useUi((s) => s.build.paragonXp ?? 0);
   const quests = useUi((s) => s.quests);
   const unspentPoints = skillPoints + talentPoints;
   const t = useT();
@@ -208,8 +210,10 @@ export function Hud({
       ? `${characterName} · ${t(kit.titleKey)}`
       : t(kit.titleKey);
   const nextXp = xpToNext(level);
-  const xpRatio = clamp01(xp / nextXp);
   const atMaxLevel = level >= MAX_LEVEL;
+  const paragonNext = paragonXpToNext(paragon);
+  const paragonMaxed = paragon >= PARAGON_MAX;
+  const xpRatio = atMaxLevel ? (paragonMaxed ? 1 : clamp01(paragonXp / paragonNext)) : clamp01(xp / nextXp);
   const chapterMode = hud.chapterZone !== null;
   const chapterDef = chapterMode && isChapterZoneId(hud.chapterZone as string)
     ? CHAPTER_ZONES[hud.chapterZone as keyof typeof CHAPTER_ZONES]
@@ -285,7 +289,10 @@ export function Hud({
             <span className="class-name">{t(kit.nameKey)}</span>
             <span className="class-sub">{classSubLine}</span>
           </div>
-          <span className="level-badge">{t('hud.level', { n: level })}</span>
+          <span className="level-badge">
+            {t('hud.level', { n: level })}
+            {paragon > 0 ? <span className="level-badge__paragon"> · {t('hud.paragonBadge', { n: paragon })}</span> : null}
+          </span>
         </div>
 
         {chapterDef || riftZone ? (
@@ -304,6 +311,7 @@ export function Hud({
                     ? t('hud.riftCleared')
                     : t('hud.chapterCleared')
                   : t('hud.chapterWave', { wave: hud.chapterWave, total: Math.max(1, hud.chapterWavesTotal) })}
+              {riftZone && hud.riftDepth > 0 ? ` · ${t('hud.riftDepth', { n: hud.riftDepth })}` : ''}
             </span>
             <span className="wave-meta wave-meta--kills">
               <span aria-hidden="true">· </span>
@@ -376,9 +384,19 @@ export function Hud({
               const def = PROVING_TRIALS[entry.id];
               if (!def) return null;
               return (
-                <span key={entry.id} className="proving-chip" title={t(def.descKey)}>
+                <span
+                  key={entry.id}
+                  className={`proving-chip${isRareProvingTrial(entry.id) ? ' proving-chip--rare' : ''}`}
+                  title={t(def.descKey)}
+                >
                   {t(def.nameKey)}
-                  {entry.stacks > 1 ? <span className="proving-chip__stacks"> ×{entry.stacks}</span> : null}
+                  {entry.stacks > 1 ? (
+                    <span className="proving-chip__stacks">
+                      {' '}
+                      ×{Math.min(entry.stacks, PROVING_TRIAL_STACK_CAP)}
+                      {entry.stacks > PROVING_TRIAL_STACK_CAP ? '+' : ''}
+                    </span>
+                  ) : null}
                 </span>
               );
             })
@@ -565,12 +583,18 @@ export function Hud({
               role="progressbar"
               aria-label={t('hud.xp')}
               aria-valuemin={0}
-              aria-valuemax={nextXp}
-              aria-valuenow={Math.round(xp)}
+              aria-valuemax={atMaxLevel ? paragonNext : nextXp}
+              aria-valuenow={Math.round(atMaxLevel ? paragonXp : xp)}
             >
               <span className="xp-bar__fill" style={{ width: `${xpRatio * 100}%` }} />
             </div>
-            <span className="xp-text">{atMaxLevel ? 'MAX' : t('hud.xpValue', { xp: Math.round(xp), next: nextXp })}</span>
+            <span className="xp-text">
+              {atMaxLevel
+                ? paragonMaxed
+                  ? t('hud.paragonMax', { n: paragon })
+                  : t('hud.paragonXpValue', { n: paragon, xp: Math.round(paragonXp), next: paragonNext })
+                : t('hud.xpValue', { xp: Math.round(xp), next: nextXp })}
+            </span>
           </div>
           <div className="hud__status">
             {hud.guardTimer > 0 ? (

@@ -17,13 +17,14 @@ import {
 import type { GearStats } from '../content/build';
 import type { EquipSlot, MaterialId } from '../content/items';
 import { translate, type Locale, type LocaleKey } from '../content/locales';
-import { applyXpGain, LEVEL_REWARDS, type AttrId } from '../content/progression';
+import { applyXpGainWithParagon, LEVEL_REWARDS, type AttrId } from '../content/progression';
 import type { QuestDef, QuestEventKind } from '../content/quests';
 import { equipmentToGear, equippedSetCounts, type ItemInstance } from '../game/sim/items';
 import {
   ACHIEVEMENT_IDS,
   achievementById,
   eliteKillAchievementsFor,
+  provingWaveAchievementsFor,
   type AchievementId,
 } from '../content/achievements';
 import {
@@ -97,13 +98,22 @@ import {
 import type { EndingId } from '../content/endings';
 import { CHAPTER_DEFS, type ChapterId } from '../content/chapter';
 import { cycleDef, difficultyDef } from '../content/difficulty';
-import { clampRiftTier, type RiftAffixId, type RiftRun } from '../content/rift';
+import { clampRiftTier, type RiftAffixId, type RiftOathStoneId, type RiftRun } from '../content/rift';
 import {
   grantRiftClear,
   isRiftTierUnlocked,
   rollRiftRun,
   type RiftReward,
 } from '../game/sim/rift';
+import {
+  advanceWeeklyState,
+  claimWeeklyState,
+  normalizeWeeklyState,
+  rollWeeklyContracts,
+  weeklyKeyFor,
+  type WeeklyEventKind,
+  type WeeklyState,
+} from '../content/weekly';
 
 export interface Settings {
   locale: Locale;
@@ -133,6 +143,9 @@ export interface ChapterClearSummary {
   clears: number;
   level: number;
   reward: ChapterReward;
+  /** D-25 (D): paragon levels gained / current paragon after the settlement. */
+  paragonGained: number;
+  paragon: number;
 }
 
 /** D-10: Gloam Rift clear settlement summary shown in the RiftClearDialog. */
@@ -148,6 +161,27 @@ export interface RiftClearSummary {
   clears: number;
   level: number;
   reward: RiftReward;
+  /** D-25 (D): depth stacks reached and whether the run was banked (extracted) instead of boss-cleared. */
+  depth: number;
+  extracted: boolean;
+  oathStone: RiftOathStoneId | null;
+  paragonGained: number;
+  paragon: number;
+}
+
+/** D-25 (D): Rift 2.0 stability/deepen choice dialog payload. */
+export interface RiftChoiceState {
+  wave: number;
+  total: number;
+  depth: number;
+  tier: number;
+  arenaId: string;
+}
+
+/** D-25 (D): one-shot decision handed from the dialog to GameScene → GameSim.resolveRiftChoice. */
+export interface RiftChoiceDecision {
+  id: number;
+  choice: 'deepen' | 'bank';
 }
 
 export interface SkillHudState {
@@ -195,6 +229,8 @@ export interface HudState {
   /** D-22 (A3): Ember Streak chain count and remaining chain window (seconds). */
   emberStreak: number;
   emberStreakTimer: number;
+  /** D-25 (D): current Rift 2.0 depth stacks (0 outside rifts). */
+  riftDepth: number;
 }
 
 /** D-23 (B): persistent per-browser achievements & selected title. */
@@ -235,6 +271,60 @@ function persistAchievements(next: AchievementState): void {
     if (typeof localStorage !== 'undefined') localStorage.setItem(ACHIEVEMENTS_STORAGE_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage quota / privacy mode errors.
+  }
+}
+
+/** D-25 (D): persistent per-browser weekly contracts (localStorage; resets when the ISO week rolls over). */
+export const WEEKLY_STORAGE_KEY = 'duskhollow.d25.weekly';
+
+function currentWeekKey(): string {
+  return weeklyKeyFor(new Date());
+}
+
+function persistWeekly(next: WeeklyState): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(WEEKLY_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+}
+
+function loadWeekly(): WeeklyState {
+  const week = currentWeekKey();
+  try {
+    if (typeof localStorage === 'undefined') return normalizeWeeklyState(null, week);
+    const raw = JSON.parse(localStorage.getItem(WEEKLY_STORAGE_KEY) ?? 'null') as unknown;
+    const normalized = normalizeWeeklyState(raw, week);
+    if (!raw || (raw as { week?: unknown }).week !== week) persistWeekly(normalized);
+    return normalized;
+  } catch {
+    return normalizeWeeklyState(null, week);
+  }
+}
+
+function advanceWeekly(weekly: WeeklyState, event: WeeklyEventKind, amount = 1): WeeklyState {
+  const week = currentWeekKey();
+  let next = weekly.week === week ? weekly : normalizeWeeklyState(null, week);
+  const contracts = rollWeeklyContracts(week);
+  next = advanceWeeklyState(next, contracts, event, amount);
+  if (next === weekly) return weekly;
+  persistWeekly(next);
+  return next;
+}
+
+function weeklyEventForQuest(event: QuestEventKind): WeeklyEventKind | null {
+  switch (event) {
+    case 'kill':
+    case 'wave':
+    case 'chest':
+    case 'bossKill':
+    case 'shrine':
+    case 'spring':
+    case 'cursedChest':
+    case 'breakable':
+      return event;
+    default:
+      return null;
   }
 }
 
@@ -281,6 +371,8 @@ export interface UiState {
   bossCard: BossCardState | null;
   /** D-23 (B): achievements + selected title (localStorage). */
   achievements: AchievementState;
+  /** D-25 (D): weekly contracts progress/claims (localStorage). */
+  weekly: WeeklyState;
   /** D-5 / D-7: open settlement summary after defeating a chapter boss (transient). */
   chapterClear: ChapterClearSummary | null;
   /** D-9: three-ending choice dialog open after the Chapter 4 settlement (transient). */
@@ -291,6 +383,10 @@ export interface UiState {
   riftRun: RiftRun | null;
   /** D-10: open rift settlement summary after defeating the echo boss (transient). */
   riftClear: RiftClearSummary | null;
+  /** D-25 (D): open Rift 2.0 stability/deepen choice dialog (transient). */
+  riftChoice: RiftChoiceState | null;
+  /** D-25 (D): decision waiting to be applied to the live simulation (transient). */
+  riftChoiceDecision: RiftChoiceDecision | null;
   /** D-5: boss telegraph subtitle (transient, event-driven). */
   subtitle: SubtitleState | null;
   save: {
@@ -553,6 +649,7 @@ export function makeInitialHud(
     provingMilestone: null,
     emberStreak: 0,
     emberStreakTimer: 0,
+    riftDepth: 0,
   };
 }
 
@@ -587,8 +684,11 @@ function createInitialState(): UiState {
     endingChosen: null,
     riftRun: null,
     riftClear: null,
+    riftChoice: null,
+    riftChoiceDecision: null,
     bossCard: null,
     achievements: loadAchievements(),
+    weekly: loadWeekly(),
     subtitle: null,
     save: { hydrated: false, lastSavedAt: null, backend: saveBackend.kind },
     toast: null,
@@ -705,6 +805,8 @@ export function recordBestWave(wave: number, classId: ClassId = state.build.clas
     persistBestWaveByClass(map);
   }
   if (wave > loadBestWave()) persistBestWave(wave);
+  // D-25 (D): Proving Grounds 3.0 exclusive titles at wave 30 / 50.
+  for (const id of provingWaveAchievementsFor(wave)) unlockAchievementAction(id);
   if (classId !== state.build.classId || wave <= state.hud.bestWave) return;
   setState({ ...state, hud: { ...state.hud, bestWave: wave } });
   scheduleSave();
@@ -722,6 +824,8 @@ export function resetUiForNewRun(): void {
     banner: null,
     chapterClear: null,
     riftClear: null,
+    riftChoice: null,
+    riftChoiceDecision: null,
     bossCard: null,
     subtitle: null,
     hud: makeInitialHud(state.hud.bestWave, state.build, state.profile),
@@ -760,7 +864,8 @@ export function unlockAchievementAction(id: AchievementId): boolean {
 export function recordEliteKillAction(): void {
   const next: AchievementState = { ...state.achievements, eliteKills: state.achievements.eliteKills + 1 };
   persistAchievements(next);
-  setState({ ...state, achievements: next });
+  const weekly = advanceWeekly(state.weekly, 'elite', 1);
+  setState({ ...state, achievements: next, weekly });
   for (const id of eliteKillAchievementsFor(next.eliteKills)) unlockAchievementAction(id);
 }
 
@@ -822,6 +927,8 @@ export function completeChapterAction(chapterId: ChapterId = 'ch1'): ChapterClea
     clears: chapterClearCount(res.chapter, chapterId),
     level: res.build.level,
     reward: res.reward,
+    paragonGained: res.reward.paragonGained,
+    paragon: res.build.paragon ?? 0,
   };
   let hub = state.hub;
   for (const storyId of CHAPTER_DEFS[chapterId].codexStory) hub = discoverCodex(hub, 'story', storyId);
@@ -872,19 +979,22 @@ export function leaveEndingAction(): void {
 let riftClearCounter = 0;
 
 /** Start a Gloam Rift run at the chosen tier (must be unlocked; rolls a deterministic run). */
-export function startRiftAction(tier: number): boolean {
+export function startRiftAction(tier: number, oathStone: RiftOathStoneId | null = null): boolean {
   const t = clampRiftTier(tier);
   if (!isRiftTierUnlocked(state.chapter, t)) return false;
   const run = rollRiftRun({
     characterSeed: state.character.createdAt,
     attempt: state.chapter.riftClears,
     tier: t,
+    oathStone,
   });
   setState({
     ...state,
     zoneId: 'rift',
     riftRun: run,
     riftClear: null,
+    riftChoice: null,
+    riftChoiceDecision: null,
     pauseOpen: false,
     buildOpen: false,
     inventoryOpen: false,
@@ -900,8 +1010,11 @@ export function startRiftAction(tier: number): boolean {
   return true;
 }
 
-/** Settle the active rift run when the echo boss falls (grants rewards, records best tier + clears). */
-export function completeRiftAction(): RiftClearSummary | null {
+/**
+ * Settle the active rift run when the echo boss falls (grants rewards, records best tier + clears).
+ * D-25 (D): also settles a banked / extracted run (`extracted: true`) with the depth stacks reached.
+ */
+export function completeRiftAction(opts: { extracted?: boolean; depth?: number } = {}): RiftClearSummary | null {
   if (state.riftClear) return state.riftClear;
   const run = state.riftRun;
   if (!run || state.zoneId !== 'rift') return null;
@@ -913,6 +1026,7 @@ export function completeRiftAction(): RiftClearSummary | null {
     run,
     difficultyDef(state.character.difficulty).rewardMult * cycle.rewardMult,
     cycle.lootIlvlBonus,
+    opts,
   );
   persistBuild(res.build);
   persistProfile(res.profile);
@@ -928,9 +1042,24 @@ export function completeRiftAction(): RiftClearSummary | null {
     clears: res.chapter.riftClears,
     level: res.build.level,
     reward: res.reward,
+    depth: res.reward.depth,
+    extracted: res.reward.extracted,
+    oathStone: res.reward.oathStone,
+    paragonGained: res.reward.paragonGained,
+    paragon: res.reward.paragon,
   };
-  setState({ ...state, build: res.build, profile: res.profile, chapter: res.chapter, riftClear: summary });
-  checkRiftAchievementAction(summary.tier);
+  const weekly = res.reward.extracted ? state.weekly : advanceWeekly(state.weekly, 'riftClear', 1);
+  setState({
+    ...state,
+    build: res.build,
+    profile: res.profile,
+    chapter: res.chapter,
+    riftClear: summary,
+    riftChoice: null,
+    riftChoiceDecision: null,
+    weekly,
+  });
+  if (!summary.extracted) checkRiftAchievementAction(summary.tier);
   void requestSaveNow();
   return summary;
 }
@@ -938,8 +1067,86 @@ export function completeRiftAction(): RiftClearSummary | null {
 /** Close the rift settlement dialog and return to Cinderhold (also clears the active run). */
 export function leaveRiftClearAction(): void {
   if (!state.riftClear) return;
-  setState({ ...state, riftClear: null, subtitle: null });
+  setState({ ...state, riftClear: null, riftChoice: null, riftChoiceDecision: null, subtitle: null });
   setZoneAction('hub');
+}
+
+// ---- D-25 (D) Rift 2.0 stability / deepen choice actions ----
+
+let riftChoiceDecisionCounter = 0;
+
+/** Open the post-wave stability / deepen choice (called from GameScene on `rift-choice`). */
+export function presentRiftChoiceAction(payload: { wave: number; total: number; depth: number }): void {
+  const run = state.riftRun;
+  if (!run || state.zoneId !== 'rift' || state.riftClear) return;
+  setState({
+    ...state,
+    riftChoice: {
+      wave: payload.wave,
+      total: payload.total,
+      depth: payload.depth,
+      tier: run.tier,
+      arenaId: run.arenaId,
+    },
+    riftChoiceDecision: null,
+  });
+}
+
+/** Resolve the stability / deepen dialog: `deepen` continues, `bank` extracts with current rewards. */
+export function decideRiftChoiceAction(choice: 'deepen' | 'bank'): void {
+  if (!state.riftChoice) return;
+  riftChoiceDecisionCounter += 1;
+  setState({
+    ...state,
+    riftChoice: null,
+    riftChoiceDecision: { id: riftChoiceDecisionCounter, choice },
+  });
+}
+
+/** Acknowledge a decision once GameScene has forwarded it to the live simulation. */
+export function ackRiftChoiceDecisionAction(id: number): void {
+  if (state.riftChoiceDecision?.id !== id) return;
+  setState({ ...state, riftChoiceDecision: null });
+}
+
+// ---- D-25 (D) weekly contracts claim ----
+
+/** Claim a completed weekly contract and apply its rewards (gold / XP incl. paragon / materials). */
+export function claimWeeklyAction(
+  contractId: string,
+): { ok: boolean; contractId?: string; levelsGained?: number; paragonGained?: number } {
+  const week = currentWeekKey();
+  const base = state.weekly.week === week ? state.weekly : normalizeWeeklyState(null, week);
+  const contracts = rollWeeklyContracts(week);
+  const res = claimWeeklyState(base, contracts, contractId);
+  if (!res.ok || !res.contract) {
+    if (base !== state.weekly) {
+      persistWeekly(base);
+      setState({ ...state, weekly: base });
+    }
+    return { ok: false };
+  }
+  const contract = res.contract;
+  let build = state.build;
+  let profile = state.profile;
+  let levels = 0;
+  let paragonGained = 0;
+  if (contract.reward.xp) {
+    const gained = grantXpToBuild(build, contract.reward.xp);
+    build = gained.build;
+    levels = gained.levelsGained;
+    paragonGained = gained.paragonGained;
+  }
+  if (contract.reward.gold) profile = addGold(profile, contract.reward.gold);
+  if (contract.reward.emberDust) profile = addMaterial(profile, 'emberDust', contract.reward.emberDust);
+  if (contract.reward.shard) profile = addMaterial(profile, 'shard', contract.reward.shard);
+  if (contract.reward.gloamResidue) profile = addMaterial(profile, 'gloamResidue', contract.reward.gloamResidue);
+  if (build !== state.build) persistBuild(build);
+  if (profile !== state.profile) persistProfile(profile);
+  persistWeekly(res.state);
+  setState({ ...state, build, profile, weekly: res.state });
+  scheduleSave();
+  return { ok: true, contractId: contract.id, levelsGained: levels, paragonGained };
 }
 
 /** D-10: begin the next re-oath cycle (New Game+); keeps hero/gear/stash/endings/rift progress. */
@@ -953,6 +1160,8 @@ export function reoathAction(): boolean {
     zoneId: 'hub',
     riftRun: null,
     riftClear: null,
+    riftChoice: null,
+    riftChoiceDecision: null,
     chapterClear: null,
     endingOpen: false,
     endingChosen: null,
@@ -1073,20 +1282,40 @@ export function learnTalentAction(nodeId: string): void {
 // P2C — Level / XP / attributes / quests
 // ---------------------------------------------------------------------------
 
-function grantXpToBuild(build: BuildState, amount: number): { build: BuildState; levelsGained: number } {
-  if (amount <= 0) return { build, levelsGained: 0 };
-  const res = applyXpGain(build.level, build.xp, amount);
+function grantXpToBuild(
+  build: BuildState,
+  amount: number,
+): { build: BuildState; levelsGained: number; paragonGained: number } {
+  if (amount <= 0) return { build, levelsGained: 0, paragonGained: 0 };
+  // D-25 (D): XP at Lv 30 rolls over into paragon levels.
+  const res = applyXpGainWithParagon(
+    build.level,
+    build.xp,
+    build.paragon ?? 0,
+    build.paragonXp ?? 0,
+    amount,
+  );
   const lv = res.levelsGained;
+  const unchanged =
+    res.level === build.level &&
+    res.xp === build.xp &&
+    res.paragon === (build.paragon ?? 0) &&
+    res.paragonXp === (build.paragonXp ?? 0);
   return {
-    build: {
-      ...build,
-      level: res.level,
-      xp: res.xp,
-      skillPoints: build.skillPoints + lv * LEVEL_REWARDS.skillPoints,
-      talentPoints: build.talentPoints + lv * LEVEL_REWARDS.talentPoints,
-      attributePoints: build.attributePoints + lv * LEVEL_REWARDS.attributePoints,
-    },
+    build: unchanged
+      ? build
+      : {
+          ...build,
+          level: res.level,
+          xp: res.xp,
+          paragon: res.paragon,
+          paragonXp: res.paragonXp,
+          skillPoints: build.skillPoints + lv * LEVEL_REWARDS.skillPoints,
+          talentPoints: build.talentPoints + lv * LEVEL_REWARDS.talentPoints,
+          attributePoints: build.attributePoints + lv * LEVEL_REWARDS.attributePoints,
+        },
     levelsGained: lv,
+    paragonGained: res.paragonGained,
   };
 }
 
@@ -1110,9 +1339,12 @@ export function questEventAction(event: QuestEventKind, detail?: string): QuestD
   const res = applyQuestEvent(state.quests, event, detail);
   // D-24 (C): bounties now also listen to exploration events (shrine / spring / cursedChest / breakable).
   const bountyHub = applyBountyEvent(state.hub, event as BountyEventKind);
+  // D-25 (D): weekly contracts piggyback on the same gameplay events.
+  const weeklyEvent = weeklyEventForQuest(event);
+  const weekly = weeklyEvent ? advanceWeekly(state.weekly, weeklyEvent, 1) : state.weekly;
   if (res.quests === state.quests) {
-    if (bountyHub !== state.hub) {
-      setState({ ...state, hub: bountyHub });
+    if (bountyHub !== state.hub || weekly !== state.weekly) {
+      setState({ ...state, hub: bountyHub, weekly });
       scheduleSave();
     }
     return [];
@@ -1139,6 +1371,7 @@ export function questEventAction(event: QuestEventKind, detail?: string): QuestD
     profile,
     quests: res.quests,
     hub: bountyHub,
+    weekly,
     banner: last
       ? { id: bannerCounter, key: 'banner.questComplete', vars: { name: translate(state.settings.locale, last.nameKey) } }
       : state.banner,
@@ -1176,6 +1409,8 @@ export function setZoneAction(zone: ZoneId): void {
     endingChosen: null,
     riftRun: null,
     riftClear: null,
+    riftChoice: null,
+    riftChoiceDecision: null,
   });
   void requestSaveNow();
 }
@@ -1402,6 +1637,8 @@ function applySaveData(save: SaveData): void {
     endingChosen: null,
     riftRun: null,
     riftClear: null,
+    riftChoice: null,
+    riftChoiceDecision: null,
     bossCard: null,
     subtitle: null,
     dead: false,
@@ -1573,6 +1810,8 @@ export async function clearCurrentSaveAction(): Promise<void> {
     endingChosen: null,
     riftRun: null,
     riftClear: null,
+    riftChoice: null,
+    riftChoiceDecision: null,
     bossCard: null,
     subtitle: null,
     dead: false,
@@ -1659,6 +1898,8 @@ export async function createCharacterAction(slot: SaveSlotId, opts: NewCharacter
     endingChosen: null,
     riftRun: null,
     riftClear: null,
+    riftChoice: null,
+    riftChoiceDecision: null,
     bossCard: null,
     subtitle: null,
     dead: false,
