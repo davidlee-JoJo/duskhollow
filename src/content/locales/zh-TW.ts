@@ -1486,6 +1486,33 @@ export const zhTW = {
   'achievement.riftVeteran.desc': '通關暮蝕裂隙第 V 層以上。',
   'achievement.riftVeteran.title': '裂隙行者',
 
+
+  // ---- D-24 (C) exploration & talk quests ----
+  'hub.bounty.waystone.name': '古老路石',
+  'hub.bounty.waystone.desc': '在章節探索區啟動一次神龕祝福。',
+  'hub.bounty.spring.name': '潮泉滌罪',
+  'hub.bounty.spring.desc': '在章節探索區使用兩次治療泉。',
+  'hub.bounty.crystal.name': '擊碎結晶',
+  'hub.bounty.crystal.desc': '擊碎章節探索區中的三處可破壞物。',
+  'hub.bounty.eclipse.name': '禁忌祭箱',
+  'hub.bounty.eclipse.desc': '開啟一次受詛咒寶箱。',
+  'quest.talkMara.name': '燈下低語',
+  'quest.talkMara.desc': '與灰燼堡的瑪拉交談。',
+  'quest.talkOrrin.name': '爐火問候',
+  'quest.talkOrrin.desc': '與鐵匠奧林交談。',
+  'quest.talkOldPell.name': '書頁之間',
+  'quest.talkOldPell.desc': '與藏書人老佩爾交談。',
+  'quest.talkElowen.name': '司火者之約',
+  'quest.talkElowen.desc': '與司火者艾洛溫交談。',
+  'toast.shrineBless': '神龕祝福 · 生命與資源回復',
+  'toast.springHeal': '治療泉 · 生命回復 {amount}',
+  'toast.cursedChest': '受詛咒寶箱開啟 · 生命 -{amount}',
+  'toast.breakable': '擊碎可破壞物 · 取得材料',
+  'interact.shrine': '神龕',
+  'interact.spring': '治療泉',
+  'interact.cursedChest': '受詛咒寶箱',
+  'interact.breakable': '可破壞物',
+
 } as const;
 
 export type LocaleKey = keyof typeof zhTW;

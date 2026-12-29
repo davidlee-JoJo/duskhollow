@@ -542,7 +542,7 @@ describe('D-9 — Chapter 4 encounters & boss', () => {
 describe('D-9 — Chapter 4 quests, endings & settlement', () => {
   it('tracks the Chapter 4 main chain separately from earlier chapters and the proving ground', () => {
     let state = createInitialQuestState();
-    expect(QUESTS).toHaveLength(21);
+    expect(QUESTS).toHaveLength(25);
     expect(QUESTS.filter((q) => q.id.startsWith('q.ch4.'))).toHaveLength(4);
     expect(activeQuestsForContext(state, 'ch4').map((q) => q.id)).toEqual(['q.ch4.enter']);
     expect(activeQuestsForContext(state, true).map((q) => q.id)).toEqual([

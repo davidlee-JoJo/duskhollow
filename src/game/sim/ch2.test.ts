@@ -484,7 +484,7 @@ describe('D-7 — Chapter 2 quests & settlement', () => {
     expect(QUESTS.filter((q) => q.id.startsWith('q.ch2.'))).toHaveLength(4);
     expect(activeQuestsForContext(state, 'ch2').map((q) => q.id)).toEqual(['q.ch2.enter']);
     expect(activeQuestsForContext(state, 'ch1').map((q) => q.id)).toEqual(['q.ch1.enter']);
-    expect(activeQuestsForContext(state, false).map((q) => q.id)).toEqual(['q.firstBlood', 'q.ironClad', 'q.emberTrial']);
+    expect(activeQuestsForContext(state, false).map((q) => q.id)).toEqual(['q.firstBlood', 'q.ironClad', 'q.emberTrial', 'q.talk.mara']);
     expect(activeQuestsForContext(state, true).map((q) => q.id)).toEqual(['q.ch1.enter', 'q.ch2.enter', 'q.ch3.enter', 'q.ch4.enter']);
     expect(questChapterId(questById('q.ch2.curator')!)).toBe('ch2');
     expect(questChapterId(questById('q.ch1.enter')!)).toBe('ch1');

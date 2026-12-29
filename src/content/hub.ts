@@ -160,7 +160,14 @@ export const HUB_PLATE_IDS: readonly HubPlateId[] = ['ch1', 'ch2', 'ch3', 'ch4']
 // Mara's bounties (repeatable hub commissions: accept → progress → report)
 // ---------------------------------------------------------------------------
 
-export type BountyEventKind = 'kill' | 'wave' | 'chest';
+export type BountyEventKind =
+  | 'kill'
+  | 'wave'
+  | 'chest'
+  | 'shrine'
+  | 'spring'
+  | 'cursedChest'
+  | 'breakable';
 
 export interface BountyReward {
   gold?: number;
@@ -203,13 +210,46 @@ export const BOUNTIES: readonly BountyDef[] = [
     target: 2,
     reward: { gold: 30, xp: 50, shard: 1 },
   },
+  // D-24 (C): chapter exploration bounties (completable across any chapter zone).
+  {
+    id: 'bounty.ch1.waystone',
+    nameKey: 'hub.bounty.waystone.name',
+    descKey: 'hub.bounty.waystone.desc',
+    event: 'shrine',
+    target: 1,
+    reward: { gold: 40, xp: 60, emberDust: 2 },
+  },
+  {
+    id: 'bounty.ch2.spring',
+    nameKey: 'hub.bounty.spring.name',
+    descKey: 'hub.bounty.spring.desc',
+    event: 'spring',
+    target: 2,
+    reward: { gold: 50, xp: 80, shard: 1 },
+  },
+  {
+    id: 'bounty.ch3.crystal',
+    nameKey: 'hub.bounty.crystal.name',
+    descKey: 'hub.bounty.crystal.desc',
+    event: 'breakable',
+    target: 3,
+    reward: { gold: 60, xp: 100, emberDust: 3 },
+  },
+  {
+    id: 'bounty.ch4.eclipse',
+    nameKey: 'hub.bounty.eclipse.name',
+    descKey: 'hub.bounty.eclipse.desc',
+    event: 'cursedChest',
+    target: 1,
+    reward: { gold: 80, xp: 120, shard: 2 },
+  },
 ];
 
 const bountySchema = z.object({
   id: z.string().min(1),
   nameKey: z.string().min(1),
   descKey: z.string().min(1),
-  event: z.enum(['kill', 'wave', 'chest']),
+  event: z.enum(['kill', 'wave', 'chest', 'shrine', 'spring', 'cursedChest', 'breakable']),
   target: z.number().int().min(1),
   reward: z.object({
     gold: z.number().int().min(0).optional(),

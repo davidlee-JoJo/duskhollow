@@ -1488,4 +1488,31 @@ export const en: Record<LocaleKey, string> = {
   'achievement.riftVeteran.desc': 'Clear Gloam Rift tier V or higher.',
   'achievement.riftVeteran.title': 'Rift Veteran',
 
+
+  // ---- D-24 (C) exploration & talk quests ----
+  'hub.bounty.waystone.name': 'Ancient Waystone',
+  'hub.bounty.waystone.desc': 'Activate a shrine blessing in any chapter exploration zone.',
+  'hub.bounty.spring.name': 'Tide Spring Cleanse',
+  'hub.bounty.spring.desc': 'Use healing springs twice in chapter exploration zones.',
+  'hub.bounty.crystal.name': 'Crystal Breaker',
+  'hub.bounty.crystal.desc': 'Break three destructibles in chapter exploration zones.',
+  'hub.bounty.eclipse.name': 'Forbidden Offering',
+  'hub.bounty.eclipse.desc': 'Open a cursed chest once.',
+  'quest.talkMara.name': 'Whispers by the Lamp',
+  'quest.talkMara.desc': 'Speak with Mara in Cinderhold.',
+  'quest.talkOrrin.name': 'Fireside Greetings',
+  'quest.talkOrrin.desc': 'Speak with Orrin the blacksmith.',
+  'quest.talkOldPell.name': 'Between the Pages',
+  'quest.talkOldPell.desc': 'Speak with Old Pell the archivist.',
+  'quest.talkElowen.name': 'Keeper of the Ember',
+  'quest.talkElowen.desc': 'Speak with Elowen the flamekeeper.',
+  'toast.shrineBless': 'Shrine blessing · life and resource restored',
+  'toast.springHeal': 'Healing spring · restored {amount} life',
+  'toast.cursedChest': 'Cursed chest opened · -{amount} life',
+  'toast.breakable': 'Destructible shattered · materials gained',
+  'interact.shrine': 'Shrine',
+  'interact.spring': 'Healing Spring',
+  'interact.cursedChest': 'Cursed Chest',
+  'interact.breakable': 'Destructible',
+
 };

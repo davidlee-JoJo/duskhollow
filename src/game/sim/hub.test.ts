@@ -525,7 +525,7 @@ describe('D-4 — Mara: bounty accept / progress / report rotation', () => {
     if (!c3.ok) return;
     expect(c3.reward).toEqual({ gold: 30, xp: 50, shard: 1 });
     expect(c3.hub.bounty.claimedCount).toBe(3);
-    expect(nextBounty(c3.hub).id).toBe('bounty.clear');
+    expect(nextBounty(c3.hub).id).toBe('bounty.ch1.waystone');
   });
 });
 

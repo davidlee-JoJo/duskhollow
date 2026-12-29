@@ -34,6 +34,7 @@ import {
   type EliteAffixId,
 } from '../../content/elites';
 import { SET_DROP_CHANCE } from '../../content/sets';
+import { EXPLORATION, explorationForZone } from '../../content/exploration';
 import { cycleDef, difficultyDef, type CycleDef, type DifficultyDef } from '../../content/difficulty';
 import {
   PROVING_MILESTONE_EVERY,
@@ -84,6 +85,7 @@ import type {
   EnemyState,
   EliteHazardState,
   FrameInput,
+  InteractableState,
   GroundLoot,
   HitKind,
   MeteorBlastState,
@@ -236,6 +238,8 @@ export class GameSim {
   volleys: VolleyState[] = [];
   /** D-22 (A1): elite gloam-pool hazards. */
   eliteHazards: EliteHazardState[] = [];
+  /** D-24 (C): chapter exploration objects (shrine / spring / cursed chest / breakables). */
+  interactables: InteractableState[] = [];
   loot: GroundLoot[] = [];
   chest: ChestState;
   /** D-22 (A3): Ember Streak chain counter / timer / best chain this run. */
@@ -298,6 +302,51 @@ export class GameSim {
     const chestPos = this.arena.chestPos ?? ARENA.chestPos ?? { x: 13.6, y: 14.8 };
     this.chest = { pos: { ...chestPos }, opened: false, cooldown: 0 };
     this.player = this.makePlayer();
+    this.interactables = this.buildInteractables();
+  }
+
+  /** D-24 (C): resolve per-zone exploration offsets into collision-free positions. */
+  private buildInteractables(): InteractableState[] {
+    const def = explorationForZone(this.zoneId);
+    if (!def) return [];
+    const start = this.arena.playerStart;
+    const place = (ox: number, oy: number): Vec2 => {
+      for (let ring = 0; ring <= 4; ring += 1) {
+        for (let step = 0; step < 8; step += 1) {
+          const angle = (step * Math.PI) / 4 + ring * 0.4;
+          const x = clamp(start.x + ox + Math.cos(angle) * ring * 1.25, 1.2, this.arena.cols - 1.2);
+          const y = clamp(start.y + oy + Math.sin(angle) * ring * 1.25, 1.2, this.arena.rows - 1.2);
+          if (!collides(this.arena, x, y, 0.42)) return { x, y };
+        }
+      }
+      return { ...start };
+    };
+    const list: InteractableState[] = [];
+    const base = { used: false, cooldown: 0, cooldownTotal: 0 };
+    if (def.shrine) {
+      list.push({ ...base, id: 'shrine', kind: 'shrine', pos: place(def.shrineOffset.x, def.shrineOffset.y), radius: 1.15, cooldownTotal: EXPLORATION.shrineCooldown });
+    }
+    if (def.spring) {
+      list.push({ ...base, id: 'spring', kind: 'spring', pos: place(def.springOffset.x, def.springOffset.y), radius: 1.3, cooldownTotal: EXPLORATION.springCooldown });
+    }
+    if (def.cursedChest) {
+      list.push({ ...base, id: 'cursedChest', kind: 'cursedChest', pos: place(def.cursedOffset.x, def.cursedOffset.y), radius: 1.15 });
+    }
+    for (let i = 0; i < def.breakables; i += 1) {
+      const off = def.breakableOffsets[i] ?? { x: 0, y: 0 };
+      list.push({
+        ...base,
+        id: `breakable-${i}`,
+        kind: 'breakable',
+        pos: place(off.x, off.y),
+        radius: 0.55,
+        material: def.breakMaterial,
+        materialAmount:
+          def.breakMaterialAmount[0] +
+          ((this.zoneId.length + i) % (def.breakMaterialAmount[1] - def.breakMaterialAmount[0] + 1)),
+      });
+    }
+    return list;
   }
 
   /** D-5 / D-10: total waves in the current chapter zone or rift (0 elsewhere). */
@@ -691,6 +740,9 @@ export class GameSim {
     }
     if (!this.player.dead) {
       this.updatePlayerAction(dt);
+    }
+    if (!this.player.dead) {
+      this.updateInteractables(dt);
     }
     if (!this.player.dead) {
       this.updateWaves(dt);
@@ -3866,6 +3918,62 @@ export class GameSim {
   // -------------------------------------------------------------------------
   // Hazards & cleanup
   // -------------------------------------------------------------------------
+
+  /** D-24 (C): activate shrines / springs / cursed chests / breakable objects near the hero. */
+  private updateInteractables(dt: number): void {
+    if (this.interactables.length === 0) return;
+    const p = this.player;
+    if (p.dead) return;
+    for (const it of this.interactables) {
+      if (it.cooldown > 0) it.cooldown = Math.max(0, it.cooldown - dt);
+      if (it.used || it.cooldown > 0) continue;
+      const d = dist(p.pos, it.pos);
+      if (it.kind === 'shrine') {
+        if (d > it.radius) continue;
+        p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * EXPLORATION.shrineHealPct));
+        p.resource = p.maxResource;
+        it.cooldown = EXPLORATION.shrineCooldown;
+        this.emit({ type: 'shrine-bless', pos: { ...it.pos } });
+      } else if (it.kind === 'spring') {
+        if (d > it.radius || p.hp >= p.maxHp) continue;
+        const heal = Math.min(p.maxHp - p.hp, Math.round(p.maxHp * EXPLORATION.springHealPct));
+        p.hp += heal;
+        it.cooldown = EXPLORATION.springCooldown;
+        this.emit({ type: 'spring-heal', pos: { ...it.pos }, amount: heal });
+      } else if (it.kind === 'cursedChest') {
+        if (d > it.radius || p.hp <= p.maxHp * EXPLORATION.cursedMinHpPct) continue;
+        it.used = true;
+        const hpCost = Math.max(1, Math.round(p.maxHp * EXPLORATION.cursedHpCostPct));
+        p.hp = Math.max(1, p.hp - hpCost);
+        p.hitFlash = Math.max(p.hitFlash, 0.14);
+        this.emit({ type: 'cursed-chest', pos: { ...it.pos }, hpCost });
+        this.spawnLootGold(it.pos, this.rng.int(EXPLORATION.cursedGold[0], EXPLORATION.cursedGold[1]));
+        this.spawnLootMaterial(it.pos, 'emberDust', EXPLORATION.cursedEmberDust);
+        this.spawnLootMaterial(it.pos, 'shard', EXPLORATION.cursedShard);
+        const baseIlvl = this.rift ? this.rift.itemIlvl : 4 + Math.floor(this.wave * 0.9);
+        const ilvl = Math.max(1, Math.min(30, baseIlvl + this.lootIlvlBonus));
+        const roll = this.rng.next();
+        const rarity: 'rare' | 'set' | 'legendary' =
+          roll < EXPLORATION.cursedLegendaryChance
+            ? 'legendary'
+            : roll < EXPLORATION.cursedLegendaryChance + EXPLORATION.cursedSetChance
+              ? 'set'
+              : 'rare';
+        this.spawnLootItem(it.pos, generateItem(this.rng, ilvl, { rarity }));
+      } else if (it.kind === 'breakable') {
+        if (d > EXPLORATION.breakReach) continue;
+        const attacking =
+          p.action.kind === 'attack' || p.action.kind === 'bulwark' || p.action.kind === 'gravebreaker';
+        if (!attacking) continue;
+        it.used = true;
+        const amount = it.materialAmount ?? 1;
+        const material = it.material ?? 'emberDust';
+        this.emit({ type: 'breakable-break', pos: { ...it.pos }, material, amount });
+        this.spawnLootGold(it.pos, this.rng.int(EXPLORATION.breakGold[0], EXPLORATION.breakGold[1]));
+        this.spawnLootMaterial(it.pos, material, amount);
+      }
+    }
+  }
 
   /** D-22 (A1): periodic/triggered behavior of the elite's single affix. */
   private updateEliteAffix(e: EnemyState, dt: number): void {

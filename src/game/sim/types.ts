@@ -332,6 +332,24 @@ export interface EnemyState {
   dead: boolean;
 }
 
+/** D-24 (C): in-zone exploration interactables (shrine / healing spring / cursed chest / breakable). */
+export type InteractableKind = 'shrine' | 'spring' | 'cursedChest' | 'breakable';
+
+export interface InteractableState {
+  id: string;
+  kind: InteractableKind;
+  pos: Vec2;
+  radius: number;
+  /** One-shot interactables (cursed chests / breakables) become used once triggered. */
+  used: boolean;
+  /** Remaining cooldown for repeatable shrines / springs. */
+  cooldown: number;
+  cooldownTotal: number;
+  /** Breakable flavour / material for the drop. */
+  material?: MaterialId;
+  materialAmount?: number;
+}
+
 /** D-22 (A1): telegraphed ground hazard left by the 暮蝕池 (gloamPool) elite affix. */
 export interface EliteHazardState {
   id: number;
@@ -585,7 +603,12 @@ export type SimEvent =
   | { type: 'elite-cast'; enemyId: number; affix: EliteAffixId; pos: Vec2 }
   | { type: 'elite-burst'; enemyId: number; affix: 'volatile'; pos: Vec2; radius: number }
   | { type: 'elite-pool'; pos: Vec2; radius: number; warn: number; duration: number }
-  | { type: 'ember-streak'; streak: number; pos: Vec2; reward?: 'heal' | 'resource' | 'gold'; amount?: number };
+  | { type: 'ember-streak'; streak: number; pos: Vec2; reward?: 'heal' | 'resource' | 'gold'; amount?: number }
+  // ---- D-24 (C) exploration interactables ----
+  | { type: 'shrine-bless'; pos: Vec2 }
+  | { type: 'spring-heal'; pos: Vec2; amount: number }
+  | { type: 'cursed-chest'; pos: Vec2; hpCost: number }
+  | { type: 'breakable-break'; pos: Vec2; material: MaterialId; amount: number };
 
 export type ActionNotice = NoticeReason;
 

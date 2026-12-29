@@ -2,7 +2,18 @@ import { z } from 'zod';
 import type { ChapterId } from './chapter';
 import type { LocaleKey } from './locales';
 
-export type QuestEventKind = 'kill' | 'wave' | 'chest' | 'equip' | 'enterZone' | 'bossKill' | 'talk';
+export type QuestEventKind =
+  | 'kill'
+  | 'wave'
+  | 'chest'
+  | 'equip'
+  | 'enterZone'
+  | 'bossKill'
+  | 'talk'
+  | 'shrine'
+  | 'spring'
+  | 'cursedChest'
+  | 'breakable';
 
 export interface QuestDef {
   id: string;
@@ -239,13 +250,53 @@ export const QUESTS: readonly QuestDef[] = [
     prereq: 'q.ch4.cathedral',
     reward: { gold: 320, xp: 560, shard: 3 },
   },
+  // ---- D-24 (C): NPC talk quests (hub conversation chain) ----
+  {
+    id: 'q.talk.mara',
+    nameKey: 'quest.talkMara.name',
+    descKey: 'quest.talkMara.desc',
+    event: 'talk',
+    match: 'mara',
+    target: 1,
+    reward: { gold: 20, xp: 25 },
+  },
+  {
+    id: 'q.talk.orrin',
+    nameKey: 'quest.talkOrrin.name',
+    descKey: 'quest.talkOrrin.desc',
+    event: 'talk',
+    match: 'orrin',
+    target: 1,
+    prereq: 'q.talk.mara',
+    reward: { gold: 20, xp: 25 },
+  },
+  {
+    id: 'q.talk.oldPell',
+    nameKey: 'quest.talkOldPell.name',
+    descKey: 'quest.talkOldPell.desc',
+    event: 'talk',
+    match: 'oldPell',
+    target: 1,
+    prereq: 'q.talk.orrin',
+    reward: { gold: 20, xp: 25 },
+  },
+  {
+    id: 'q.talk.elowen',
+    nameKey: 'quest.talkElowen.name',
+    descKey: 'quest.talkElowen.desc',
+    event: 'talk',
+    match: 'elowen',
+    target: 1,
+    prereq: 'q.talk.oldPell',
+    reward: { gold: 25, xp: 30 },
+  },
 ];
 
 const questDefSchema = z.object({
   id: z.string().min(1),
   nameKey: z.string().min(1),
   descKey: z.string().min(1),
-  event: z.enum(['kill', 'wave', 'chest', 'equip', 'enterZone', 'bossKill', 'talk']),
+  event: z.enum(['kill', 'wave', 'chest', 'equip', 'enterZone', 'bossKill', 'talk', 'shrine', 'spring', 'cursedChest', 'breakable']),
   target: z.number().int().min(1),
   match: z.string().min(1).optional(),
   prereq: z.string().optional(),

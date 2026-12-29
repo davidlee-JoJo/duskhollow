@@ -2464,6 +2464,75 @@ export class GameScene extends Phaser.Scene {
           }
           break;
         }
+        // ---- D-24 (C): exploration interactables ----
+        case 'shrine-bless': {
+          pushToast('toast.shrineBless', {}, 'loot');
+          sfx.play('guard');
+          this.spawnVfxFrame('holyBurst', ev.pos, { display: 190, duration: 0.75, yOffset: -14, alpha: 0.9 });
+          this.spawnVfxFrame('healRing', ev.pos, { display: 150, duration: 0.65, yOffset: 2, alpha: 0.9 });
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: 1.6,
+            age: 0,
+            duration: 0.6,
+            color: C.amberBright,
+            width: 3,
+            fill: true,
+          });
+          questEventAction('shrine');
+          forceHud = true;
+          break;
+        }
+        case 'spring-heal': {
+          pushToast('toast.springHeal', { amount: ev.amount }, 'loot');
+          sfx.play('potion');
+          this.spawnVfxFrame('healRing', ev.pos, { display: 170, duration: 0.7, yOffset: 2, alpha: 0.9 });
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: 1.3,
+            age: 0,
+            duration: 0.55,
+            color: C.teal,
+            width: 2.6,
+            fill: true,
+          });
+          questEventAction('spring');
+          forceHud = true;
+          break;
+        }
+        case 'cursed-chest': {
+          pushToast('toast.cursedChest', { amount: ev.hpCost }, 'warn');
+          pulseHurt();
+          this.shake(160, 0.008);
+          sfx.play('impact');
+          sfx.play('coin');
+          this.spawnVfxFrame('violetBurst', ev.pos, { display: 210, duration: 0.65, yOffset: -8, alpha: 0.9 });
+          this.spawnVfxFrame('goldFlare', ev.pos, { display: 170, duration: 0.65, yOffset: -24 });
+          this.fx.push({
+            kind: 'ring',
+            pos: { ...ev.pos },
+            radius: 1.7,
+            age: 0,
+            duration: 0.58,
+            color: 0xb59cff,
+            width: 3.6,
+            fill: true,
+          });
+          questEventAction('cursedChest');
+          forceHud = true;
+          break;
+        }
+        case 'breakable-break': {
+          pushToast('toast.breakable', {}, 'info');
+          sfx.play('pickup');
+          this.spawnImpactDebris(ev.pos, 0.45, [C.amberBright, C.amberDeep, C.stoneLight, C.slatePale]);
+          this.spawnVfxFrame('lootDust', ev.pos, { display: 120, duration: 0.5, yOffset: -4, alpha: 0.9 });
+          questEventAction('breakable');
+          forceHud = true;
+          break;
+        }
         default:
           break;
       }
@@ -3177,6 +3246,62 @@ export class GameScene extends Phaser.Scene {
         g.fillEllipse(iso.x, iso.y + 4, rr.rx * 1.35, rr.ry * 1.35);
         g.lineStyle(2.4, 0xb891ff, pulse * (0.4 + 0.5 * fade));
         g.strokeEllipse(iso.x, iso.y + 3, rr.rx * 2, rr.ry * 2);
+      }
+    }
+
+    // D-24 (C): exploration interactables (shrine / healing spring / cursed chest / breakables).
+    for (const it of sim.interactables) {
+      if (it.used && (it.kind === 'breakable' || it.kind === 'cursedChest')) continue;
+      const iso = isoProject(it.pos.x, it.pos.y);
+      const pulse = 0.5 + 0.5 * Math.sin(time * 4 + iso.x * 0.05);
+      const ready = it.cooldown <= 0;
+      if (it.kind === 'shrine') {
+        const rr = isoEllipseRadii(it.radius * 0.95);
+        g.fillStyle(ready ? 0x86d7d2 : 0x4c5c66, ready ? 0.1 + 0.05 * pulse : 0.05);
+        g.fillEllipse(iso.x, iso.y + 3, rr.rx * 2, rr.ry * 2);
+        g.lineStyle(2.4, ready ? 0xffd27a : 0x6f7a80, ready ? 0.55 + 0.3 * pulse : 0.3);
+        g.strokeEllipse(iso.x, iso.y + 3, rr.rx * 2, rr.ry * 2);
+        g.fillStyle(ready ? 0xffe6a3 : 0x7f868a, ready ? 0.9 : 0.5);
+        g.fillTriangle(iso.x, iso.y - 44 - pulse * 3, iso.x + 8, iso.y - 28, iso.x - 8, iso.y - 28);
+        g.fillStyle(ready ? 0x86d7d2 : 0x5a6368, 0.8);
+        g.fillRect(iso.x - 3, iso.y - 27, 6, 20);
+        g.fillStyle(0x15161c, 0.85);
+        g.fillEllipse(iso.x, iso.y + 2, 26, 11);
+      } else if (it.kind === 'spring') {
+        const rr = isoEllipseRadii(it.radius * 0.92);
+        g.fillStyle(ready ? 0x3f9fb0 : 0x3c5960, ready ? 0.3 + 0.08 * pulse : 0.14);
+        g.fillEllipse(iso.x, iso.y + 3, rr.rx * 2, rr.ry * 2);
+        g.lineStyle(2, ready ? 0x9fe8ee : 0x5b7378, ready ? 0.6 : 0.3);
+        g.strokeEllipse(iso.x, iso.y + 3, rr.rx * 2, rr.ry * 2);
+        g.lineStyle(1.4, 0xcff7fa, ready ? 0.35 + 0.25 * pulse : 0.15);
+        g.strokeEllipse(iso.x, iso.y + 3, rr.rx * 1.25 + pulse * 6, rr.ry * 1.25 + pulse * 3);
+        g.lineStyle(1.2, 0xffffff, ready ? 0.22 : 0.1);
+        g.strokeEllipse(iso.x, iso.y + 3, rr.rx * 0.65 + pulse * 3, rr.ry * 0.65 + pulse * 1.5);
+      } else if (it.kind === 'cursedChest') {
+        const rr = isoEllipseRadii(it.radius * 0.95);
+        g.fillStyle(0x7a4cff, 0.12 + 0.06 * pulse);
+        g.fillEllipse(iso.x, iso.y + 3, rr.rx * 2, rr.ry * 2);
+        g.lineStyle(2.4, 0xb59cff, 0.55 + 0.25 * pulse);
+        g.strokeEllipse(iso.x, iso.y + 3, rr.rx * 2, rr.ry * 2);
+        g.fillStyle(0x181420, 0.96);
+        g.fillRect(iso.x - 14, iso.y - 22, 28, 18);
+        g.fillStyle(0x2c2540, 0.96);
+        g.fillRect(iso.x - 14, iso.y - 30, 28, 9);
+        g.lineStyle(1.6, 0xc9a6ff, 0.8);
+        g.strokeRect(iso.x - 14, iso.y - 30, 28, 26);
+        g.fillStyle(0xffe08a, 0.95);
+        g.fillCircle(iso.x, iso.y - 17, 2.6);
+      } else {
+        // breakable
+        const rr = isoEllipseRadii(0.55);
+        g.fillStyle(0x2a2020, 0.5);
+        g.fillEllipse(iso.x, iso.y + 2, rr.rx * 2, rr.ry * 2);
+        g.fillStyle(0x6e5a46, 0.98);
+        g.fillTriangle(iso.x - 12, iso.y - 2, iso.x - 4, iso.y - 24, iso.x + 5, iso.y - 2);
+        g.fillStyle(0x8f7a5e, 0.95);
+        g.fillTriangle(iso.x - 2, iso.y - 2, iso.x + 6, iso.y - 18, iso.x + 13, iso.y - 2);
+        g.lineStyle(1.4, 0xffc66b, 0.35 + 0.25 * pulse);
+        g.lineBetween(iso.x - 5, iso.y - 14, iso.x + 3, iso.y - 8);
       }
     }
 

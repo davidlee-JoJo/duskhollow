@@ -3,7 +3,7 @@ import { classKit } from '../content/classes';
 import { HUB_NPCS, HUB_PLATES, type HubNpcId } from '../content/hub';
 import { classCrestUrl, mapArtUrl, npcArtUrl, tabIconUrl } from '../app/assets';
 import { useT } from '../app/i18n';
-import { setZoneAction, useUi } from '../app/store';
+import { questEventAction, setZoneAction, useUi } from '../app/store';
 import { sfx } from '../game/audio/Sfx';
 import { isChapterCleared, isChapterUnlocked } from '../game/sim/chapter';
 import { activeHubPlateId } from '../game/sim/hub';
@@ -50,6 +50,8 @@ export function HubView({ onPause, onOpenBuild, onOpenInventory }: HubViewProps)
     sfx.unlock();
     sfx.play('uiClick');
     sfx.play('uiOpen');
+    // D-24 (C): talking to a hub NPC advances the talk quest chain.
+    questEventAction('talk', id);
     setActiveNpc(id);
   };
 

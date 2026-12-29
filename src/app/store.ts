@@ -62,7 +62,7 @@ import {
   type HubState,
   type ZoneId,
 } from '../game/sim/hub';
-import type { CodexCategory } from '../content/hub';
+import type { BountyEventKind, CodexCategory } from '../content/hub';
 import type { ProvingTrialId } from '../content/proving';
 import {
   AUTOSAVE_SLOT,
@@ -1108,8 +1108,8 @@ export function spendAttributeAction(attr: AttrId): void {
  */
 export function questEventAction(event: QuestEventKind, detail?: string): QuestDef[] {
   const res = applyQuestEvent(state.quests, event, detail);
-  const bountyHub =
-    event === 'kill' || event === 'wave' || event === 'chest' ? applyBountyEvent(state.hub, event) : state.hub;
+  // D-24 (C): bounties now also listen to exploration events (shrine / spring / cursedChest / breakable).
+  const bountyHub = applyBountyEvent(state.hub, event as BountyEventKind);
   if (res.quests === state.quests) {
     if (bountyHub !== state.hub) {
       setState({ ...state, hub: bountyHub });

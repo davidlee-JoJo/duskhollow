@@ -321,7 +321,7 @@ describe('D-5 — Chapter 1 quests & settlement', () => {
     let state = createInitialQuestState();
     expect(QUESTS.filter((q) => q.id.startsWith('q.ch1.'))).toHaveLength(4);
     expect(activeQuestsForContext(state, 'ch1').map((q) => q.id)).toEqual(['q.ch1.enter']);
-    expect(activeQuestsForContext(state, false).map((q) => q.id)).toEqual(['q.firstBlood', 'q.ironClad', 'q.emberTrial']);
+    expect(activeQuestsForContext(state, false).map((q) => q.id)).toEqual(['q.firstBlood', 'q.ironClad', 'q.emberTrial', 'q.talk.mara']);
 
     // Entering the proving ground does not advance the chapter quest.
     state = applyQuestEvent(state, 'enterZone', 'proving').quests;
