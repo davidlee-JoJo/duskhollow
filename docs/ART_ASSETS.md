@@ -1,6 +1,6 @@
 # 美術資產清單（art/raw → public/assets/art）
 
-> 更新：**2026-12-28（D-18 場景道具／掉落物／UI 圖示全透明去背生成：ComfyUI Z-Image-Turbo 生成 18 張透明 PNG——`props/` 6 張（`prop-pillar`／`prop-brazier`／`prop-rubble`／`prop-chest-closed`／`prop-chest-open`／`prop-fallen-hero`）、`loot/` 4 張（`loot-gold`／`loot-emberDust`／`loot-shard`／`loot-gloamResidue`）、`ui/` 8 張（`icon-pause`／`icon-arrow`／`icon-voice`＋`rarity-{common,magic,rare,legendary,set}`）；新 `scripts/process-d18-art.ps1`（白底 flood-fill 去背／連通域清雜點／erode 去白邊／premultiplied bicubic 縮放／bottom anchor 0.96）；HUD 暫停／箭頭／喇叭與背包稀有度 mark 改 raster；場景寶箱／石柱／火盆／石堆／倒地勇者／地面掉落物（金幣堆、3 材料、物品圖示框）全部改吃透明生成圖，原向量只留缺檔 fallback；raw 在 ignored `art/incoming/generated/{scene,loot,ui}/`（`z-image-turbo_00066_.png`–`00142_.png`，共 77 張，不進 repo）；詳 §3.9；正常遊玩頁面 0 個 SVG（僅 `ItemGlyph` 防禦 fallback 保留 SVG））**；D-17 全物品／材料／動作圖示：ComfyUI Z-Image-Turbo 生成 27 個新 256×256 PNG（24 缺圖基底＋`emberDust`／`shard`／`gloamResidue`；`items/` 8→35 檔）＋`ui/action-dodge.png`／`action-potion.png`（HUD 閃避／藥水改 raster）；新 `scripts/process-d17-icons.ps1` 去白邊／bbox 裁切放大／底色正規化 #16161b；raw 在 ignored `art/incoming/generated/items/`（`z-image-turbo_00014_.png`–`00065_.png`，不進 repo）；詳 §3.8；殘留 SVG 只剩語意字形 `RarityMark`／`PauseIcon`／`ArrowIcon`／`VoiceIcon` 與 `ItemGlyph` fallback）**；D-16 灰燼試煉場專屬底板：ComfyUI Z-Image-Turbo 生成 `maps/map-proving.jpg`（§3.7，maps 17→18 張、`PROVING_ARENA_PLATE`、raw 最終選用 `z-image-turbo_00013_.png`；前兩批實機 QA WARN 後重生；raw 全在 ignored `art/incoming/generated/art/`，不進 repo；D-16 無新增音訊）**；D-15 自製生成素材：ComfyUI Z-Image-Turbo 生成裂隙底板 `maps/map-rift-void.jpg`（§3.6，maps 16→17 張、`RIFT_ARENAS` 10 模組）、ACE-Step 1.5 生成裂隙配樂 `audio/music_rift.ogg`、Voice Stack BlueMagpie-TTS 生成標題序章朗讀 `audio/vo_title_zh.mp3`／`vo_title_en.mp3`（§5.5，`public/assets/audio/` 65→68 檔）；raw 生成原檔在 ignored `art/incoming/generated/`，不進 repo）**；2026-12-24（D-8 第三章／D8 Art Pack、D-9 第四章＋三結局／raw B4 P1＋KEY_ENDING、CH4 Art Pack 4 張皆已接入，見 §0／§3.2–§3.5；全 Boss P1–P3、CH1–CH4 敵人專屬 atlas；D-10 終局系統（暮蝕裂隙＋重宣誓約）、D-11（暮蝕鍛造＋裂隙擴充）、D-12（詞綴昇華＋背景分頁暫停音樂）、D-13（全螢幕初始標題畫面＋現代模式單一化；沿用既有 `title-bg.jpg`／`emblem.jpg`）與 D-14（暮蝕鎖定重鑄）皆無新增美術／音訊素材——D-10 裂隙 6 模組重用 `maps/map-ch{1,2,3,4}-a.jpg`／`map-ch4-b.jpg`／`map-ch4-boss.jpg`，D-11 再擴充為 9 模組（+`ch1-b`／`ch2-b`／`ch3-b` 的 `map-ch1-b.jpg`／`map-ch2-b.jpg`／`map-ch3-b.jpg`）與 7 詞綴，全部沿用已接入的 Boss P1–P3 立繪、`ACTOR_ATLASES` 13 張 atlas 與既有 7 配樂／3 環境／55 音效）**；2026-12-23（D-4 灰燼堡樞紐完成：`npc/{mara,orrin,oldPell,elowen}.png`、`maps/map-ch1-hub.jpg`、`ui/tab-*.png` 8 張已接入，見 §3.5；**D-5 第一章接入：`maps/map-ch1-a.jpg`（泣松林底圖）、`maps/map-ch1-b.jpg`（沉鐘禮拜堂冷色遮罩氛圍底圖）、`maps/map-ch1-boss.jpg`（鳴鐘塔底圖）、`boss/bellwarden-p1..p3.png`（鳴鐘守 3 階段立繪／Boss 血條頭像）、`sprites/briarhound.png`／`sprites/shrike.png`（棘犬／屍鴉 atlas）**；**D-6 音訊接入：`DUSKHOLLOW_Audio_Pack.zip` 65 檔經 `scripts/process-audio.ps1` 輸出到 `public/assets/audio/` 並接入 `Sfx.ts`／`AudioDirector`，見 §5（5.1–5.3 收件與驗證、5.4 接入紀錄）**；§3.1–3.4 為 2026-12-21 下午 Missing Art Pack 31 張之後製、QA 與偏差）
+> 更新：**2026-12-28（D-19 打磨套裝：items 35／props 6／loot 4 共 45 張 PNG→WebP（4.64→0.56 MB，§3.10）；`vfx-01/02` 既有貼圖接入 12 個乾淨格（§3.10）；章節樞紐底圖沿用 `maps/map-ch{1..4}-hub.jpg`（§3.10）；ACE-Step 生成 CH2–4 六首 118.8 s 配樂 `music_ch{2,3,4}_{explore,boss}.ogg`，公開音檔 74 檔／`MUSIC_TRACKS` 14，未經人耳試聽（§5.6））；D-18 場景道具／掉落物／UI 圖示全透明去背生成：ComfyUI Z-Image-Turbo 生成 18 張透明 PNG——`props/` 6 張（`prop-pillar`／`prop-brazier`／`prop-rubble`／`prop-chest-closed`／`prop-chest-open`／`prop-fallen-hero`）、`loot/` 4 張（`loot-gold`／`loot-emberDust`／`loot-shard`／`loot-gloamResidue`）、`ui/` 8 張（`icon-pause`／`icon-arrow`／`icon-voice`＋`rarity-{common,magic,rare,legendary,set}`）；新 `scripts/process-d18-art.ps1`（白底 flood-fill 去背／連通域清雜點／erode 去白邊／premultiplied bicubic 縮放／bottom anchor 0.96）；HUD 暫停／箭頭／喇叭與背包稀有度 mark 改 raster；場景寶箱／石柱／火盆／石堆／倒地勇者／地面掉落物（金幣堆、3 材料、物品圖示框）全部改吃透明生成圖，原向量只留缺檔 fallback；raw 在 ignored `art/incoming/generated/{scene,loot,ui}/`（`z-image-turbo_00066_.png`–`00142_.png`，共 77 張，不進 repo）；詳 §3.9；正常遊玩頁面 0 個 SVG（僅 `ItemGlyph` 防禦 fallback 保留 SVG））**；D-17 全物品／材料／動作圖示：ComfyUI Z-Image-Turbo 生成 27 個新 256×256 PNG（24 缺圖基底＋`emberDust`／`shard`／`gloamResidue`；`items/` 8→35 檔）＋`ui/action-dodge.png`／`action-potion.png`（HUD 閃避／藥水改 raster）；新 `scripts/process-d17-icons.ps1` 去白邊／bbox 裁切放大／底色正規化 #16161b；raw 在 ignored `art/incoming/generated/items/`（`z-image-turbo_00014_.png`–`00065_.png`，不進 repo）；詳 §3.8；殘留 SVG 只剩語意字形 `RarityMark`／`PauseIcon`／`ArrowIcon`／`VoiceIcon` 與 `ItemGlyph` fallback）**；D-16 灰燼試煉場專屬底板：ComfyUI Z-Image-Turbo 生成 `maps/map-proving.jpg`（§3.7，maps 17→18 張、`PROVING_ARENA_PLATE`、raw 最終選用 `z-image-turbo_00013_.png`；前兩批實機 QA WARN 後重生；raw 全在 ignored `art/incoming/generated/art/`，不進 repo；D-16 無新增音訊）**；D-15 自製生成素材：ComfyUI Z-Image-Turbo 生成裂隙底板 `maps/map-rift-void.jpg`（§3.6，maps 16→17 張、`RIFT_ARENAS` 10 模組）、ACE-Step 1.5 生成裂隙配樂 `audio/music_rift.ogg`、Voice Stack BlueMagpie-TTS 生成標題序章朗讀 `audio/vo_title_zh.mp3`／`vo_title_en.mp3`（§5.5，`public/assets/audio/` 65→68 檔）；raw 生成原檔在 ignored `art/incoming/generated/`，不進 repo）**；2026-12-24（D-8 第三章／D8 Art Pack、D-9 第四章＋三結局／raw B4 P1＋KEY_ENDING、CH4 Art Pack 4 張皆已接入，見 §0／§3.2–§3.5；全 Boss P1–P3、CH1–CH4 敵人專屬 atlas；D-10 終局系統（暮蝕裂隙＋重宣誓約）、D-11（暮蝕鍛造＋裂隙擴充）、D-12（詞綴昇華＋背景分頁暫停音樂）、D-13（全螢幕初始標題畫面＋現代模式單一化；沿用既有 `title-bg.jpg`／`emblem.jpg`）與 D-14（暮蝕鎖定重鑄）皆無新增美術／音訊素材——D-10 裂隙 6 模組重用 `maps/map-ch{1,2,3,4}-a.jpg`／`map-ch4-b.jpg`／`map-ch4-boss.jpg`，D-11 再擴充為 9 模組（+`ch1-b`／`ch2-b`／`ch3-b` 的 `map-ch1-b.jpg`／`map-ch2-b.jpg`／`map-ch3-b.jpg`）與 7 詞綴，全部沿用已接入的 Boss P1–P3 立繪、`ACTOR_ATLASES` 13 張 atlas 與既有 7 配樂／3 環境／55 音效）**；2026-12-23（D-4 灰燼堡樞紐完成：`npc/{mara,orrin,oldPell,elowen}.png`、`maps/map-ch1-hub.jpg`、`ui/tab-*.png` 8 張已接入，見 §3.5；**D-5 第一章接入：`maps/map-ch1-a.jpg`（泣松林底圖）、`maps/map-ch1-b.jpg`（沉鐘禮拜堂冷色遮罩氛圍底圖）、`maps/map-ch1-boss.jpg`（鳴鐘塔底圖）、`boss/bellwarden-p1..p3.png`（鳴鐘守 3 階段立繪／Boss 血條頭像）、`sprites/briarhound.png`／`sprites/shrike.png`（棘犬／屍鴉 atlas）**；**D-6 音訊接入：`DUSKHOLLOW_Audio_Pack.zip` 65 檔經 `scripts/process-audio.ps1` 輸出到 `public/assets/audio/` 並接入 `Sfx.ts`／`AudioDirector`，見 §5（5.1–5.3 收件與驗證、5.4 接入紀錄）**；§3.1–3.4 為 2026-12-21 下午 Missing Art Pack 31 張之後製、QA 與偏差）
 > 原始檔：`art/raw/`（由 `DUSKHOLLOW_Launch_Art_Pack.zip` 解壓，**56 張 PNG ＋ MANIFEST.json，原檔未修改**）；外部新圖在 `art/incoming/`（由 `DUSKHOLLOW_Missing_Art_Pack.zip` 解壓，**31 張 PNG ＋ notes.md ＋ MANIFEST.json**；其後 **D8 Art Pack 8 張**＋`D8_notes.md`／`D8_MANIFEST.json`、**CH4 Art Pack 4 張**＋`CH4_notes.md`／`CH4_MANIFEST.json`，原檔皆未修改；2026-12-24 更新）
 > 後製輸出：`public/assets/art/`（僅去背／裁切／縮放／JPEG 壓縮，未重繪、未加文字）
 > 來源與授權：所有原圖均由使用者以外部 AI 生成（raw：規格見 `docs/ART_PROMPT_PACK.md`；incoming：Gemini Image Generation 2K，見 `art/incoming/notes.md` 與 `MANIFEST.json`）；無第三方或既有作品素材。後製由本專案腳本完成（`scripts/process-incoming-art.ps1`、`scripts/process-p2d-art.ps1` 等），無額外授權限制。
@@ -337,6 +337,50 @@
   - 實機截圖（`visual-qa`，912×686 CSS／dpr 1.25）：標題（舊 voice 00084）PASS；背包 PASS（10px 稀有度 mark 可辨、0 SVG）；石柱＋火盆 PASS；關閉寶箱＋石堆 PASS；打開寶箱＋掉落物首輪 WARN（右框 icon 過黑、紫晶過大、物件重疊）→ 已加掉落裝備暖色 14% 提亮、縮小材料（gloamResidue 24／emberDust 28／shard 26）、`GameSim` 散佈 0.65／0.95／1.15，最終重截待確認；倒地勇者 PASS（完整主體版＋橢圓地面陰影；去背預覽近看仍有少量灰影）。
 - **限制**：AI 透明去背非真 alpha 生成，邊緣以 flood-fill＋erode＋premultiplied bicubic 處理；fallen-hero（00131 完整主體版）近看仍有少量灰褐陰影與披風白點（實機 1x 深底可接受）；brazier 焰舌夾縫底部仍有極少量奶白（1x 幾乎不可見）；場景道具大小為固定 `display`，未依 `ob.height`／`footRadius` 縮放（同 kind 共用 sprites）；寶箱 closed／open 為兩張獨立生成圖，非像素級同一模型；掉落物品改用 35 張既有 item 圖示（深色方底）＋稀有度色框＋暖色提亮，非透明；icon-voice 00142 喇叭口內側有一條多餘深紫捲線（18px 不可見）；raw 只在 ignored `art/incoming/generated/{scene,loot,ui}/`（`00066`–`00142`，共 77 張），clone 無法直接重產（prompt、raw 對應表與後製腳本已入庫）；`ItemGlyph` fallback 仍為 SVG（正常遊玩不顯示，實機頁面 0 個 SVG）；`vfx-01..02` 仍未接入；Lighthouse 本輪未重跑（新增 18 透明 PNG 約 1.87 MB；GameScene 另預載 35 張 item PNG 約 2.85 MB）。
 
+### 3.10 D-19 打磨套裝：WebP 轉檔、VFX 接入、章節樞紐底圖（2026-12-28）
+
+> D-19 **無新生成圖片**。三項美術／視聽資產工作：F2 既有物品／道具／掉落物 PNG→WebP；D1 把既有 `vfx-01.png`／`vfx-02.png` 接入戰鬥事件；B3 把既有章節樞紐底圖接進 `HUB_PLATES`。音訊（D2 六首配樂）見 §5.6。
+
+**(1) F2 WebP 轉檔（`scripts/convert-art-webp.ps1`，新）**
+
+| 目錄 | 來源 | 輸出 | 設定 | 體積 |
+|---|---|---|---|---|
+| `public/assets/art/items/` | 35 張 PNG | 35 張 `.webp` | ffmpeg libwebp `-q:v 92`（有 alpha） | 2,845,686 B → 315,572 B |
+| `public/assets/art/props/` | 6 張透明 PNG | 6 張 `.webp` | `-q:v 92` | 1,698,693 B → 218,776 B |
+| `public/assets/art/loot/` | 4 張透明 PNG | 4 張 `.webp` | `-q:v 90` | 100,339 B → 22,328 B |
+| **合計** | **45 張 PNG** | **45 張 WebP** | | **4,644,718 B → 556,676 B（12%）** |
+
+- 腳本以暫存 `%TEMP%\opencode\ffmpeg.exe`（libwebp；非專案依賴）；`-CheckOnly` 不需 ffmpeg 即可檢查輸出數與殘留 PNG。轉檔後工作樹移除原 PNG（可從 git 歷史回溯）；D-17／D-18 後製腳本仍輸出 PNG，重跑後需再執行本腳本。
+- `warMaul`（D-17 最暗者之一）套 `eq=gamma=1.28:brightness=0.015:saturation=1.03` 提亮（mean luma 22.6 → 約 34）；其餘 34 張原色轉檔。
+- 程式同步：`assets.ts::itemArtUrl`、`render/sceneArt.ts`（`file` 改 `.webp`）、`render/sprites.test.ts` glob 只認 `.webp` 且期待 items 35／props 6／loot 4 檔、不得殘留同名 PNG。dev 實測背包 53 張 item WebP 0 broken、0 張 item PNG、0 SVG；`visual-qa` PASS（無壓縮塊；2×2 大格 warMaul 清晰、亮度適中）。
+- 未轉檔：大型 PNG（`sprites/` 11.2 MB、`boss/` 5.92 MB、`vfx/` 3.3 MB）本輪不動。
+
+**(2) D1 VFX 接入（沿用 `vfx/vfx-01.png`／`vfx-02.png`，無新素材）**
+
+> 兩張皆 1024×1024 RGB 4×4 格、黑底加法貼圖。`visual-qa` 逐格檢視後只選 12 個乾淨格（無硬切邊／灰底）；其餘格（vfx-01 #5 四邊硬切且非純黑、#12 左緣硬切；vfx-02 #0／#1 左緣切、#8 四邊暗暈被切且偏暗、#9 上下硬切、#12 上下尾端被切）不使用。新 `src/game/render/vfxArt.ts`（`VFX_FRAMES`／`vfxAtlasLoadList`）＋`GameScene` 以 ADD blend sprites（depth 2002、grow 1.16、alpha×(1−t²)、同時上限 48）播放；showcase 截圖 `visual-qa` PASS（6 特效無黑底方塊、亮度協調；低度觀察 frostRing 偏大、fireSmoke 偏白）。
+
+| 鍵 | 貼圖格 | 用途範例 |
+|---|---|---|
+| `goldBurst` | vfx-01 #3 | 一般敵人死亡（104ms） |
+| `fireRing` | vfx-01 #4 | cinder-sweep／meteor-impact／Boss forge 攻擊 |
+| `fireSmoke` | vfx-01 #8 | 重裝敵人死亡（150ms） |
+| `groundSlam` | vfx-01 #13 | 重擊／敵人砸地／隕石落地 |
+| `goldShockwave` | vfx-01 #14 | 命中回饋／一般 Boss 攻擊 |
+| `arcaneRing` | vfx-01 #15 | 升級／裂隙清關 |
+| `acidSplash` | vfx-02 #2 | venom-cloud／Boss tide 攻擊 |
+| `frostRing` | vfx-02 #4 | frost-nova／Boss toll 攻擊 |
+| `violetBurst` | vfx-02 #10 | brand-detonate／mark-burst／Boss eclipse 攻擊 |
+| `healRing` | vfx-02 #13 | 藥水治療 |
+| `lootDust` | vfx-02 #14 | 稀有掉落拾取（92ms） |
+| `goldFlare` | vfx-02 #15 | 傳奇／套裝拾取（124ms）／升級／Boss 倒下（280ms）／裂隙清關 |
+
+- 另有開箱（goldShockwave）、Boss 金色死亡環（金環＋金耀）等；VFX sprite 於 `resetRunState`／`onShutdown` 全部 destroy；全為單格 sprite（非序列動畫），以縮放＋淡出呈現，是既有向量特效的加法疊圖。
+
+**(3) B3 章節樞紐底圖（沿用既有 `maps/map-ch{1..4}-hub.jpg`，無新生成）**
+
+- 四張底圖皆 1920×1080、無文字／水印（ch1 自 D-4 使用；ch2–4 自 D-19 接入）。`content/hub.ts::HUB_PLATES` 以章節進度選圖（`sim/hub.ts::activeHubPlateId` 取最遠已解鎖未通關章節，四章全通關留 ch4、重宣誓約回 ch1），每張有獨立的 `hub.plate.*` eyebrow／title／subtitle 與 4 個 NPC 站位（`npcPos`）。
+- `visual-qa` 以 130×170px 覆蓋框檢視四張圖 NPC 站位不遮主視覺；dev 實測只截 ch1 灰燼堡（cycle 2 存檔），ch2–4 未逐一實機截圖。
+
 ## 4. 後製原則（延續）
 
 1. **原圖不動**：`art/raw/` 只新增、不覆蓋、不刪除；`art/incoming/` 原圖同樣不覆蓋（新版用 `-v2` 檔名）。
@@ -391,7 +435,7 @@
 
 ### 5.5 D-15 生成音訊：ACE-Step `music_rift.ogg`＋Voice Stack TTS 標題序章（2026-12-28）
 
-> 本機 MCP 工具生成（ACE-Step 1.5／Voice Stack BlueMagpie-TTS）；raw 原檔在 `art/incoming/generated/audio/` 與 `art/incoming/generated/voice/`（`.gitignore` 排除、只在本機、**不入庫**），`art/incoming/audio/` 交付包 65 檔保持不變。`public/assets/audio/` 現 **68 檔**＝55 SFX WAV＋8 配樂 OGG（交付 7＋`music_rift`）＋3 環境 OGG＋2 TTS VO MP3。`audio.test.ts` 同步（公開音檔 68、`MUSIC_TRACKS` 8、VO 2）。
+> 本機 MCP 工具生成（ACE-Step 1.5／Voice Stack BlueMagpie-TTS）；raw 原檔在 `art/incoming/generated/audio/` 與 `art/incoming/generated/voice/`（`.gitignore` 排除、只在本機、**不入庫**），`art/incoming/audio/` 交付包 65 檔保持不變。D-15 當時 `public/assets/audio/` **68 檔**＝55 SFX WAV＋8 配樂 OGG（交付 7＋`music_rift`）＋3 環境 OGG＋2 TTS VO MP3（**D-19 後為 74 檔／14 配樂，見 §5.6**）。D-15 時 `audio.test.ts` 同步（公開音檔 68、`MUSIC_TRACKS` 8、VO 2）。
 
 **(1) `music_rift.ogg`（裂隙專屬配樂）**
 
@@ -417,3 +461,21 @@
 | 驗證 | `tools.voice.transcribe` ASR 校驗：zh 可辨識大部分（同音字「暮淵→墓淵」「餘燼→于禁」「承誓者→城市者」等）、en 可辨識；**未經人耳試聽**。 |
 | 接入 | 新 `src/game/audio/voice.ts`：`titleVoiceFile(locale)`（`en` → `vo_title_en.mp3`、其餘 → `vo_title_zh.mp3`）；`VoiceOver`（`setEnabled`／`setVolume(0–100)`／`play(file, onState)`／`stop`／`isPlaying`；`new Audio(audioUrl(file))` HTMLAudioElement，事件 `ended`／`error` 回報 `false`；無 `Audio` 的 Node 安全 no-op）；singleton `voiceOver`。`App.tsx`：`voicePlaying` state、`handleToggleTitleVoice`（播放／停止切換；`handleTitleEnter` 與 sound 關閉時停止）、`voiceOver.setEnabled(sound)`／`setVolume(masterVolume)`、unmount cleanup。`TitleScreen.tsx`：CTA 旁「聆聽序章／停止朗讀」副按鈕（`VoiceIcon`、`aria-pressed`、`.is-playing` 紫框紫底）、global Enter／Space 在按鈕聚焦時 return、`onEnterRef`、`setTimeout(0)` 回焦 CTA。locale `title.voice`／`title.voiceStop`；`global.css` `.title-screen__actions`／`__voice`／`__voice-icon`。 |
 | 授權／備註 | Voice Stack BlueMagpie-TTS 本機合成（AI 生成語音、非真人錄音；無第三方聲音克隆）；不自動播放、只在標題畫面手動點按鈕；無獨立語音量分軌（跟隨總開關與主音量）；無逐字字幕。日後商業發行前需再檢視各生成模型（ComfyUI workflow 模型、BlueMagpie-TTS、ACE-Step）授權條款。 |
+
+### 5.6 D-19 生成音訊：ACE-Step CH2–4 六首探索／首領配樂（2026-12-28）
+
+> 本機 `acestep` MCP（ACE-Step 1.5，MIT）`generate_music` 生成 6 首 120 s 器樂；raw 在 ignored `art/incoming/generated/music/`（6 對 FLAC＋JSON，**不入庫**；JSON metadata 含本機服務端點，勿抄入 repo 或文件）。`art/incoming/audio/` 交付包 65 檔不變。輸出後 `public/assets/audio/` **74 檔**＝55 SFX WAV＋14 配樂 OGG（交付 7＋D-15 `music_rift`＋D-19 六首）＋3 環境 OGG＋2 TTS VO MP3；`assets.ts::MUSIC_TRACKS` 14；`audio.test.ts` 同步（公開音檔 74、`music_.*\.ogg` 14、generated 7 首＝`music_rift`＋六首）。**六首均未經人耳試聽**（僅 ffmpeg 解碼／LUFS／TP 量測與單元測試）。
+
+| 輸出 | raw（`generated/music/acestep_20261228-`） | seed（task id 前 8 碼） | prompt 摘要 | BPM／Key | 後製 gain | LUFS／TP | 大小 |
+|---|---|---|---|---|---|---|---|
+| `music_ch2_explore.ogg` | 155153 | 2627880030（1933eb91） | dark fantasy ambient orchestral, drowned marsh & sunken library, low cello drone, distant wordless choir pads, music box celesta, soft harp, wet cavern reverb | 74／D Minor | +0.5 dB | −15.6／−0.5 | 2,080,599 B |
+| `music_ch2_boss.ogg` | 155224 | 2081481855（4517d849） | dark fantasy boss battle orchestral, tidebound curator, urgent low strings ostinato, pounding war drums, dark brass swells, eerie choir, churning water | 138／D Minor | −1.21 dB | −15.0／−2.3 | 2,348,876 B |
+| `music_ch3_explore.ogg` | 155253 | 3493931264（020b06b3） | dark fantasy industrial orchestral, ember forge mines, low brass drone, distant anvil strikes, pulsing bass strings, furnace rumble | 84／C Minor | −1.42 dB | −14.9／−2.4 | 2,241,328 B |
+| `music_ch3_boss.ogg` | 155319 | 3825943979（7e7bb0ff） | dark fantasy boss battle orchestral, molten regent forge, pounding anvil percussion, aggressive low brass, tremolo strings, dark choir shouts | 148／C Minor | −1.78 dB | −15.0／−2.5 | 2,391,393 B |
+| `music_ch4_explore.ogg` | 155352 | 2429946422（33683bfa） | dark fantasy gothic ambient orchestral, sunless throne & ash cathedral, pipe organ drone, cold high strings, sparse distant bells, hushed choir, ashen wind | 66／E Minor | +0.02 dB | −15.0／−0.8 | 2,310,174 B |
+| `music_ch4_boss.ogg` | 155423 | 1017837803（35563ea6） | dark fantasy final boss orchestral, hollow sovereign, full wordless choir, pipe organ, heavy timpani & war drums, dark brass fanfare, driving strings | 150／E Minor | −1.93 dB | −15.2／−3.2 | 2,310,853 B |
+
+- 共通：`audio_duration:120`、`inference_steps:8`、`batch_size:1`、`vocal_language:'unknown'`、`lyrics:''`、wav/flac 48 kHz stereo；raw FLAC 為 48 kHz 立體聲。
+- 後製指令（暫存 `ffmpeg.exe`，非專案依賴）：`ffmpeg -t 118.8 -af "volume=<gain>dB,afade=t=in:st=0:d=0.25,afade=t=out:st=118.4:d=0.4" -ar 48000 -ac 2 -c:a libvorbis -q:a 5`（ch2_explore 以 TP ≤ −0.5 限制 gain 為 +0.5 dB）；輸出 118.8 s、約 −15 LUFS、共 13.69 MB。
+- 接入：`src/app/assets.ts` `MUSIC_TRACKS` 8→14；`src/game/audio/musicScenes.ts` `MUSIC_SPECS` 六首 `{ loop:true, seamFade:false, generated:true }`，`MUSIC_SCENES` ch2-a／ch2-b→`music_ch2_explore`、ch2-boss／ch2-boss-p3→`music_ch2_boss`（ch3／ch4 類推）；環境音仍 `amb_ch1_*` 三個 loop（CH2–4 無專屬環境音）；`AudioDirector` 未改。
+- 授權／備註：ACE-Step 1.5（MIT）生成器樂＋本專案後製；prompt／seed 已記錄；無第三方取樣。118.8 s 首 0.25 s 淡入／尾 0.4 s 淡出，**非無縫 loop**（`seamFade:false`）。CH2–4 每章僅一首 explore＋一首 boss（a／b 共用 explore、Boss P3 共用 boss）。**尚未人耳試聽**（D-15 `music_rift` 亦同）。
