@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import { initNativeShell } from './native';
 import { getGameBridge } from '../game/bridge';
 import { sfx } from '../game/audio/Sfx';
 import { audioDirector } from '../game/audio/AudioDirector';
@@ -96,6 +97,11 @@ export function App() {
   const [titleEntered, setTitleEntered] = useState(false);
   // D-15: TTS prologue narration playback state on the title screen.
   const [voicePlaying, setVoicePlaying] = useState(false);
+
+  // D-27: native Android shell (landscape lock, immersive bars, back button, background pause).
+  useEffect(() => {
+    void initNativeShell();
+  }, []);
 
   // Unlock WebAudio (SFX + music director) on the first user gesture (browser autoplay policy).
   useEffect(() => {

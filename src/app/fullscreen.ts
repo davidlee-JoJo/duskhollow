@@ -7,6 +7,8 @@
  *   tags make a Home Screen launch run fullscreen).
  */
 
+import { Capacitor } from '@capacitor/core';
+
 type FsDocument = Document & {
   webkitFullscreenEnabled?: boolean;
   webkitFullscreenElement?: Element | null;
@@ -42,6 +44,12 @@ export function isTouchDevice(): boolean {
 
 export function isStandaloneDisplay(): boolean {
   if (typeof window === 'undefined') return false;
+  // D-27: the Capacitor Android shell is always immersive full-screen; hide the web fullscreen button.
+  try {
+    if (Capacitor.isNativePlatform()) return true;
+  } catch {
+    // Ignore native bridge failures.
+  }
   try {
     if (
       window.matchMedia?.('(display-mode: standalone)').matches ||

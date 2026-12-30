@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { z } from 'zod';
 import { PLAYER } from '../content/combat';
 import type { LoadoutSlot, VariantTier } from '../content/skills';
@@ -416,8 +417,13 @@ const PROFILE_KEY = 'duskhollow.p2.profile';
 
 const volumeSchema = z.number().int().min(0).max(100).catch(100).default(100);
 
-/** D-21: touch-first devices (phones / tablets) start with the virtual joystick mode enabled. */
+/** D-21 / D-27: touch-first devices (phones / tablets, incl. the Android WebView shell) start with virtual joysticks. */
 function prefersCoarsePointer(): boolean {
+  try {
+    if (Capacitor.isNativePlatform()) return true;
+  } catch {
+    // Fall through to media-query detection on the web build.
+  }
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
   try {
     return window.matchMedia('(pointer: coarse)').matches;
@@ -1581,7 +1587,7 @@ export function respecAtElowenAction(): { ok: boolean; reason?: HubFailReason; c
 // export / import, clear with confirmation)
 // ---------------------------------------------------------------------------
 
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let saveTimer: number | null = null;
 let dirty = false;
 let hydrateStarted = false;
 

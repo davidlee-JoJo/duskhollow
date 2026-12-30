@@ -54,6 +54,16 @@ export function Modal({ open, labelledBy, onClose, dismissible = false, classNam
     if (open && dismissible) onClose?.();
   };
 
+  // D-27: Android hardware back closes dismissible dialogs (native.ts dispatches this event).
+  useEffect(() => {
+    if (!open) return;
+    const onNativeBack = () => {
+      if (dismissible) onClose?.();
+    };
+    window.addEventListener('duskhollow:native-back', onNativeBack);
+    return () => window.removeEventListener('duskhollow:native-back', onNativeBack);
+  }, [open, dismissible, onClose]);
+
   // Render into <body> so a modal opened from inside another modal (e.g. a
   // confirm dialog inside the pause screen) is a sibling in the DOM rather
   // than a nested <dialog>: closing a nested dialog also closes its ancestor
