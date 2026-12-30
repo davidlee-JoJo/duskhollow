@@ -1049,9 +1049,14 @@ export class GameScene extends Phaser.Scene {
     this.applyZoom();
   }
 
-  /** D-22: keep the hero slightly above center without eating too much of a phone-height view. */
-  private followOffsetY(): number {
-    return clamp(this.scale.height * 0.1, 28, 64);
+  /**
+   * D-28 follow-up: screen-space Y offset from the viewport centre (positive = hero lower on screen).
+   * The old -64 px put the hero one full sprite-height too high, where top HUD text / wave banners
+   * could overlap their body on phones. Shift down by one hero sprite height so the body clears it.
+   */
+  private followOffsetY(zoom = this.cameras.main.zoom || 1): number {
+    const display = classAtlas(this.sim.kit.id)?.display ?? 124;
+    return -64 + display * zoom;
   }
 
   private applyZoom(): void {
@@ -1063,8 +1068,7 @@ export class GameScene extends Phaser.Scene {
     const zoom = clamp(Math.min(w / 1180, h / 700), minZoom, 1.65);
     const cam = this.cameras.main;
     cam.setZoom(zoom);
-    // Keep the hero slightly above center so the HUD never covers them.
-    cam.setFollowOffset(0, -this.followOffsetY() / zoom);
+    cam.setFollowOffset(0, this.followOffsetY(zoom) / zoom);
   }
 
   private snapCamera(): void {
@@ -1073,11 +1077,11 @@ export class GameScene extends Phaser.Scene {
     this.followTarget.y = pos.y;
     const cam = this.cameras.main;
     const zoom = cam.zoom;
-    const offsetY = this.followOffsetY();
+    const offsetY = this.followOffsetY(zoom);
     cam.stopFollow();
     cam.startFollow(this.followTarget, false, 0.14, 0.14);
-    cam.setFollowOffset(0, -offsetY / zoom);
-    cam.centerOn(pos.x, pos.y + offsetY / zoom);
+    cam.setFollowOffset(0, offsetY / zoom);
+    cam.centerOn(pos.x, pos.y - offsetY / zoom);
   }
 
   private restartRun(): void {
@@ -3372,9 +3376,10 @@ export class GameScene extends Phaser.Scene {
     const pIso = isoProject(sim.player.pos.x, sim.player.pos.y);
     this.followTarget.x = pIso.x;
     this.followTarget.y = pIso.y;
-    // Boss fight: push the hero below centre so the Bellwarden and its telegraphs stay visible above the HUD.
+    // Boss fight: push the hero further below centre so the boss and its telegraphs stay visible above.
+    // Normal fights: offset down by one hero sprite height from the old -64 px framing (D-28 follow-up).
     const zoom = this.cameras.main.zoom || 1;
-    this.cameras.main.setFollowOffset(0, (sim.boss ? 96 : -64) / zoom);
+    this.cameras.main.setFollowOffset(0, (sim.boss ? 96 : this.followOffsetY(zoom)) / zoom);
 
     this.groundGfx.clear();
     this.worldFxGfx.clear();
