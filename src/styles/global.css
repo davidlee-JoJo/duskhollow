@@ -6984,6 +6984,7 @@ button.gloam-ascend__item.is-active {
   --act: clamp(44px, 11.5vh, 50px);
   --attack: clamp(72px, 18vh, 84px);
   --target: clamp(58px, 14.5vh, 66px);
+  --combat-lift: clamp(8px, 2.4vh, 14px);
   --arc-r: clamp(138px, 36vh, 158px);
   --aux-r: clamp(80px, 14vh, 90px);
   position: absolute;
@@ -7068,12 +7069,12 @@ button.gloam-ascend__item.is-active {
     inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
-/* D-28: combat cluster anchored on the big Attack button; the target toggle sits to its left
-   and the skill/dodge buttons fan around its left/top side (--dx/--dy set inline). */
+/* D-28: combat cluster anchored on the big Attack button; dodge sits to its left and the
+   skill buttons + target toggle fan around its left/top side (--dx/--dy set inline). */
 .touch-combat {
   position: absolute;
   right: calc(var(--edge-x) + env(safe-area-inset-right, 0px));
-  bottom: calc(var(--edge-y) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--edge-y) + env(safe-area-inset-bottom, 0px) + var(--combat-lift));
   width: var(--attack);
   height: var(--attack);
   pointer-events: none;
@@ -7173,12 +7174,8 @@ button.gloam-ascend__item.is-active {
   pointer-events: none;
 }
 
+/* D-28 follow-up: target toggle occupies the dodge button's old arc slot; its radial tag says 瞄準. */
 .touch-btn--target {
-  position: absolute;
-  right: calc(100% + 10px);
-  top: 50%;
-  width: var(--target);
-  height: var(--target);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -7189,10 +7186,9 @@ button.gloam-ascend__item.is-active {
   background: radial-gradient(circle at 38% 28%, rgba(46, 78, 84, 0.96) 0%, rgba(18, 30, 36, 0.98) 58%, rgba(7, 11, 16, 0.99) 100%);
   color: #c9f3ef;
   box-shadow:
-    0 6px 14px rgba(0, 0, 0, 0.5),
+    0 5px 12px rgba(0, 0, 0, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     inset 0 0 16px rgba(0, 0, 0, 0.42);
-  transform: translateY(-50%);
   transition: transform 0.08s ease, filter 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
@@ -7201,38 +7197,48 @@ button.gloam-ascend__item.is-active {
   background: radial-gradient(circle at 38% 28%, rgba(105, 47, 23, 0.98) 0%, rgba(48, 22, 14, 0.99) 58%, rgba(17, 8, 7, 1) 100%);
   color: #ffd18e;
   box-shadow:
-    0 6px 14px rgba(0, 0, 0, 0.5),
+    0 5px 12px rgba(0, 0, 0, 0.5),
     0 0 18px rgba(255, 120, 40, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .touch-btn--target:active {
-  transform: translateY(-50%) scale(0.93);
   filter: brightness(1.16);
 }
 
 .touch-target__icon {
-  width: 30%;
-  height: 30%;
-  pointer-events: none;
-}
-
-.touch-target__caption {
-  font-size: 8px;
-  line-height: 1.1;
-  letter-spacing: 0.1em;
-  opacity: 0.8;
+  width: 36%;
+  height: 36%;
+  flex: none;
   pointer-events: none;
 }
 
 .touch-target__mode {
   font-family: var(--font-display);
-  font-size: clamp(11px, 2.9vh, 14px);
+  font-size: clamp(10px, 2.5vh, 12px);
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: 0.04em;
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* D-28 follow-up: dodge takes the standalone slot beside the attack button. */
+.touch-dodge {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  transform: translateY(-50%);
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.touch-dodge:active,
+.touch-dodge.is-down {
+  transform: translateY(-50%) scale(0.93);
+  filter: brightness(1.16);
 }
 
 /* D-21 update: the healing flask sits close around the LEFT movement joystick
@@ -7577,8 +7583,8 @@ button.gloam-ascend__item.is-active {
     --edge-y: clamp(18px, 3vh, 28px);
   }
 
-  /* Portrait: lift the target toggle above the bottom-centre vitals panel. */
-  .touch-btn--target {
+  /* Portrait: lift the standalone dodge button above the bottom-centre vitals panel. */
+  .touch-dodge {
     right: calc(100% + 6px);
     top: 10%;
   }

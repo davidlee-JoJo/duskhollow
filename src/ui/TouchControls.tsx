@@ -290,51 +290,53 @@ export function TouchControls() {
       <div className="touch-combat" role="group" aria-label={t('touch.actions')}>
         <div className="touch-actions">
           {LOADOUT_SLOTS.map((slot, index) => skillButton(slot, index))}
+          {/* D-28 follow-up: the aim/target toggle moved into the dodge button's old arc slot. */}
           <button
             type="button"
             style={arcStyle(4)}
-            className={`touch-btn touch-btn--dodge${hud.dodgeCharges === 0 ? ' is-empty' : ''}`}
-            aria-label={`${t('skill.dodge.name')} (${hud.dodgeCharges}/${hud.dodgeMaxCharges})`}
-            onPointerDown={(event) => {
-              event.preventDefault();
-              pressAction('dodge');
-              event.currentTarget.classList.add('is-down');
-            }}
-            onPointerUp={(event) => event.currentTarget.classList.remove('is-down')}
-            onPointerCancel={(event) => event.currentTarget.classList.remove('is-down')}
-            onPointerLeave={(event) => event.currentTarget.classList.remove('is-down')}
+            className={`touch-btn touch-btn--target${targetMode === 'strong' ? ' is-strong' : ''}`}
+            data-mode={targetMode}
+            aria-label={t('touch.targetAria', { mode: targetLabel })}
+            onClick={toggleTargetMode}
             onContextMenu={(event) => event.preventDefault()}
           >
-            <img className="touch-btn__art" src={actionIconUrl('dodge')} alt="" draggable={false} />
-            <span className="touch-btn__badge" aria-hidden="true">
-              {hud.dodgeCharges}
+            <svg className="touch-target__icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+              <path
+                d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span className="touch-target__mode" aria-hidden="true">
+              {targetLabel}
+            </span>
+            <span className="touch-btn__tag" aria-hidden="true">
+              {t('touch.target')}
             </span>
           </button>
         </div>
 
+        {/* D-28 follow-up: dodge now sits beside the attack button in the old target-toggle slot. */}
         <button
           type="button"
-          className={`touch-btn touch-btn--target${targetMode === 'strong' ? ' is-strong' : ''}`}
-          data-mode={targetMode}
-          aria-label={t('touch.targetAria', { mode: targetLabel })}
-          onClick={toggleTargetMode}
+          className={`touch-btn touch-btn--dodge touch-dodge${hud.dodgeCharges === 0 ? ' is-empty' : ''}`}
+          aria-label={`${t('skill.dodge.name')} (${hud.dodgeCharges}/${hud.dodgeMaxCharges})`}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            pressAction('dodge');
+            event.currentTarget.classList.add('is-down');
+          }}
+          onPointerUp={(event) => event.currentTarget.classList.remove('is-down')}
+          onPointerCancel={(event) => event.currentTarget.classList.remove('is-down')}
+          onPointerLeave={(event) => event.currentTarget.classList.remove('is-down')}
           onContextMenu={(event) => event.preventDefault()}
         >
-          <svg className="touch-target__icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" strokeWidth="1.8" />
-            <circle cx="12" cy="12" r="2.2" fill="currentColor" />
-            <path
-              d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          </svg>
-          <span className="touch-target__caption" aria-hidden="true">
-            {t('touch.target')}
-          </span>
-          <span className="touch-target__mode" aria-hidden="true">
-            {targetLabel}
+          <img className="touch-btn__art" src={actionIconUrl('dodge')} alt="" draggable={false} />
+          <span className="touch-btn__badge" aria-hidden="true">
+            {hud.dodgeCharges}
           </span>
         </button>
 
