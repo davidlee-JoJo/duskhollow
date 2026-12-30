@@ -8616,6 +8616,10 @@ button.gloam-ascend__item.is-active {
     text-wrap: balance;
   }
 
+  .modal--char .char--create .char__footer {
+    margin-top: 2px;
+  }
+
   .modal--char .char--create .char__footer .btn {
     min-height: 40px;
     padding: 6px 14px;
@@ -8911,7 +8915,7 @@ button.gloam-ascend__item.is-active {
   .modal--build .modal__inner {
     display: flex;
     flex-direction: column;
-    padding: 8px 12px 10px;
+    padding: 8px 12px 14px;
     overflow-y: hidden;
   }
 
@@ -8935,7 +8939,7 @@ button.gloam-ascend__item.is-active {
   .modal--build .build__head {
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 8px;
-    margin-bottom: 7px;
+    margin-bottom: 9px;
   }
 
   .build__portrait {
@@ -8990,7 +8994,7 @@ button.gloam-ascend__item.is-active {
 
   .build__footer {
     gap: 8px;
-    margin-top: 6px;
+    margin-top: 8px;
     padding-top: 0;
   }
 
@@ -9433,6 +9437,10 @@ button.gloam-ascend__item.is-active {
     font-size: 11px;
   }
 
+  .inv .btn__kbd {
+    display: none;
+  }
+
   .inv__body {
     grid-template-columns: minmax(0, 250px) auto minmax(0, 1fr);
     gap: 8px;
@@ -9514,7 +9522,13 @@ button.gloam-ascend__item.is-active {
   }
 
   .inv__bag-head {
+    gap: 6px;
     margin-bottom: 2px;
+    overflow: hidden;
+  }
+
+  .inv-count {
+    flex-shrink: 0;
   }
 
   .inv-grid {
@@ -9538,6 +9552,12 @@ button.gloam-ascend__item.is-active {
   .inv-item__name {
     font-size: 8px;
     line-height: 1.15;
+  }
+
+  /* D-28 QA: on the compact 32px grid only 2×2 items have room for a label;
+     every smaller tile is icon + rarity mark so the bag reads as one consistent grid. */
+  .inv-item:not(.inv-item--big) .inv-item__name {
+    display: none;
   }
 
   .inv-item--big .inv-item__art--lg .item-icon {
