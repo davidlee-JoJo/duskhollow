@@ -136,8 +136,16 @@ export function BuildDialog({ open, onClose }: { open: boolean; onClose: () => v
   const [tab, setTab] = useState<Tab>('skills');
   const [announce, setAnnounce] = useState('');
   const kit = classKit(build.classId);
+  // D-28: phone-landscape master/detail skill picker + branch-paged talent view.
+  const [mobileSkillId, setMobileSkillId] = useState('basic');
+  const [mobileBranchId, setMobileBranchId] = useState<string>(() => kit.talentBranches[0]?.id ?? '');
 
   const summary = summarizeBuild(build);
+  const mobileSkill = mobileSkillId === 'basic' || kit.skills[mobileSkillId] ? mobileSkillId : 'basic';
+  const mobileSkillDef = mobileSkill === 'basic' ? null : kit.skills[mobileSkill] ?? null;
+  const mobileBranch = kit.talentBranches.find((b) => b.id === mobileBranchId) ?? kit.talentBranches[0];
+  const mobileBranchNodes = mobileBranch ? talentsByBranchInKit(kit, mobileBranch.id) : [];
+  const mobileBranchTiers = Array.from(new Set(mobileBranchNodes.map((n) => n.tier))).sort((a, b) => a - b);
 
   const handleLoadout = (slot: LoadoutSlot, event: ChangeEvent<HTMLSelectElement>) => {
     const skillId = event.target.value;
@@ -260,6 +268,7 @@ export function BuildDialog({ open, onClose }: { open: boolean; onClose: () => v
         >
           {tab === 'skills' ? (
             <>
+            <div className="build-desktop build-desktop--skills">
               <section className="build-section" aria-label={t('build.loadout')}>
                 <h3 className="section-title">{t('build.loadout')}</h3>
                 <p className="build-hint">{t('build.loadoutHint')}</p>
@@ -357,9 +366,140 @@ export function BuildDialog({ open, onClose }: { open: boolean; onClose: () => v
                   })}
                 </div>
               </section>
+            </div>
+            <div className="build-mobile build-mobile--skills">
+              <div className="build-mobile__loadout">
+                {LOADOUT_SLOTS.map((slot) => {
+                  const current = build.loadout[slot];
+                  return (
+                    <div key={slot} className="loadout-slot loadout-slot--compact">
+                      <div className="loadout-slot__icon">
+                        <img src={skillArtUrl(current)} alt="" draggable={false} />
+                      </div>
+                      <label className="loadout-slot__field">
+                        <span className="loadout-slot__key">{slotLabel(slot, t)}</span>
+                        <select
+                          className="select"
+                          value={current}
+                          aria-label={t('build.slotLabel', { slot: slotLabel(slot, t) })}
+                          onChange={(e) => handleLoadout(slot, e)}
+                        >
+                          {kit.skillIds.map((id) => {
+                            const def = kit.skills[id];
+                            return (
+                              <option key={id} value={id}>
+                                {def ? t(def.nameKey) : id}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </label>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="build-mobile__split">
+                <div className="build-mobile__skill-list" role="group" aria-label={t('build.classSkills', { name: t(kit.nameKey) })}>
+                  <button
+                    type="button"
+                    className={`build-skill-tile${mobileSkill === 'basic' ? ' is-active' : ''}`}
+                    aria-pressed={mobileSkill === 'basic'}
+                    onClick={() => setMobileSkillId('basic')}
+                  >
+                    <span className="build-skill-tile__icon build-skill-tile__icon--basic" aria-hidden="true">
+                      {kit.basic.icon ? <img src={skillArtUrl(kit.basic.icon)} alt="" draggable={false} /> : '◆'}
+                    </span>
+                    <span className="build-skill-tile__name">{t(kit.basic.nameKey)}</span>
+                    <span className="build-skill-tile__meta">{t('build.skillBasic')}</span>
+                  </button>
+                  {kit.skillIds.map((id) => {
+                    const def = kit.skills[id];
+                    if (!def) return null;
+                    const lv = skillLevel(build, id);
+                    const boundSlot = LOADOUT_SLOTS.find((s) => build.loadout[s] === id);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`build-skill-tile${mobileSkill === id ? ' is-active' : ''}`}
+                        aria-pressed={mobileSkill === id}
+                        onClick={() => setMobileSkillId(id)}
+                      >
+                        <span className="build-skill-tile__icon" aria-hidden="true">
+                          <img src={skillArtUrl(id)} alt="" draggable={false} />
+                        </span>
+                        <span className="build-skill-tile__name">{t(def.nameKey)}</span>
+                        <span className="build-skill-tile__meta">
+                          Lv {lv}
+                          {boundSlot ? ` · ${slotLabel(boundSlot, t)}` : ''}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="build-mobile__skill-detail">
+                  {mobileSkillDef ? (
+                    (() => {
+                      const lv = skillLevel(build, mobileSkill);
+                      const boundSlot = LOADOUT_SLOTS.find((s) => build.loadout[s] === mobileSkill);
+                      const canUp = canUpgradeSkill(build, mobileSkill);
+                      return (
+                        <>
+                          <div className="build-mobile__detail-head">
+                            <span className="build-mobile__detail-icon" aria-hidden="true">
+                              <img src={skillArtUrl(mobileSkill)} alt="" draggable={false} />
+                            </span>
+                            <div className="build-mobile__detail-title">
+                              <h4>{t(mobileSkillDef.nameKey)}</h4>
+                              <span>
+                                {t('build.skillLevel', { lv, max: MAX_SKILL_LEVEL })} ·{' '}
+                                {boundSlot ? t('build.inLoadout', { slot: slotLabel(boundSlot, t) }) : t('build.benched')}
+                                {mobileSkillDef.cost > 0 ? ` · ${mobileSkillDef.cost} ${t(kit.resource.nameKey)}` : ''}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn--small"
+                              disabled={!canUp}
+                              onClick={() => handleUpgrade(mobileSkill)}
+                            >
+                              {lv >= MAX_SKILL_LEVEL
+                                ? t('build.maxLevel')
+                                : canUp
+                                  ? t('build.upgrade')
+                                  : t('build.noSkillPoints')}
+                            </button>
+                          </div>
+                          <p className="build-mobile__desc">{t(mobileSkillDef.descKey)}</p>
+                          <VariantGroup build={build} skillId={mobileSkill} tier={3} onChoose={handleVariant} t={t} />
+                          <VariantGroup build={build} skillId={mobileSkill} tier={5} onChoose={handleVariant} t={t} />
+                        </>
+                      );
+                    })()
+                  ) : (
+                    <>
+                      <div className="build-mobile__detail-head">
+                        <span className="build-mobile__detail-icon build-mobile__detail-icon--basic" aria-hidden="true">
+                          {kit.basic.icon ? <img src={skillArtUrl(kit.basic.icon)} alt="" draggable={false} /> : '◆'}
+                        </span>
+                        <div className="build-mobile__detail-title">
+                          <h4>{t(kit.basic.nameKey)}</h4>
+                          <span>
+                            {t('build.basicAttack')} · {t('build.skillBasic')} · {kit.basic.damage}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="build-mobile__desc">{t(kit.basic.descKey)}</p>
+                      <p className="skill-card__note">{t('build.variantBasicNote')}</p>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
             </>
           ) : tab === 'talents' ? (
-            <section className="build-section" aria-label={t('build.tabTalents')}>
+            <>
+            <section className="build-section build-desktop" aria-label={t('build.tabTalents')}>
               <div className="talent-toolbar">
                 <p className="build-hint">{t('build.respecHint')}</p>
               </div>
@@ -393,6 +533,46 @@ export function BuildDialog({ open, onClose }: { open: boolean; onClose: () => v
                 })}
               </div>
             </section>
+            <div className="build-mobile build-mobile--talents">
+              <div className="build-mobile__branch-tabs" role="tablist" aria-label={t('build.tabTalents')}>
+                {kit.talentBranches.map((branch) => {
+                  const selected = mobileBranch?.id === branch.id;
+                  return (
+                    <button
+                      key={branch.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      className={`build-mobile__branch-tab${selected ? ' is-active' : ''}`}
+                      onClick={() => setMobileBranchId(branch.id)}
+                    >
+                      <span>{t(branch.nameKey)}</span>
+                      <small>{t('build.branchPoints', { n: spentInBranch(build, branch.id) })}</small>
+                    </button>
+                  );
+                })}
+              </div>
+              {mobileBranch ? (
+                <>
+                  <p className="build-mobile__branch-desc">{t(mobileBranch.descKey)}</p>
+                  <div className="build-mobile__tiers">
+                    {mobileBranchTiers.map((tier) => (
+                      <div key={tier} className="build-mobile__tier">
+                        <span className="talent-tier__label">{t('build.tier', { n: tier + 1 })}</span>
+                        <div className="talent-tier__nodes">
+                          {mobileBranchNodes
+                            .filter((n) => n.tier === tier)
+                            .map((node) => (
+                              <TalentNodeButton key={node.id} build={build} node={node} onLearn={handleLearn} t={t} />
+                            ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+            </div>
+            </>
           ) : (
             <section className="build-section" aria-label={t('build.tabAttributes')}>
               <p className="build-hint">{t('build.attrHint')}</p>

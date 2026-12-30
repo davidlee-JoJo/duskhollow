@@ -76,6 +76,7 @@ export function CharacterSelectDialog({
   const slotName = (slot: SaveSlotId): string =>
     slot === AUTOSAVE_SLOT ? t('char.slotAuto') : t('char.slot', { n: slotNumber(slot) });
   const displayName = (raw: string): string => (raw.trim() ? raw : t('char.nameDefault'));
+  const selectedKit = classKit(classId);
 
   const openCreate = (slot: SaveSlotId) => {
     if (summaries[slot]) {
@@ -327,6 +328,11 @@ export function CharacterSelectDialog({
                   </span>
                 </label>
               ))}
+            </div>
+            {/* D-28: compact mobile landscape shows the selected class details below the three cards. */}
+            <div className="char-class-detail">
+              <p>{t(selectedKit.descKey)}</p>
+              <p>{t(selectedKit.mechanicKey)}</p>
             </div>
           </fieldset>
 

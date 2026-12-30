@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useT } from '../app/i18n';
 import { AchievementsPanel } from './AchievementsPanel';
 import { Modal } from './Modal';
@@ -13,8 +14,19 @@ interface PauseDialogProps {
   onReturnHub?: () => void;
 }
 
+type PauseTab = 'settings' | 'save' | 'achievements' | 'controls';
+
 export function PauseDialog({ open, onResume, onRestart, onSwitchCharacter, onReturnHub }: PauseDialogProps) {
   const t = useT();
+  const [tab, setTab] = useState<PauseTab>('settings');
+  const tabs: { id: PauseTab; label: string }[] = [
+    { id: 'settings', label: t('settings.heading') },
+    { id: 'save', label: t('save.heading') },
+    { id: 'achievements', label: t('achievement.heading') },
+    { id: 'controls', label: t('controls.heading') },
+  ];
+  const panelClass = (id: PauseTab, extra: string): string =>
+    `pause__panel pause__panel--${extra}${tab === id ? ' is-mobile-active' : ''}`;
 
   return (
     <Modal open={open} labelledBy="pause-title" dismissible onClose={onResume} className="modal--pause">
@@ -25,14 +37,38 @@ export function PauseDialog({ open, onResume, onRestart, onSwitchCharacter, onRe
         </h2>
       </header>
 
-      <div className="pause__grid">
-        <GameSettings t={t} />
-        <ControlsList t={t} />
+      {/* D-28: short phone-landscape pause menu keeps each section on one tab so nothing scrolls. */}
+      <div className="pause-tabs" role="tablist" aria-label={t('pause.tabsLabel')}>
+        {tabs.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            className={`pause-tab${tab === item.id ? ' is-active' : ''}`}
+            onClick={() => setTab(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
 
-      <AchievementsPanel />
+      <div className="pause__grid">
+        <div className={panelClass('settings', 'settings')}>
+          <GameSettings t={t} />
+        </div>
+        <div className={panelClass('controls', 'controls')}>
+          <ControlsList t={t} />
+        </div>
+      </div>
 
-      <SavePanel />
+      <div className={panelClass('achievements', 'achievements')}>
+        <AchievementsPanel />
+      </div>
+
+      <div className={panelClass('save', 'save')}>
+        <SavePanel />
+      </div>
 
       <footer className="pause__actions">
         <p className="pause__hint">{t('pause.restartHint')}</p>

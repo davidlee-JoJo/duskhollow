@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { migrateSettings } from '../../app/store';
 import { VIRTUAL_STICK_DEADZONE, normalizeStickVector, virtualInput } from './VirtualInput';
 
-describe('D-21 — virtual joystick input state', () => {
+describe('D-21 / D-28 — mobile virtual input state', () => {
   beforeEach(() => {
     virtualInput.reset();
+    virtualInput.setTargetMode('normal');
   });
 
   it('applies the deadzone, clamps to unit length and keeps analog values', () => {
@@ -19,24 +20,36 @@ describe('D-21 — virtual joystick input state', () => {
     expect(normalizeStickVector(Number.NaN, Infinity)).toEqual({ x: 0, y: 0 });
   });
 
-  it('tracks move and aim sticks independently', () => {
+  it('tracks the left stick and its last held direction', () => {
     virtualInput.setMove(0.8, -0.2);
     expect(virtualInput.getMove()).toEqual({ x: 0.8, y: -0.2 });
     expect(virtualInput.getLastMove()).toEqual({ x: 0.8, y: -0.2 });
-    expect(virtualInput.isAimActive()).toBe(false);
-    virtualInput.setAim(0, 0.9);
-    expect(virtualInput.getAim()).toEqual({ x: 0, y: 0.9 });
-    expect(virtualInput.isAimActive()).toBe(true);
-    virtualInput.setAim(0.01, 0.01);
-    expect(virtualInput.isAimActive()).toBe(false);
-    expect(virtualInput.getAim()).toEqual({ x: 0, y: 0 });
     // Releasing the stick zeroes the live move but keeps the last direction for dodge rolls.
     virtualInput.setMove(0, 0);
     expect(virtualInput.getMove()).toEqual({ x: 0, y: 0 });
     expect(virtualInput.getLastMove()).toEqual({ x: 0.8, y: -0.2 });
   });
 
-  it('queues edge actions up to the buffer cap, drains them in order and resets', () => {
+  it('tracks held/tapped basic attack, RMB hold and target-mode toggling', () => {
+    expect(virtualInput.isAttackHeld()).toBe(false);
+    expect(virtualInput.consumeAttackTap()).toBe(false);
+    virtualInput.setAttackHeld(true);
+    expect(virtualInput.isAttackHeld()).toBe(true);
+    expect(virtualInput.consumeAttackTap()).toBe(true);
+    expect(virtualInput.consumeAttackTap()).toBe(false);
+    virtualInput.setAttackHeld(false);
+    expect(virtualInput.isAttackHeld()).toBe(false);
+
+    expect(virtualInput.getTargetMode()).toBe('normal');
+    expect(virtualInput.toggleTargetMode()).toBe('strong');
+    expect(virtualInput.getTargetMode()).toBe('strong');
+    expect(virtualInput.toggleTargetMode()).toBe('normal');
+
+    virtualInput.setRmbHeld(true);
+    expect(virtualInput.isRmbHeld()).toBe(true);
+  });
+
+  it('queues edge actions up to the buffer cap, drains them in order and resets held state', () => {
     virtualInput.pressAction('skill2');
     virtualInput.pressAction('dodge');
     virtualInput.pressAction('potion');
@@ -51,16 +64,19 @@ describe('D-21 — virtual joystick input state', () => {
     expect(drained.every((a) => a === 'skill4')).toBe(true);
 
     virtualInput.setMove(1, 0);
-    virtualInput.setAim(1, 0);
+    virtualInput.setAttackHeld(true);
     virtualInput.setRmbHeld(true);
+    virtualInput.setTargetMode('strong');
     virtualInput.pressAction('skill3');
-    virtualInput.setMove(1, 0);
     virtualInput.reset();
     expect(virtualInput.getMove()).toEqual({ x: 0, y: 0 });
     expect(virtualInput.getLastMove()).toEqual({ x: 0, y: 0 });
-    expect(virtualInput.isAimActive()).toBe(false);
+    expect(virtualInput.isAttackHeld()).toBe(false);
+    expect(virtualInput.consumeAttackTap()).toBe(false);
     expect(virtualInput.isRmbHeld()).toBe(false);
     expect(virtualInput.drainActions()).toEqual([]);
+    // Target preference is a mode, not a held input: it survives pause/unmount resets.
+    expect(virtualInput.getTargetMode()).toBe('strong');
   });
 
   it('persists the touchControls setting and defaults it off outside touch devices', () => {

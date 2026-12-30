@@ -34,7 +34,36 @@ import { ItemIcon } from './icons';
 import { itemArtUrl } from '../app/assets';
 import { ItemPopover, ItemTooltipContent, RarityMark, type TipState } from './ItemTooltip';
 
-const CELL = 46;
+const DESKTOP_CELL = 46;
+const COMPACT_CELL = 32;
+
+/** D-28: phone-landscape uses a smaller bag grid so equipment, bag and detail fit one screen. */
+function useCompactInventory(): boolean {
+  const [compact, setCompact] = useState(() => {
+    try {
+      return window.matchMedia('(pointer: coarse) and (max-height: 500px)').matches;
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    let mq: MediaQueryList;
+    try {
+      mq = window.matchMedia('(pointer: coarse) and (max-height: 500px)');
+    } catch {
+      return undefined;
+    }
+    const sync = () => setCompact(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    window.addEventListener('resize', sync);
+    return () => {
+      mq.removeEventListener('change', sync);
+      window.removeEventListener('resize', sync);
+    };
+  }, []);
+  return compact;
+}
 
 interface DragState {
   uid: string;
@@ -63,6 +92,8 @@ export function InventoryDialog({ open, onClose }: { open: boolean; onClose: () 
   const profile = useUi((s) => s.profile);
   const build = useUi((s) => s.build);
   const t = useT();
+  const compact = useCompactInventory();
+  const cell = compact ? COMPACT_CELL : DESKTOP_CELL;
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -259,8 +290,8 @@ export function InventoryDialog({ open, onClose }: { open: boolean; onClose: () 
     if (held) cancelHeld();
     const fp = footprintOf(placed.item);
     const rect = event.currentTarget.getBoundingClientRect();
-    const grabX = Math.min(fp.w - 1, Math.max(0, Math.floor((event.clientX - rect.left) / CELL)));
-    const grabY = Math.min(fp.h - 1, Math.max(0, Math.floor((event.clientY - rect.top) / CELL)));
+    const grabX = Math.min(fp.w - 1, Math.max(0, Math.floor((event.clientX - rect.left) / cell)));
+    const grabY = Math.min(fp.h - 1, Math.max(0, Math.floor((event.clientY - rect.top) / cell)));
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
@@ -288,8 +319,8 @@ export function InventoryDialog({ open, onClose }: { open: boolean; onClose: () 
     const grid = gridRef.current;
     if (!grid) return;
     const gRect = grid.getBoundingClientRect();
-    const tx = Math.floor((event.clientX - gRect.left) / CELL) - drag.grabX;
-    const ty = Math.floor((event.clientY - gRect.top) / CELL) - drag.grabY;
+    const tx = Math.floor((event.clientX - gRect.left) / cell) - drag.grabX;
+    const ty = Math.floor((event.clientY - gRect.top) / cell) - drag.grabY;
     const moved = drag.moved || Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 5;
     setDrag({ ...drag, clientX: event.clientX, clientY: event.clientY, target: { x: tx, y: ty }, moved });
   };
@@ -544,7 +575,11 @@ export function InventoryDialog({ open, onClose }: { open: boolean; onClose: () 
               role="group"
               aria-label={t('inv.bagLabel', { cols: inv.cols, rows: inv.rows })}
               tabIndex={0}
-              style={{ width: inv.cols * CELL, height: inv.rows * CELL }}
+              style={{
+                width: inv.cols * cell,
+                height: inv.rows * cell,
+                backgroundSize: `${cell}px ${cell}px`,
+              }}
               data-held={held ? 'true' : 'false'}
               onKeyDown={handleGridKeyDown}
               onFocus={(e) => {
@@ -575,10 +610,10 @@ export function InventoryDialog({ open, onClose }: { open: boolean; onClose: () 
                         isDragging ? ' is-dragging' : ''
                       }${held?.uid === placed.item.uid ? ' is-held' : ''}`}
                       style={{
-                        left: placed.x * CELL,
-                        top: placed.y * CELL,
-                        width: fp.w * CELL - 2,
-                        height: fp.h * CELL - 2,
+                        left: placed.x * cell,
+                        top: placed.y * cell,
+                        width: fp.w * cell - 2,
+                        height: fp.h * cell - 2,
                       }}
                       aria-label={t('inv.itemAria', {
                         name: itemName(t, placed.item),
@@ -618,10 +653,10 @@ export function InventoryDialog({ open, onClose }: { open: boolean; onClose: () 
                 <div
                   className={`inv-ghost item-border--${held.item.rarity}`}
                   style={{
-                    left: cursor.x * CELL,
-                    top: cursor.y * CELL,
-                    width: Math.min(inv.cols - cursor.x, heldFootprint.w) * CELL - 2,
-                    height: heldFootprint.h * CELL - 2,
+                    left: cursor.x * cell,
+                    top: cursor.y * cell,
+                    width: Math.min(inv.cols - cursor.x, heldFootprint.w) * cell - 2,
+                    height: heldFootprint.h * cell - 2,
                   }}
                   aria-hidden="true"
                 >
@@ -633,10 +668,10 @@ export function InventoryDialog({ open, onClose }: { open: boolean; onClose: () 
                 <div
                   className={`inv-drop${dropValid ? ' is-valid' : ' is-invalid'}`}
                   style={{
-                    left: drag.target.x * CELL,
-                    top: drag.target.y * CELL,
-                    width: dragFootprint.w * CELL - 2,
-                    height: dragFootprint.h * CELL - 2,
+                    left: drag.target.x * cell,
+                    top: drag.target.y * cell,
+                    width: dragFootprint.w * cell - 2,
+                    height: dragFootprint.h * cell - 2,
                   }}
                   aria-hidden="true"
                 />
@@ -645,7 +680,7 @@ export function InventoryDialog({ open, onClose }: { open: boolean; onClose: () 
               {gridFocused && !held ? (
                 <div
                   className="inv-cursor"
-                  style={{ left: cursor.x * CELL, top: cursor.y * CELL, width: CELL - 2, height: CELL - 2 }}
+                  style={{ left: cursor.x * cell, top: cursor.y * cell, width: cell - 2, height: cell - 2 }}
                   aria-hidden="true"
                 />
               ) : null}
@@ -699,10 +734,10 @@ export function InventoryDialog({ open, onClose }: { open: boolean; onClose: () 
           <div
             className={`inv-drag-ghost item-border--${drag.item.rarity}`}
             style={{
-              left: drag.clientX - (drag.grabX + 0.5) * CELL,
-              top: drag.clientY - (drag.grabY + 0.5) * CELL,
-              width: dragFootprint.w * CELL - 2,
-              height: dragFootprint.h * CELL - 2,
+              left: drag.clientX - (drag.grabX + 0.5) * cell,
+              top: drag.clientY - (drag.grabY + 0.5) * cell,
+              width: dragFootprint.w * cell - 2,
+              height: dragFootprint.h * cell - 2,
             }}
             aria-hidden="true"
           >

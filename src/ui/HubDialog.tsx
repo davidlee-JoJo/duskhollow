@@ -204,7 +204,7 @@ function DialogBody({
   const t = useT();
   const [announce, setAnnounce] = useState('');
   return (
-    <div className="hub-dlg" style={{ '--npc-accent': def.accent } as CSSProperties}>
+    <div className={`hub-dlg hub-dlg--${def.id}`} style={{ '--npc-accent': def.accent } as CSSProperties}>
       <header className="hub-dlg__head">
         <div className="hub-dlg__portrait" aria-hidden="true">
           <img

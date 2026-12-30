@@ -49,6 +49,7 @@ import {
   type ChapterVoiceId,
 } from '../audio/voice';
 import { KeyboardInput } from '../input/KeyboardInput';
+import { selectTouchTarget } from '../input/targeting';
 import { virtualInput } from '../input/VirtualInput';
 import { GameSim } from '../sim/GameSim';
 import { Rng, clamp, type Vec2 } from '../sim/math';
@@ -1008,12 +1009,12 @@ export class GameScene extends Phaser.Scene {
           musicScene: audioDirector.getScene(),
           musicTracksLoaded: audioDirector.loadedTrackCount(),
         }),
-        // D-21: dev-only virtual joystick diagnostics (move / aim / held RMB / queued actions).
+        // D-21 / D-28: dev-only virtual stick / tap-button diagnostics.
         touch: () => ({
           move: virtualInput.getMove(),
-          aim: virtualInput.getAim(),
-          aimActive: virtualInput.isAimActive(),
+          attackHeld: virtualInput.isAttackHeld(),
           rmbHeld: virtualInput.isRmbHeld(),
+          targetMode: virtualInput.getTargetMode(),
         }),
       };
     }
@@ -1216,32 +1217,17 @@ export class GameScene extends Phaser.Scene {
       const axes = Math.hypot(touchMove.x, touchMove.y) > 0 ? touchMove : this.keys.getScreenAxes();
       const move = screenDirToGround(axes.x, axes.y);
 
-      let aim: Vec2;
-      let primaryHeld = false;
-      if (virtualInput.isAimActive()) {
-        const aimStick = virtualInput.getAim();
-        const dir = screenDirToGround(aimStick.x, aimStick.y);
-        aim = { x: player.pos.x + dir.x * 7, y: player.pos.y + dir.y * 7 };
-        primaryHeld = true;
-      } else {
-        // Mobile QoL: when the right stick is idle, aim skills at the nearest living enemy (or forward).
-        let nearest: EnemyState | null = null;
-        let bestDistance = Infinity;
-        for (const enemy of this.sim.enemies) {
-          if (enemy.dead) continue;
-          const distance = Math.hypot(enemy.pos.x - player.pos.x, enemy.pos.y - player.pos.y);
-          if (distance < bestDistance) {
-            bestDistance = distance;
-            nearest = enemy;
-          }
-        }
-        aim = nearest
-          ? { x: nearest.pos.x, y: nearest.pos.y }
-          : { x: player.pos.x + player.facing.x * 6, y: player.pos.y + player.facing.y * 6 };
-      }
+      // D-28: the target button picks normal mobs or strong (elite/boss) enemies; basic attack
+      // and all skills auto-aim at that target (or straight ahead when the arena is empty).
+      const target = selectTouchTarget(this.sim.enemies, player.pos, virtualInput.getTargetMode());
+      const aim = target
+        ? { x: target.pos.x, y: target.pos.y }
+        : { x: player.pos.x + player.facing.x * 6, y: player.pos.y + player.facing.y * 6 };
+      // Buffer a quick tap until the player is idle so it lands right after the current action.
+      const attackTap = player.action.kind === 'idle' ? virtualInput.consumeAttackTap() : false;
+      const primaryHeld = virtualInput.isAttackHeld() || attackTap;
 
-      // D-21: dodge always extends the LEFT movement stick direction (current, else last held, else facing);
-      // the right aim stick never steers a dodge.
+      // D-21: dodge always extends the LEFT movement stick direction (current, else last held, else facing).
       let dodgeDir: Vec2 | undefined;
       if (virtualInput.hasPendingAction('dodge')) {
         const currentAxes = Math.hypot(axes.x, axes.y) > 0 ? axes : virtualInput.getLastMove();

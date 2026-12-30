@@ -1,7 +1,8 @@
 import type { BufferedAction } from '../sim/types';
+import type { TargetMode } from './targeting';
 
 /**
- * D-21 — Mobile virtual joystick / button input state.
+ * D-21 / D-28 — Mobile virtual stick + tap-button input state.
  *
  * Written by the DOM `TouchControls` overlay (pointer events, multi-touch safe) and read by
  * `GameScene.buildInput()` when the `touchControls` setting is enabled. Pure state, no DOM or
@@ -32,12 +33,13 @@ class VirtualInput {
   private moveY = 0;
   private lastMoveX = 0;
   private lastMoveY = 0;
-  private aimX = 0;
-  private aimY = 0;
+  private attackHeld = false;
+  private attackTap = false;
   private rmbHeld = false;
+  private targetMode: TargetMode = 'normal';
   private actions: BufferedAction[] = [];
 
-  /** Left stick, screen-space axes (x right, y down), magnitude 0–1. */
+  /** Left stick, screen-space axes (x right, y down), magnitude 0..1. */
   setMove(x: number, y: number): void {
     const v = normalizeStickVector(x, y);
     this.moveX = v.x;
@@ -54,24 +56,25 @@ class VirtualInput {
     return { x: this.lastMoveX, y: this.lastMoveY };
   }
 
-  /** Right stick, screen-space axes; zero vector means "not aiming". */
-  setAim(x: number, y: number): void {
-    const v = normalizeStickVector(x, y);
-    this.aimX = v.x;
-    this.aimY = v.y;
-  }
-
   getMove(): { x: number; y: number } {
     return { x: this.moveX, y: this.moveY };
   }
 
-  getAim(): { x: number; y: number } {
-    return { x: this.aimX, y: this.aimY };
+  /** Hold state for the dedicated basic-attack button. */
+  setAttackHeld(held: boolean): void {
+    this.attackHeld = held;
+    if (held) this.attackTap = true;
   }
 
-  /** True while the right stick is deflected beyond the deadzone (aim + hold basic attack). */
-  isAimActive(): boolean {
-    return this.aimX !== 0 || this.aimY !== 0;
+  isAttackHeld(): boolean {
+    return this.attackHeld;
+  }
+
+  /** One-frame tap latch so a very quick tap still triggers a basic attack. */
+  consumeAttackTap(): boolean {
+    const tap = this.attackTap;
+    this.attackTap = false;
+    return tap;
   }
 
   /** RMB skill button held state. */
@@ -81,6 +84,20 @@ class VirtualInput {
 
   isRmbHeld(): boolean {
     return this.rmbHeld;
+  }
+
+  /** Aim-button target preference (persists across pause/unmount until changed). */
+  getTargetMode(): TargetMode {
+    return this.targetMode;
+  }
+
+  setTargetMode(mode: TargetMode): void {
+    this.targetMode = mode;
+  }
+
+  toggleTargetMode(): TargetMode {
+    this.targetMode = this.targetMode === 'normal' ? 'strong' : 'normal';
+    return this.targetMode;
   }
 
   /** Queue an edge-triggered action (Q/E/R skill, dodge, potion). */
@@ -101,14 +118,14 @@ class VirtualInput {
     return out;
   }
 
-  /** Clear every held state and queued action (pause, dialog, unmount, zone change). */
+  /** Clear held inputs and queued actions (pause, dialog, unmount, zone change). Keeps target mode. */
   reset(): void {
     this.moveX = 0;
     this.moveY = 0;
     this.lastMoveX = 0;
     this.lastMoveY = 0;
-    this.aimX = 0;
-    this.aimY = 0;
+    this.attackHeld = false;
+    this.attackTap = false;
     this.rmbHeld = false;
     this.actions = [];
   }

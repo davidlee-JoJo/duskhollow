@@ -1,7 +1,8 @@
-import { useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { LOADOUT_SLOTS, classKit, type LoadoutSlot } from '../content/classes';
 import { MAX_LEVEL, xpToNext } from '../content/progression';
 import type { BufferedAction } from '../game/sim/types';
+import type { TargetMode } from '../game/input/targeting';
 import { useT } from '../app/i18n';
 import { useUi } from '../app/store';
 import { actionIconUrl, skillArtUrl } from '../app/assets';
@@ -11,10 +12,10 @@ import { virtualInput } from '../game/input/VirtualInput';
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 const SKILL_ACTIONS: Partial<Record<LoadoutSlot, BufferedAction>> = { Q: 'skill2', E: 'skill3', R: 'skill4' };
 /**
- * D-21 update: the six touch buttons fan out in an arc around the right (aim) joystick,
- * from lower-left to upper-right. Angles are degrees in screen space (0° right, 90° down).
+ * D-28: the right joystick is now the big Attack button. The five skill/dodge buttons fan out
+ * around it from left to straight up; angles are degrees in screen space (0° right, 90° down).
  */
-const ARC_ANGLES = [170, 196.5, 223, 249.5, 276] as const;
+const ARC_ANGLES = [195, 216.2, 237.4, 258.6, 279.8] as const;
 
 function arcStyle(index: number): CSSProperties {
   const rad = (ARC_ANGLES[index]! * Math.PI) / 180;
@@ -22,24 +23,15 @@ function arcStyle(index: number): CSSProperties {
 }
 
 /**
- * D-21 — Mobile mode overlay: twin virtual joysticks (left = move, right = aim + hold basic attack)
- * and touch buttons for the RMB/Q/E/R skill slots, dodge and healing flask. Rendered only while
- * the player is actively fighting with the `touchControls` setting enabled. It writes into the
- * pure `virtualInput` singleton read by `GameScene.buildInput()`.
+ * D-28 — Mobile mode overlay: left movement stick, a dedicated basic-attack button, a target
+ * toggle (normal mobs / strong elite + boss enemies), skill buttons, dodge and healing flask.
+ * Rendered only while the player is actively fighting with `touchControls` enabled. Writes into
+ * the pure `virtualInput` singleton read by `GameScene.buildInput()`.
  */
-function Joystick({
-  kind,
-  label,
-  onChange,
-}: {
-  kind: 'move' | 'aim';
-  label: string;
-  onChange: (x: number, y: number) => void;
-}) {
+function MoveJoystick({ label, onChange }: { label: string; onChange: (x: number, y: number) => void }) {
   const baseRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const pointerRef = useRef<number | null>(null);
-  const captionId = `touch-joystick-${kind}`;
 
   const setKnob = (dx: number, dy: number): void => {
     const knob = knobRef.current;
@@ -103,9 +95,9 @@ function Joystick({
   return (
     <div
       ref={baseRef}
-      className={`touch-joystick touch-joystick--${kind}`}
+      className="touch-joystick touch-joystick--move"
       role="group"
-      aria-labelledby={captionId}
+      aria-labelledby="touch-joystick-move"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
@@ -115,7 +107,7 @@ function Joystick({
       }}
       onContextMenu={(event) => event.preventDefault()}
     >
-      <span id={captionId} className="touch-joystick__caption">
+      <span id="touch-joystick-move" className="touch-joystick__caption">
         {label}
       </span>
       <div ref={knobRef} className="touch-joystick__knob" aria-hidden="true" />
@@ -132,8 +124,9 @@ export function TouchControls() {
   const xp = useUi((s) => s.build.xp);
   const kit = classKit(classId);
   const resourceLabel = t(kit.resource.nameKey);
+  const [targetMode, setTargetMode] = useState<TargetMode>(() => virtualInput.getTargetMode());
 
-  // Reset every held stick / queued action whenever the overlay disappears (pause, dialog, death, hub).
+  // Reset every held stick / button / queued action whenever the overlay disappears (pause, dialog, death, hub).
   useEffect(() => () => virtualInput.reset(), []);
 
   const pressAction = (action: BufferedAction): void => {
@@ -141,10 +134,21 @@ export function TouchControls() {
     virtualInput.pressAction(action);
   };
 
+  const toggleTargetMode = (): void => {
+    sfx.unlock();
+    setTargetMode(virtualInput.toggleTargetMode());
+  };
+
+  const setAttackHeld = (held: boolean): void => {
+    if (held) sfx.unlock();
+    virtualInput.setAttackHeld(held);
+  };
+
   const hpRatio = clamp01(hud.hp / Math.max(1, hud.maxHp));
   const resourceRatio = clamp01(hud.resource / Math.max(1, hud.maxResource));
   const nextXp = xpToNext(level);
   const xpRatio = level >= MAX_LEVEL ? 1 : clamp01(xp / Math.max(1, nextXp));
+  const targetLabel = targetMode === 'strong' ? t('touch.targetStrong') : t('touch.targetNormal');
 
   const skillButton = (slot: LoadoutSlot, index: number) => {
     const skillId = loadout[slot];
@@ -281,34 +285,98 @@ export function TouchControls() {
         </div>
       </div>
 
-      <Joystick kind="move" label={t('touch.move')} onChange={(x, y) => virtualInput.setMove(x, y)} />
-      <Joystick kind="aim" label={t('touch.aim')} onChange={(x, y) => virtualInput.setAim(x, y)} />
+      <MoveJoystick label={t('touch.move')} onChange={(x, y) => virtualInput.setMove(x, y)} />
 
-      <div className="touch-actions" role="group" aria-label={t('touch.actions')}>
-        {LOADOUT_SLOTS.map((slot, index) => skillButton(slot, index))}
+      <div className="touch-combat" role="group" aria-label={t('touch.actions')}>
+        <div className="touch-actions">
+          {LOADOUT_SLOTS.map((slot, index) => skillButton(slot, index))}
+          <button
+            type="button"
+            style={arcStyle(4)}
+            className={`touch-btn touch-btn--dodge${hud.dodgeCharges === 0 ? ' is-empty' : ''}`}
+            aria-label={`${t('skill.dodge.name')} (${hud.dodgeCharges}/${hud.dodgeMaxCharges})`}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              pressAction('dodge');
+              event.currentTarget.classList.add('is-down');
+            }}
+            onPointerUp={(event) => event.currentTarget.classList.remove('is-down')}
+            onPointerCancel={(event) => event.currentTarget.classList.remove('is-down')}
+            onPointerLeave={(event) => event.currentTarget.classList.remove('is-down')}
+            onContextMenu={(event) => event.preventDefault()}
+          >
+            <img className="touch-btn__art" src={actionIconUrl('dodge')} alt="" draggable={false} />
+            <span className="touch-btn__badge" aria-hidden="true">
+              {hud.dodgeCharges}
+            </span>
+          </button>
+        </div>
+
         <button
           type="button"
-          style={arcStyle(4)}
-          className={`touch-btn touch-btn--dodge${hud.dodgeCharges === 0 ? ' is-empty' : ''}`}
-          aria-label={`${t('skill.dodge.name')} (${hud.dodgeCharges}/${hud.dodgeMaxCharges})`}
-          onPointerDown={(event) => {
-            event.preventDefault();
-            pressAction('dodge');
-            event.currentTarget.classList.add('is-down');
-          }}
-          onPointerUp={(event) => event.currentTarget.classList.remove('is-down')}
-          onPointerCancel={(event) => event.currentTarget.classList.remove('is-down')}
-          onPointerLeave={(event) => event.currentTarget.classList.remove('is-down')}
+          className={`touch-btn touch-btn--target${targetMode === 'strong' ? ' is-strong' : ''}`}
+          data-mode={targetMode}
+          aria-label={t('touch.targetAria', { mode: targetLabel })}
+          onClick={toggleTargetMode}
           onContextMenu={(event) => event.preventDefault()}
         >
-          <img className="touch-btn__art" src={actionIconUrl('dodge')} alt="" draggable={false} />
-          <span className="touch-btn__badge" aria-hidden="true">
-            {hud.dodgeCharges}
+          <svg className="touch-target__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+            <path
+              d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span className="touch-target__caption" aria-hidden="true">
+            {t('touch.target')}
+          </span>
+          <span className="touch-target__mode" aria-hidden="true">
+            {targetLabel}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="touch-btn touch-btn--attack"
+          aria-label={t('touch.attack')}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            setAttackHeld(true);
+            event.currentTarget.classList.add('is-down');
+            try {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            } catch {
+              // Ignore unsupported capture.
+            }
+          }}
+          onPointerUp={(event) => {
+            setAttackHeld(false);
+            event.currentTarget.classList.remove('is-down');
+          }}
+          onPointerCancel={(event) => {
+            setAttackHeld(false);
+            event.currentTarget.classList.remove('is-down');
+          }}
+          onLostPointerCapture={(event) => {
+            setAttackHeld(false);
+            event.currentTarget.classList.remove('is-down');
+          }}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <svg className="touch-attack__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4.8 19.2l3.4-.8L19.4 7.2 16.8 4.6 5.6 15.8 4.8 19.2z" fill="currentColor" />
+            <path d="M14.4 6.8l2.8 2.8" stroke="#1b1207" strokeWidth="1.3" />
+          </svg>
+          <span className="touch-attack__label" aria-hidden="true">
+            {t('touch.attack')}
           </span>
         </button>
       </div>
 
-      {/* D-21 update: healing flask sits close around the LEFT move joystick (upper-right satellite). */}
+      {/* D-21: healing flask sits close around the LEFT move joystick (upper-right satellite). */}
       <button
         type="button"
         style={{ '--dx': 0.5736, '--dy': -0.8192 } as CSSProperties}
